@@ -1,0 +1,258 @@
+/* 공통 스타일. 기준 해상도 1920x1080 (PanelSettings ScaleWithScreenSize).
+   버튼·슬라이더 최소 44px (터치 대비, docs/design/05_platform.md 5.2) */
+
+:root {
+    --bg: rgba(22, 25, 31, 0.94);
+    --bg2: rgb(34, 38, 46);
+    --bg3: rgb(48, 54, 64);
+    --line: rgb(66, 74, 88);
+    --text: rgb(236, 239, 244);
+    --muted: rgb(160, 168, 182);
+    --accent: rgb(56, 140, 235);
+    --good: rgb(72, 199, 116);
+    --bad: rgb(240, 96, 96);
+    --warn: rgb(245, 190, 70);
+    --touch: 44px;
+}
+
+.app {
+    flex-grow: 1;
+    color: var(--text);
+    font-size: 20px;
+}
+
+/* ── 공통 부품 ─────────────────────────── */
+.btn {
+    min-height: var(--touch);
+    min-width: var(--touch);
+    padding: 6px 16px;
+    margin: 4px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: var(--line);
+    background-color: var(--bg3);
+    color: var(--text);
+    font-size: 20px;
+    -unity-font-style: normal;
+}
+.btn:hover { background-color: rgb(62, 70, 84); }
+.btn:active { background-color: rgb(40, 46, 56); }
+.btn:disabled { opacity: 0.45; }
+.btn-primary { background-color: var(--accent); border-color: rgb(90, 165, 245); -unity-font-style: bold; }
+.btn-primary:hover { background-color: rgb(76, 156, 245); }
+.btn-ghost { background-color: rgba(0, 0, 0, 0); }
+.btn-wide { width: 100%; margin: 6px 0; min-height: 56px; font-size: 22px; }
+
+.group { flex-direction: row; align-items: center; margin: 0 8px; }
+.seg { flex-direction: row; background-color: var(--bg2); border-radius: 10px; padding: 3px; flex-wrap: wrap; }
+.seg-btn { margin: 2px; background-color: rgba(0, 0, 0, 0); border-width: 0; }
+.seg-btn.selected { background-color: var(--accent); -unity-font-style: bold; }
+
+.muted { color: var(--muted); font-size: 17px; white-space: normal; }
+.error { color: var(--bad); white-space: normal; }
+.warning { color: var(--warn); white-space: normal; font-size: 17px; }
+.notice { color: var(--warn); white-space: normal; font-size: 17px; background-color: rgba(245, 190, 70, 0.10); border-radius: 8px; padding: 8px 10px; margin: 6px 0; }
+.source { color: rgb(130, 140, 156); font-size: 14px; white-space: normal; margin-top: 2px; }
+.section-title { -unity-font-style: bold; font-size: 19px; margin: 16px 0 6px 0; color: rgb(200, 210, 226); white-space: normal; }
+.panel-title { -unity-font-style: bold; font-size: 26px; margin-bottom: 4px; white-space: normal; }
+.explain { white-space: normal; font-size: 18px; color: rgb(214, 220, 230); margin: 4px 0 8px 0; }
+.row { flex-direction: row; flex-wrap: wrap; }
+
+.badge {
+    font-size: 13px;
+    padding: 1px 7px;
+    margin-left: 6px;
+    border-radius: 9px;
+    -unity-font-style: bold;
+    align-self: center;
+}
+.badge-high { background-color: rgba(72, 199, 116, 0.22); color: rgb(120, 225, 155); }
+.badge-medium { background-color: rgba(56, 140, 235, 0.25); color: rgb(130, 185, 250); }
+.badge-trend { background-color: rgba(245, 190, 70, 0.22); color: rgb(250, 205, 110); }
+
+.arrow { font-size: 26px; -unity-font-style: bold; width: 30px; -unity-text-align: middle-center; }
+.arrow-up { color: rgb(110, 185, 255); }
+.arrow-down { color: rgb(255, 160, 90); }
+.arrow-flat { color: var(--muted); }
+.delta { font-size: 16px; margin-left: 8px; color: var(--muted); align-self: flex-end; }
+.delta-good { color: var(--good); }
+.delta-bad { color: var(--bad); }
+
+/* ── 공장 라인 화면 ────────────────────── */
+.overlay { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.top-bar {
+    flex-direction: row;
+    align-items: center;
+    height: 64px;
+    flex-shrink: 0;
+    padding: 0 10px;
+    background-color: var(--bg);
+    border-bottom-width: 1px;
+    border-color: var(--line);
+}
+.title { font-size: 24px; -unity-font-style: bold; margin-left: 8px; }
+.spacer { flex-grow: 1; }
+.status { color: var(--muted); font-size: 16px; margin: 0 10px; }
+.body { flex-grow: 1; flex-shrink: 1; min-height: 0; flex-direction: row; overflow: hidden; }
+.line-view { flex-grow: 1; justify-content: flex-end; }
+.hint {
+    margin: 12px;
+    padding: 6px 12px;
+    background-color: rgba(22, 25, 31, 0.70);
+    border-radius: 8px;
+    color: rgb(220, 226, 236);
+    font-size: 16px;
+    align-self: flex-start;
+    white-space: normal;
+}
+.side {
+    width: 38%;
+    min-width: 420px;
+    background-color: var(--bg);
+    border-left-width: 1px;
+    border-color: var(--line);
+    overflow: hidden;
+}
+.tabs { flex-shrink: 0; flex-direction: row; padding: 6px 6px 0 6px; border-bottom-width: 1px; border-color: var(--line); }
+.tab { flex-grow: 1; margin: 2px; border-radius: 8px 8px 0 0; background-color: rgba(0, 0, 0, 0); border-width: 0; }
+.tab.selected { background-color: var(--bg3); -unity-font-style: bold; border-bottom-width: 3px; border-color: var(--accent); }
+.side-scroll { flex-grow: 1; flex-shrink: 1; min-height: 0; }
+.panel-host { padding: 12px 16px 40px 16px; }
+
+/* 설비 이름표 */
+.zone-label { position: absolute; font-size: 22px; -unity-font-style: bold; color: rgba(255, 255, 255, 0.55); }
+.zone-cathode { color: rgba(255, 170, 150, 0.85); }
+.zone-anode { color: rgba(150, 195, 255, 0.85); }
+.zone-assembly { color: rgba(170, 225, 160, 0.85); }
+.zone-activation { color: rgba(210, 180, 250, 0.85); }
+.node-label {
+    position: absolute;
+    font-size: 15px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background-color: rgba(22, 25, 31, 0.82);
+    color: var(--text);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.10);
+}
+.node-label:hover { border-color: var(--accent); }
+.node-label.selected { background-color: var(--accent); -unity-font-style: bold; }
+.node-preview {
+    position: absolute;
+    font-size: 14px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background-color: rgba(255, 255, 255, 0.92);
+    color: rgb(30, 34, 40);
+    white-space: nowrap;
+}
+
+/* 조건 패널 */
+.preset-row { flex-direction: row; flex-wrap: wrap; }
+.preset-btn { flex-grow: 1; }
+.input-row { margin: 10px 0 6px 0; padding: 8px 10px; background-color: var(--bg2); border-radius: 10px; border-left-width: 4px; border-color: rgba(0, 0, 0, 0); }
+.input-row.out-of-rec { border-color: var(--warn); }
+.input-top { flex-direction: row; justify-content: space-between; }
+.input-label { font-size: 19px; }
+.input-value { font-size: 19px; -unity-font-style: bold; color: rgb(140, 195, 255); }
+.input-row.out-of-rec .input-value { color: var(--warn); }
+.input-desc { font-size: 15px; color: var(--muted); white-space: normal; }
+.slider { min-height: var(--touch); margin: 0; }
+.slider #unity-drag-container { min-height: var(--touch); }
+.slider #unity-dragger { width: 22px; height: 22px; border-radius: 11px; margin-top: -10px; background-color: rgb(235, 240, 248); border-width: 0; }
+.slider #unity-tracker { height: 6px; margin-top: -3px; border-radius: 3px; background-color: var(--bg3); border-width: 0; }
+.rec { margin: -6px 0 0 0; }
+.rec-track { height: 6px; margin: 0 11px; background-color: rgba(255, 255, 255, 0.05); border-radius: 3px; }
+.rec-band { position: absolute; top: 0; bottom: 0; background-color: rgba(72, 199, 116, 0.65); border-radius: 3px; }
+.rec-text { font-size: 14px; color: var(--muted); margin-top: 3px; }
+
+.effects { margin-top: 10px; }
+.effect-row { flex-direction: row; align-items: center; padding: 6px 4px; border-bottom-width: 1px; border-color: rgba(255, 255, 255, 0.06); }
+.effect-text { flex-grow: 1; flex-shrink: 1; }
+.effect-title { flex-direction: row; align-items: center; flex-wrap: wrap; }
+.effect-label { font-size: 18px; -unity-font-style: bold; }
+.effect-values { font-size: 15px; color: var(--muted); margin-left: 8px; }
+.effect-reason { font-size: 15px; color: rgb(190, 198, 210); white-space: normal; }
+.mag-wrap { width: 60px; height: 6px; background-color: var(--bg3); border-radius: 3px; margin-left: 8px; }
+.mag-bar { height: 6px; background-color: var(--accent); border-radius: 3px; }
+
+/* 결과 대시보드 */
+.result-head { margin-bottom: 4px; }
+.chart { height: 300px; flex-shrink: 0; background-color: var(--bg2); border-radius: 10px; margin: 4px 0; }
+.axis-label { font-size: 13px; color: var(--muted); }
+.axis-title { font-size: 13px; color: var(--muted); }
+.chart-legend { flex-direction: row; flex-wrap: wrap; flex-grow: 1; }
+.legend-row { flex-direction: row; align-items: center; }
+.legend-item { flex-direction: row; align-items: center; margin-right: 14px; font-size: 15px; }
+.legend-swatch { width: 18px; height: 4px; margin-right: 5px; border-radius: 2px; }
+.legend-dashed { opacity: 0.6; }
+
+.metric-grid { flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
+.metric-card { width: 49%; background-color: var(--bg2); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
+.metric-top { flex-direction: row; justify-content: space-between; align-items: center; }
+.metric-label { font-size: 15px; color: var(--muted); white-space: normal; flex-shrink: 1; }
+.metric-val-row { flex-direction: row; align-items: flex-end; flex-wrap: wrap; }
+.metric-value { font-size: 28px; -unity-font-style: bold; }
+.metric-unit { font-size: 15px; color: var(--muted); margin-left: 4px; margin-bottom: 4px; }
+.metric-note { font-size: 13px; color: var(--muted); white-space: normal; }
+
+.risk-row { padding: 6px 10px; margin-bottom: 6px; background-color: var(--bg2); border-radius: 10px; border-left-width: 4px; border-color: var(--good); }
+.risk-medium { border-color: var(--warn); }
+.risk-high { border-color: var(--bad); }
+.risk-top { flex-direction: row; align-items: center; }
+.risk-label { font-size: 18px; flex-grow: 1; }
+.risk-level { font-size: 15px; color: var(--muted); }
+.risk-bar-wrap { height: 6px; background-color: var(--bg3); border-radius: 3px; margin: 4px 0; }
+.risk-bar { height: 6px; border-radius: 3px; background-color: var(--good); }
+.risk-medium .risk-bar { background-color: var(--warn); }
+.risk-high .risk-bar { background-color: var(--bad); }
+.risk-cause { font-size: 15px; color: rgb(190, 198, 210); white-space: normal; }
+
+.table { background-color: var(--bg2); border-radius: 10px; padding: 4px 8px; }
+.tr { flex-direction: row; align-items: center; border-bottom-width: 1px; border-color: rgba(255, 255, 255, 0.06); min-height: 34px; }
+.th { -unity-font-style: bold; }
+.th .td { color: var(--muted); font-size: 15px; }
+.td { flex-grow: 1; flex-basis: 0; font-size: 16px; white-space: normal; }
+.td-name { flex-grow: 2.4; }
+
+/* 학습 */
+.trend-row { padding: 6px 8px; margin-bottom: 4px; background-color: var(--bg2); border-radius: 8px; }
+.trend-input { font-size: 17px; -unity-font-style: bold; }
+.trend-metric { font-size: 17px; }
+.learn-card { background-color: var(--bg2); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+.card-title { font-size: 20px; -unity-font-style: bold; white-space: normal; }
+.card-body { font-size: 17px; white-space: normal; margin-top: 4px; }
+.quiz { background-color: var(--bg2); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+.quiz-q { font-size: 18px; white-space: normal; margin-bottom: 6px; }
+.quiz-choice { -unity-text-align: middle-left; white-space: normal; }
+.quiz-choice.right { background-color: rgba(72, 199, 116, 0.35); }
+.quiz-choice.wrong { background-color: rgba(240, 96, 96, 0.35); }
+.quiz-feedback { white-space: normal; font-size: 16px; color: rgb(210, 216, 226); margin-top: 4px; }
+
+/* ── 메인 메뉴 ─────────────────────────── */
+.menu {
+    align-items: center;
+    justify-content: center;
+    background-color: rgb(24, 28, 35);
+}
+.menu-card {
+    width: 760px;
+    padding: 36px 44px;
+    background-color: var(--bg2);
+    border-radius: 18px;
+    border-width: 1px;
+    border-color: var(--line);
+}
+.menu-title { font-size: 44px; -unity-font-style: bold; }
+.menu-sub { margin-bottom: 8px; }
+.menu .group { margin: 0; }
+.menu-actions { margin-top: 22px; }
+.version { position: absolute; right: 16px; bottom: 10px; color: var(--muted); font-size: 15px; }
+
+/* ── 세로 배치 (2단계 Android에서 완성, 지금은 빈 틀) ── */
+.portrait .body { flex-direction: column; }
+.portrait .line-view { flex-grow: 0; height: 45%; }
+.portrait .side { width: 100%; min-width: 0; flex-grow: 1; border-left-width: 0; border-top-width: 1px; }
+.portrait .top-bar { flex-wrap: wrap; height: auto; }
+.portrait .metric-card { width: 100%; }
+.portrait .menu-card { width: 92%; }

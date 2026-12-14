@@ -1,0 +1,21 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="Common.uss" />
+    <ui:VisualElement name="app" class="app menu landscape">
+        <ui:VisualElement class="menu-card">
+            <ui:Label text="배터리 공장 시뮬레이터" class="menu-title" />
+            <ui:Label text="공정 조건을 바꾸며 리튬이온 셀을 직접 만들어 보는 학습 게임" class="muted menu-sub" />
+            <ui:Label text="난이도" class="section-title" />
+            <ui:VisualElement name="level-group" class="group" />
+            <ui:Label name="level-desc" class="muted" />
+            <ui:Label text="셀 형식" class="section-title" />
+            <ui:VisualElement name="type-group" class="group" />
+            <ui:VisualElement class="menu-actions">
+                <ui:Button name="btn-new" text="새로 시작" class="btn btn-primary btn-wide" />
+                <ui:Button name="btn-continue" text="이어하기" class="btn btn-wide" />
+                <ui:Button name="btn-quit" text="끝내기" class="btn btn-wide btn-ghost" />
+            </ui:VisualElement>
+            <ui:Label name="error" class="error" />
+        </ui:VisualElement>
+        <ui:Label name="version" class="version" />
+    </ui:VisualElement>
+</ui:UXML>

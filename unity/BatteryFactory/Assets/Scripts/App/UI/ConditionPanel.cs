@@ -1,0 +1,286 @@
+// 조건 패널: 선택한 공정의 입력을 슬라이더 + 단위 + 추천 범위로 보여준다.
+// 값을 바꾸면 Preview로 영향 지표를 ↑↓→ 와 한 줄 이유로 표시한다 (docs/design/04_detail.md 시퀀스).
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using BatteryFactory.Sim;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace BatteryFactory.App
+{
+    /// <summary>사이드 패널(탭 하나)의 공통 틀. 패널끼리는 서로 모르고 GameSession만 본다.</summary>
+    public abstract class SidePanel
+    {
+        public readonly VisualElement Root;
+        protected SidePanel(string cls)
+        {
+            Root = new VisualElement();
+            Root.AddToClassList("side-panel");
+            Root.AddToClassList(cls);
+        }
+        public abstract void Refresh();
+    }
+
+    public sealed class ConditionPanel : SidePanel
+    {
+        public string StepId { get; private set; }
+
+        /// <summary>미리보기 결과가 바뀔 때 (공정 id, 영향 목록). 라인 위 설비 옆 표시용.</summary>
+        public event Action<string, List<PreviewEffect>> PreviewUpdated;
+
+        readonly VisualElement header, presets, inputs, effects;
+        readonly Dictionary<string, VisualElement> inputRows = new Dictionary<string, VisualElement>();
+        SimulateRequest previewBase;
+        string previewInput;
+        IVisualElementScheduledItem pending;
+
+        public ConditionPanel() : base("condition-panel")
+        {
+            header = UiKit.Box("cond-header");
+            presets = UiKit.Box("presets");
+            inputs = UiKit.Box("inputs");
+            effects = UiKit.Box("effects");
+            Root.Add(header);
+            Root.Add(presets);
+            Root.Add(inputs);
+            Root.Add(effects);
+        }
+
+        public void ShowStep(string stepId)
+        {
+            if (StepId != stepId)
+            {
+                previewBase = null;
+                previewInput = null;
+                effects.Clear();
+            }
+            StepId = stepId;
+            Refresh();
+        }
+
+        public override void Refresh()
+        {
+            header.Clear();
+            presets.Clear();
+            inputs.Clear();
+            inputRows.Clear();
+            var steps = GameSession.GetStepsSync();
+            if (GameSession.Level == Levels.Beginner) BuildPresets();
+
+            var step = steps?.Steps.FirstOrDefault(s => s.Id == StepId);
+            if (step == null)
+            {
+                header.Add(UiKit.Label("공정을 고르세요", "panel-title"));
+                header.Add(UiKit.Label("왼쪽 라인에서 설비를 누르면 그 공정의 조건이 여기에 나와요.", "muted"));
+                return;
+            }
+            header.Add(UiKit.Label(step.Name, "panel-title"));
+            if (!string.IsNullOrEmpty(step.Explain)) header.Add(UiKit.Label(step.Explain, "explain"));
+
+            if (step.Inputs.Count == 0)
+                inputs.Add(UiKit.Label($"{UiText.LevelName(GameSession.Level)}에서는 이 공정의 조건이 자동(기본값)으로 정해져요.", "muted"));
+            foreach (var spec in step.Inputs) inputs.Add(BuildInput(step.Id, spec));
+            if (effects.childCount == 0)
+                effects.Add(UiKit.Label("조건을 바꾸면 어떤 결과가 오르내리는지 여기에 미리 보여줘요.", "muted"));
+        }
+
+        void BuildPresets()
+        {
+            var resp = GameSession.Backend.GetPresets(GameSession.CellType);
+            if (!resp.IsCompleted || resp.Result == null) return;
+            presets.Add(UiKit.Section("추천 조건 세트"));
+            var row = UiKit.Box("preset-row");
+            foreach (var p in resp.Result.Presets)
+            {
+                var b = UiKit.Button(p.Name, () =>
+                {
+                    GameSession.ApplyPreset(p);
+                    previewBase = null;
+                    effects.Clear();
+                    Refresh();
+                }, "preset-btn");
+                b.tooltip = p.Description;
+                row.Add(b);
+            }
+            presets.Add(row);
+        }
+
+        VisualElement BuildInput(string stepId, InputSpec spec)
+        {
+            var row = UiKit.Box("input-row");
+            inputRows[spec.Name] = row;
+            var top = UiKit.Box("input-top");
+            top.Add(UiKit.Label(spec.Label, "input-label"));
+            var valueLabel = UiKit.Label("", "input-value");
+            top.Add(valueLabel);
+            row.Add(top);
+            if (!string.IsNullOrEmpty(spec.Description) && GameSession.Level != Levels.Beginner)
+                row.Add(UiKit.Label(spec.Description, "input-desc"));
+
+            object current = GameSession.ValueOf(stepId, spec);
+
+            if (spec.Kind == "choice" && spec.Choices != null)
+            {
+                var items = spec.Choices.Select(c => (c, ChoiceName(c), true)).ToList();
+                row.Add(UiKit.Segmented(items, Convert.ToString(current, CultureInfo.InvariantCulture),
+                    v => OnValue(stepId, spec, v)));
+                valueLabel.text = ChoiceName(Convert.ToString(current, CultureInfo.InvariantCulture));
+                return row;
+            }
+
+            double min = spec.Min ?? 0, max = spec.Max ?? 1;
+            double val = current == null ? (spec.RecMin ?? min) : Convert.ToDouble(current, CultureInfo.InvariantCulture);
+            void ShowValue(double v)
+            {
+                valueLabel.text = $"{Fmt(v, spec)} {spec.Unit}";
+                bool outOfRec = (spec.RecMin.HasValue && v < spec.RecMin.Value - 1e-9) || (spec.RecMax.HasValue && v > spec.RecMax.Value + 1e-9);
+                row.EnableInClassList("out-of-rec", outOfRec);
+            }
+
+            if (spec.Kind == "int")
+            {
+                var s = new SliderInt((int)min, (int)max) { value = (int)Math.Round(val) };
+                s.AddToClassList("slider");
+                s.RegisterValueChangedCallback(e => { ShowValue(e.newValue); OnValue(stepId, spec, (double)e.newValue); });
+                row.Add(s);
+            }
+            else
+            {
+                var s = new Slider((float)min, (float)max) { value = (float)val };
+                s.AddToClassList("slider");
+                s.RegisterValueChangedCallback(e =>
+                {
+                    double v = Snap(e.newValue, spec);
+                    ShowValue(v);
+                    OnValue(stepId, spec, v);
+                });
+                row.Add(s);
+            }
+            row.Add(RecBand(spec, min, max));
+            ShowValue(val);
+            return row;
+        }
+
+        /// <summary>슬라이더 아래 추천 범위 띠 + 숫자.</summary>
+        static VisualElement RecBand(InputSpec spec, double min, double max)
+        {
+            var wrap = UiKit.Box("rec");
+            var track = UiKit.Box("rec-track");
+            if (spec.RecMin.HasValue && spec.RecMax.HasValue && max > min)
+            {
+                var band = UiKit.Box("rec-band");
+                band.style.left = Length.Percent((float)((spec.RecMin.Value - min) / (max - min) * 100));
+                band.style.width = Length.Percent((float)((spec.RecMax.Value - spec.RecMin.Value) / (max - min) * 100));
+                track.Add(band);
+            }
+            wrap.Add(track);
+            var text = spec.RecMin.HasValue
+                ? $"추천 {Fmt(spec.RecMin.Value, spec)}~{Fmt(spec.RecMax ?? max, spec)} {spec.Unit}   (가능 {Fmt(min, spec)}~{Fmt(max, spec)})"
+                : $"가능 {Fmt(min, spec)}~{Fmt(max, spec)} {spec.Unit}";
+            wrap.Add(UiKit.Label(text, "rec-text"));
+            return wrap;
+        }
+
+        static double Snap(double v, InputSpec spec)
+        {
+            double range = (spec.Max ?? 1) - (spec.Min ?? 0);
+            double step = range >= 500 ? 10 : range >= 50 ? 1 : range >= 5 ? 0.1 : range >= 0.5 ? 0.01 : 0.001;
+            return Math.Round(v / step) * step;
+        }
+
+        static string Fmt(double v, InputSpec spec)
+        {
+            double range = (spec.Max ?? 1) - (spec.Min ?? 0);
+            string f = spec.Kind == "int" || range >= 50 ? "F0" : range >= 5 ? "F1" : range >= 0.5 ? "F2" : "F3";
+            return v.ToString(f, CultureInfo.InvariantCulture);
+        }
+
+        static string ChoiceName(string c)
+        {
+            switch (c)
+            {
+                case "line_load": return "선압 지정";
+                case "density": return "목표 밀도";
+                case "laser": return "레이저";
+                case "die": return "금형";
+                case "S": return "소형";
+                case "M": return "중형";
+                case "L": return "대형";
+                default: return c;
+            }
+        }
+
+        void OnValue(string stepId, InputSpec spec, object value)
+        {
+            // 같은 입력을 계속 끄는 동안은 처음 값 기준으로 비교
+            if (previewBase == null || previewInput != spec.Name) previewBase = GameSession.Clone(GameSession.Request);
+            previewInput = spec.Name;
+            GameSession.SetValue(stepId, spec.Name, value);
+
+            pending?.Pause();
+            var baseReq = previewBase;
+            pending = Root.schedule.Execute(() => RunPreview(baseReq, stepId, spec, value)).StartingIn(120);
+        }
+
+        async void RunPreview(SimulateRequest baseReq, string stepId, InputSpec spec, object value)
+        {
+            PreviewResponse resp;
+            try
+            {
+                resp = await GameSession.Backend.Preview(new PreviewRequest
+                {
+                    Base = baseReq, Change = new PreviewChange { Step = stepId, Input = spec.Name, Value = value },
+                });
+            }
+            catch (SimError e)
+            {
+                effects.Clear();
+                effects.Add(UiKit.Label("미리보기 오류: " + e.Message, "error"));
+                return;
+            }
+            ShowEffects(spec, baseReq, value, resp);
+            PreviewUpdated?.Invoke(stepId, resp.Effects);
+        }
+
+        void ShowEffects(InputSpec spec, SimulateRequest baseReq, object value, PreviewResponse resp)
+        {
+            effects.Clear();
+            object before = null;
+            if (baseReq.Conditions.TryGetValue(StepId, out var d) && d != null) d.TryGetValue(spec.Name, out before);
+            before = before ?? spec.DefaultValue();
+            effects.Add(UiKit.Section($"미리보기 · {spec.Label} {FmtObj(before, spec)} → {FmtObj(value, spec)}"));
+            int max = GameSession.Level == Levels.Beginner ? 5 : 12;
+            if (resp.Effects.Count == 0) effects.Add(UiKit.Label("눈에 띄는 변화가 없어요.", "muted"));
+            foreach (var e in resp.Effects.Take(max))
+            {
+                var row = UiKit.Box("effect-row");
+                row.Add(UiKit.Arrow(e.Direction));
+                var text = UiKit.Box("effect-text");
+                var title = UiKit.Box("effect-title");
+                title.Add(UiKit.Label(e.Label, "effect-label"));
+                if (GameSession.Level != Levels.Beginner)
+                    title.Add(UiKit.Label($"{UiText.Num(e.Base)} → {UiText.Num(e.Value)}", "effect-values"));
+                title.Add(UiKit.Badge(e.Confidence));
+                text.Add(title);
+                text.Add(UiKit.Label(e.Reason, "effect-reason"));
+                row.Add(text);
+                var bar = UiKit.Box("mag-bar");
+                bar.style.width = Length.Percent((float)(e.Magnitude * 100));
+                var barWrap = UiKit.Box("mag-wrap");
+                barWrap.Add(bar);
+                row.Add(barWrap);
+                effects.Add(row);
+            }
+            effects.Add(UiKit.Label($"미리보기 계산 {resp.ElapsedMs:F0} ms · 내장 엔진", "muted"));
+        }
+
+        static string FmtObj(object v, InputSpec spec)
+        {
+            if (v == null) return "-";
+            if (spec.Kind == "choice") return ChoiceName(Convert.ToString(v, CultureInfo.InvariantCulture));
+            return Fmt(Convert.ToDouble(v, CultureInfo.InvariantCulture), spec);
+        }
+    }
+}

@@ -1,7 +1,7 @@
 # PROGRESS — 인수인계
 
 ## 현재 단계
-1-1 Python 엔진 완료 → **1-3 Unity: C# 내장 엔진 이식 완료 (IT-9 통과)**. 다음은 1-3 화면(04_unity_pc 4~6번)
+**1-3 Unity 파우치 완료** (C# 내장 엔진 + 화면 4~6번, EditMode 25개 통과, 오프라인 플레이 확인). 다음은 1-2 학습 콘텐츠(클라우드) 또는 1-4 각형·원통형
 
 ## 빌드 로드맵 (Windows → Android → WebGL)
 
@@ -10,7 +10,7 @@
 | 0 | 설계 (V모델 1~4 + 플랫폼) | — | 클라우드 | 완료 |
 | 1-1 | Python 엔진(파우치) + 계산표 + 골든 벡터 | 02_engine | 클라우드 | 완료 (IT-8 2C 미달, 아래 참고) |
 | 1-2 | 학습 콘텐츠 | 03_content | 클라우드 | 대기 |
-| 1-3 | Unity 파우치 (오프라인 엔진, 가로 UI, 마우스, 모바일 구조 대비) | 04_unity_pc | 집 PC | 진행 중 (엔진 완료, 화면 대기) |
+| 1-3 | Unity 파우치 (오프라인 엔진, 가로 UI, 마우스, 모바일 구조 대비) | 04_unity_pc | 집 PC | 완료 (스크린샷 `docs/screenshots/`) |
 | 1-4 | 각형 → 원통형 | 05_formats | 클라우드 → PC | 대기 |
 | 1-5 | **Windows 최종 테스트 + zip 빌드** | 06_test_windows | 집 PC | 대기 |
 | 2 | **Android APK** (세로 UI, 터치, URP_Mobile) | 07_android | 집 PC | 대기 |
@@ -28,6 +28,28 @@
 
 - 2026-12-14 MCP for Unity 10.3.0 연결: uv 설치, `.mcp.json`(HTTP `127.0.0.1:8080/mcp`), 에디터 열 때 서버 자동 시작 켬
 - 2026-12-14 C# 내장 엔진 (`Assets/Scripts/Sim/`, 어셈블리 `BatteryFactory.Sim`): `ISimBackend`·`LocalSimBackend`(Resources/SimData)·`HttpSimBackend`(에디터 전용), `ProcessChainCs`(파우치 12공정, steps.json 사양·상수), `PerfTableInterpolator`(6축 다선형), `PerformanceModel`, `SimEngine`(Simulate·Preview·Compare·Steps), api.md DTO. `run_server.ps1` 추가
+
+- 2026-12-14 Unity 화면 (`Assets/Scripts/App/`, 어셈블리 `BatteryFactory.App`)
+  - 메인 메뉴: 난이도 3단계, 셀 형식(파우치만 활성, 각형·원통형 "준비 중"), 새로 시작·이어하기(PlayerPrefs 저장), 끝내기, 버전 `v0.1.0 · API · 계산표 · 오프라인`
+  - 공장 라인 씬: 정사영 아이소메트릭 카메라(30°, 45°). **U자 배치** — 양극 라인(위)·음극 라인(아래) → 조립(노칭·라미스택/AZS·실링) → 활성화(아래 줄, 주액·포메이션·에이징). 기본 도형 설비 12개, 전극 시트·셀 이동 애니메이션, 믹서 회전. 설비 클릭 또는 이름표 클릭 → 조건 패널
+  - 조건 패널: 슬라이더 + 단위 + 추천 범위 띠(벗어나면 노란 테두리), 초급은 추천 조건 세트 버튼. 값 변경 120 ms 뒤 `Preview` → ↑↓ + 한 줄 이유 + 신뢰도 배지, 라인 위 설비 옆에도 상위 3개 표시
+  - 결과 대시보드: 방전 곡선 3개(Painter2D, 직전 결과는 점선), 성능 지표 8개(직전 대비 ↑↓%, 좋고 나쁨 색), C-rate 표, 불량 리스크 막대, 셀 설계값(중급↑), 경고, 모든 값에 신뢰도 배지 + 출처
+  - 비교 탭: A(직전 제작 또는 고정) vs B(지금) 표 + 곡선 겹치기 + 바뀐 조건. 학습 탭: 콘텐츠 없으면 공정 설명 + 방향표(고급은 출처)
+  - 모바일 대비: `LayoutController`(landscape/portrait USS 클래스, 세로 USS는 빈 틀), `InputRouter`(Tap·Drag·Zoom·ResetView, 마우스 구현, 터치는 `ITouchSource` 인터페이스만), `CameraController`(줌·이동 클램프, 패널 폭 빼고 라인 전체가 보이게 자동 맞춤), 버튼·슬라이더 44px
+  - 렌더링: `URP_PC`(MSAA 4x, 소프트 그림자 2048, HDR, 블룸 약하게)·`URP_Mobile`(MSAA 끔, 하드 그림자 512, HDR 끔) + Quality 레벨 PC·Mobile (Standalone=PC, Android·WebGL·iPhone=Mobile). Mobile에선 후처리 끔
+  - 한글: OS 글꼴(맑은 고딕)로 동적 FontAsset 생성 (글꼴 파일 배포 안 함)
+  - 씬·설정은 메뉴 **BatteryFactory > 프로젝트 설정** (`Assets/Editor/ProjectSetup.cs`)로 다시 만들 수 있음
+
+### 04_unity_pc 화면 테스트 결과 (EditMode 25개 전부 통과 = 엔진 11 + 화면 14)
+
+| 구분 | ID | 기준 | 결과 |
+|---|---|---|---|
+| 단위 | UT-13 LayoutController | 폭>높이 → 가로, 전환 시 이벤트 1회 | 통과 |
+| 단위 | UT-14 InputRouter | 10px·0.3초 이하 = Tap, 넘으면 Drag, 더블탭, dpi 보정 | 통과 |
+| 단위 | UT-15 CameraController | 줌 범위·이동 범위 클램프, 처음 시점 복귀 | 통과 |
+| 통합 | IT-12 배치 전환 | 가로↔세로 후 패널 4개 유지, 입력 값 유지 | 통과 |
+| 통합 | IT-13 입력 | 휠 한 칸 = 핀치 10% → 같은 Zoom 이벤트 / 설비 12개 모두 화면 클릭 레이캐스트로 선택 (라미스택·AZS 둘 다) | 통과 |
+| 시스템 | 플레이 (에디터, 서버 없음) | 메뉴 → 새로 시작 → 설비 클릭 → 슬라이더 → 미리보기 → 제작 → 결과·비교·학습 → 메뉴 → 이어하기 복원 | 통과. 제작 23 ms, 콘솔 오류 0 |
 
 ### 04_unity_pc 엔진 테스트 결과 (EditMode 11개 전부 통과)
 
@@ -49,10 +71,10 @@
 | IT-8 보간 오차 (추천 영역 40점) | 0.2C 용량 0.005%·전압 1.2 mV / 1C 0.14%·2.5 mV / **2C 6.1%(평균 1.7%)·7.3 mV** | **2C 용량만 기준 2% 미달** → 성능 신뢰도 medium |
 
 ## 다음 할 일
-0. 집 PC: `prompts/04_unity_pc.md` 4~6번 이어서 — 메인 메뉴·공장 라인 씬·조건 패널·결과 대시보드·학습 패널(UI Toolkit), `LayoutController`·`InputRouter`·`CameraController`, URP_PC·URP_Mobile 프로필, 플레이 테스트
+0. 집 PC: 아래 "PC에서 확인할 것"의 화면 직접 확인 (마우스로 실제 조작)
 1. (선택) 계산표 2C 오차 개선: 입자 반경 축을 5 → 8점으로 늘려 재생성 (약 1.5시간, 클라우드). 남은 오차는 반경 축 사이 과소평가가 원인
 2. `prompts/03_content.md` (학습 콘텐츠, 클라우드) — `/content/{process}`는 지금 404 `content_not_ready`
-3. 집 PC: `prompts/04_unity_pc.md` (계산표·steps.json·골든 벡터는 저장소에 있음, PC에 PyBaMM 불필요)
+3. `prompts/05_formats.md` (각형 → 원통형)
 
 ## 막힌 것·확인 필요
 - TS-10(포메이션 C-rate↑ → ICE↓)은 논문마다 결론이 달라 trend + "확인 필요"
@@ -63,6 +85,10 @@
 - Newtonsoft Json의 IL2CPP 코드 제거 문제(`link.xml`) — Android·WebGL 단계에서 확인
 - WebGL 호스팅 위치(GitHub Pages·itch.io 등) — 08_webgl에서 결정
 - 각형·원통형 세부 공정 순서 — 05_formats에서 공개 자료로 확정
+- 한글 글꼴: Windows·Android는 OS 글꼴로 동작. **WebGL은 시스템 글꼴이 없어** 3단계에서 오픈 라이선스 글꼴(Noto Sans KR 등) 포함 필요 (확인 필요)
+- 라인은 카메라(45°)에 맞춰 45° 돌려 놓아 화면에서 가로로 곧게 보임. 대각선 아이소메트릭 느낌을 원하면 `FactoryLine.LineYaw`만 바꾸면 됨 (취향, 확인 필요)
+- 계산표 2C 오차 때문에 용량·에너지 배지는 "보통(medium)"으로 표시됨 (설계대로)
+- 플레이 테스트는 MCP로 버튼 이벤트를 보내 확인함. 실제 마우스 드래그·휠 감각은 PC에서 직접 확인 필요
 
 ## PC에서 확인할 것
 - Unity Hub → Add project from disk → `unity\BatteryFactory` 열기 → Window > MCP for Unity > Configure All Detected Clients → MCP 연결 확인
@@ -70,11 +96,14 @@
 - PC Python 명령은 `py -3.15` (`python`은 스토어 바로가기). 엔진 테스트는 Python 3.12 필요
 - 명령줄 Unity는 `-nographics`를 빼야 개인 라이선스로 실행됨 (headless 권한 없음)
 - MCP 서버가 안 붙으면: Unity에서 `Ctrl+Shift+M` → Connect 탭 → Start Server / Connect. Claude Code는 새 세션에서 `.mcp.json`의 UnityMCP를 허용
-- UT-12 "방향표 행 100% 일치"(C# 쪽)는 아직 테스트 없음 — 화면 작업 전에 추가 검토
+- UT-12 "방향표 행 100% 일치"(C# 쪽)는 아직 테스트 없음 — 06_test_windows 전에 추가
+- 화면 직접 확인: `Assets/Scenes/MainMenu.unity` 열고 Play → 마우스 휠 확대, 오른쪽 드래그 이동, 빈 곳 더블클릭 복귀, 설비 클릭, 슬라이더 끌기, 창 크기 바꾸기(세로로 좁히면 세로 배치 빈 틀)
+- 글자 크기·색·배치가 마음에 안 들면 `Assets/UI/Common.uss`만 고치면 됨
 - docs/PC_SETUP_WINDOWS.md 1~8번 (Unity는 엔진 완성 후, 모듈은 Windows Build Support만 먼저)
 - 6번 clone 주소: https://github.com/shingmldbs8-png/battery-factory-sim.git
 
 ## 다음 세션 시작 명령
 - 클라우드: "prompts/03_content.md 진행해줘"
-- 집 PC: "prompts/04_unity_pc.md 4번(화면)부터 진행해줘"
+- 클라우드: "prompts/05_formats.md 진행해줘" (각형·원통형)
+- 집 PC: 화면 확인 뒤 고칠 점을 말해주면 이어서 수정
 - 엔진 확인(PC 선택): `python -m venv .venv` → `pip install -r sim/requirements.txt` → `pytest -q -m "not slow"` / 개발 서버 `uvicorn sim.app:app --reload`

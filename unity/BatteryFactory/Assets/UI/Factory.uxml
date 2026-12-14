@@ -1,0 +1,27 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="Common.uss" />
+    <ui:VisualElement name="app" class="app landscape" picking-mode="Ignore">
+        <!-- 설비 이름표·미리보기 화살표 (라인 위, 패널 뒤) -->
+        <ui:VisualElement name="overlay" class="overlay" picking-mode="Ignore" />
+        <ui:VisualElement name="top-bar" class="top-bar">
+            <ui:Button name="btn-menu" text="메뉴" class="btn" />
+            <ui:Label name="title" text="배터리 공장" class="title" />
+            <ui:VisualElement class="spacer" picking-mode="Ignore" />
+            <ui:VisualElement name="level-group" class="group" />
+            <ui:VisualElement name="stack-group" class="group" />
+            <ui:Label name="status" class="status" />
+            <ui:Button name="btn-build" text="▶ 제작" class="btn btn-primary" />
+        </ui:VisualElement>
+        <ui:VisualElement name="body" class="body" picking-mode="Ignore">
+            <ui:VisualElement name="line-view" class="line-view" picking-mode="Ignore">
+                <ui:Label name="hint" class="hint" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement name="side" class="side">
+                <ui:VisualElement name="tabs" class="tabs" />
+                <ui:ScrollView name="side-scroll" class="side-scroll">
+                    <ui:VisualElement name="panel-host" class="panel-host" />
+                </ui:ScrollView>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
