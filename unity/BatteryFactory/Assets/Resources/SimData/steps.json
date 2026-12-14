@@ -1,0 +1,2038 @@
+{
+  "version": "0.1",
+  "generated_by": "sim/tools/export_steps.py (직접 수정 금지)",
+  "constants": {
+    "chen": {
+      "cmax_p": 63104.0,
+      "cmax_n": 33133.0,
+      "x100": 0.2699987322515213,
+      "x0": 0.9084,
+      "y100": 0.9013973983641687,
+      "y0": 0.0279,
+      "pos_thickness_m": 7.56e-05,
+      "neg_thickness_m": 8.52e-05,
+      "pos_eps_act": 0.665,
+      "neg_eps_act": 0.75,
+      "pos_radius_m": 5.22e-06,
+      "neg_radius_m": 5.86e-06,
+      "lower_cutoff_v": 2.5,
+      "upper_cutoff_v": 4.2
+    },
+    "materials": {
+      "cathode": {
+        "active_name": "NMC811",
+        "active_density": 4.75,
+        "conductive_density": 1.95,
+        "binder_density": 1.78,
+        "binder_name": "PVDF",
+        "solvent": "NMP",
+        "coat_porosity_dry": 0.5,
+        "min_porosity": 0.18,
+        "press_gamma_n_mm": 600.0
+      },
+      "anode": {
+        "active_name": "흑연",
+        "active_density": 2.26,
+        "conductive_density": 1.95,
+        "binder_density": 1.3,
+        "binder_name": "CMC/SBR",
+        "solvent": "물",
+        "coat_porosity_dry": 0.5,
+        "min_porosity": 0.2,
+        "press_gamma_n_mm": 400.0
+      }
+    },
+    "cell": {
+      "al_foil_um": 15.0,
+      "al_density": 2.7,
+      "cu_foil_um": 8.0,
+      "cu_density": 8.96,
+      "separator_um": 16.0,
+      "separator_density": 0.95,
+      "separator_porosity": 0.4,
+      "electrolyte_density": 1.2,
+      "pouch_foil_mm": 0.15,
+      "pouch_density": 1.7,
+      "seal_width_mm": 5.0,
+      "design_overhang_mm": 1.0,
+      "tab_mass_g_per_cm2_sheet": 0.0125,
+      "tab_space_mm": 10.0,
+      "pouch_clearance_mm": 1.0,
+      "ice_ref": 0.88
+    },
+    "sheet_sizes": {
+      "S": [
+        60.0,
+        80.0
+      ],
+      "M": [
+        100.0,
+        200.0
+      ],
+      "L": [
+        100.0,
+        300.0
+      ]
+    }
+  },
+  "chains": {
+    "pouch": {
+      "lami_stack": [
+        "cathode.mixing",
+        "cathode.coating",
+        "cathode.rs",
+        "anode.mixing",
+        "anode.coating",
+        "anode.rs",
+        "nd",
+        "lami_stack",
+        "pkg",
+        "filling",
+        "formation",
+        "aging_degassing"
+      ],
+      "azs": [
+        "cathode.mixing",
+        "cathode.coating",
+        "cathode.rs",
+        "anode.mixing",
+        "anode.coating",
+        "anode.rs",
+        "nd",
+        "azs",
+        "pkg",
+        "filling",
+        "formation",
+        "aging_degassing"
+      ]
+    }
+  },
+  "steps": {
+    "pouch": [
+      {
+        "id": "cathode.mixing",
+        "module": "mixing",
+        "polarity": "cathode",
+        "name": "양극 믹싱",
+        "stage": "electrode",
+        "inputs": [
+          {
+            "name": "solid_content_pct",
+            "label": "고형분",
+            "unit": "%",
+            "default": 70.0,
+            "min": 50.0,
+            "max": 85.0,
+            "rec_min": 65.0,
+            "rec_max": 75.0,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": "슬러리 안 고체(활물질·도전재·바인더)의 무게 비율"
+          },
+          {
+            "name": "conductive_pct",
+            "label": "도전재 비율",
+            "unit": "%",
+            "default": 3.0,
+            "min": 0.5,
+            "max": 10.0,
+            "rec_min": 1.5,
+            "rec_max": 5.0,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": "고체 중 도전재(카본블랙) 무게 비율"
+          },
+          {
+            "name": "binder_pct",
+            "label": "바인더 비율",
+            "unit": "%",
+            "default": 3.0,
+            "min": 0.5,
+            "max": 10.0,
+            "rec_min": 2.0,
+            "rec_max": 5.0,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": "고체 중 바인더(PVDF) 무게 비율. 활물질 = 100 - 도전재 - 바인더"
+          },
+          {
+            "name": "mix_time_min",
+            "label": "믹싱 시간",
+            "unit": "min",
+            "default": 60.0,
+            "min": 5.0,
+            "max": 240.0,
+            "rec_min": 30.0,
+            "rec_max": 120.0,
+            "levels": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          },
+          {
+            "name": "mix_speed_rpm",
+            "label": "믹싱 속도",
+            "unit": "rpm",
+            "default": 1500.0,
+            "min": 200.0,
+            "max": 4000.0,
+            "rec_min": 800.0,
+            "rec_max": 2500.0,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          },
+          {
+            "name": "particle_d50_um",
+            "label": "활물질 입자 크기 D50",
+            "unit": "µm",
+            "default": 10.4,
+            "min": 3.0,
+            "max": 20.0,
+            "rec_min": 6.0,
+            "rec_max": 15.0,
+            "levels": [
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": "양극 활물질 입자 지름 중앙값. 반지름 = D50/2"
+          }
+        ],
+        "trends": [
+          {
+            "input": "solid_content_pct",
+            "metric": "cathode.mixing.slurry_viscosity_rel",
+            "direction": "up",
+            "reason": "고체 부피 분율이 높아져 입자 간 거리가 줄어듦 (Krieger-Dougherty)",
+            "sources": [
+              "krieger1959"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "mix_time_min",
+            "metric": "cathode.mixing.dispersion_idx",
+            "direction": "up",
+            "reason": "전단 에너지가 응집체를 풀어 줌 (일정 이상은 포화)",
+            "sources": [
+              "kwade2018",
+              "heimes2018"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "mix_time_min",
+            "metric": "risk.agglomeration",
+            "direction": "down",
+            "reason": "분산이 좋아져 응집 덩어리가 줄어듦",
+            "sources": [
+              "kwade2018",
+              "heimes2018"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "mix_speed_rpm",
+            "metric": "cathode.mixing.dispersion_idx",
+            "direction": "up",
+            "reason": "전단 속도가 커져 분산 에너지가 커짐",
+            "sources": [
+              "kwade2018",
+              "heimes2018"
+            ],
+            "strength": 0.5
+          },
+          {
+            "input": "binder_pct",
+            "metric": "risk.coating_crack",
+            "direction": "down",
+            "reason": "결착력이 커져 건조 응력에 잘 버팀",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "conductive_pct",
+            "metric": "perf.retention_2c_pct",
+            "direction": "up",
+            "reason": "활물질이 줄어 같은 C-rate에서 전류 밀도가 낮아지고 전자 경로가 늘어남",
+            "sources": [
+              "singh2015"
+            ],
+            "strength": 0.5
+          },
+          {
+            "input": "conductive_pct",
+            "metric": "perf.wh_per_kg",
+            "direction": "down",
+            "reason": "용량을 내지 않는 비활성 질량이 늘어남",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "binder_pct",
+            "metric": "perf.capacity_ah",
+            "direction": "down",
+            "reason": "같은 로딩에서 활물질 비율이 줄어듦",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.5
+          },
+          {
+            "input": "particle_d50_um",
+            "metric": "perf.retention_2c_pct",
+            "direction": "down",
+            "reason": "입자가 크면 고체 내부 리튬 확산 거리가 길어짐",
+            "sources": [
+              "pybamm_sulzer2021",
+              "pybamm_chen2020"
+            ],
+            "strength": 0.6
+          }
+        ],
+        "explain": {
+          "beginner": "활물질·도전재·바인더 가루를 용매에 섞어 '전극 반죽(슬러리)'을 만드는 공정이에요. 골고루 잘 섞여야 나중에 전극 품질이 고르게 나와요.",
+          "intermediate": "고형분이 높을수록 점도가 급격히 오르고, 믹싱 에너지(시간×속도)가 클수록 분산도가 좋아지다 포화돼요. 도전재는 표면적이 커서 분산이 어렵고 점도를 올려요.",
+          "advanced": "상대 점도는 Krieger-Dougherty 식 η/η0 = (1 - φ/φm)^(-[η]φm) (φm=0.64, [η]=2.5)로, 분산도는 1 - exp(-E/E0) (E = 시간×속도 정규화)로 근사합니다."
+        }
+      },
+      {
+        "id": "cathode.coating",
+        "module": "coating",
+        "polarity": "cathode",
+        "name": "양극 코팅·건조",
+        "stage": "electrode",
+        "inputs": [
+          {
+            "name": "target_loading_mg_cm2",
+            "label": "목표 로딩 (한 면)",
+            "unit": "mg/cm²",
+            "default": 20.0,
+            "min": 8.0,
+            "max": 36.0,
+            "rec_min": 15.0,
+            "rec_max": 25.0,
+            "levels": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": "집전체 한 면에 올라가는 건조 코팅 무게"
+          },
+          {
+            "name": "coating_speed_m_min",
+            "label": "코팅 속도",
+            "unit": "m/min",
+            "default": 20.0,
+            "min": 2.0,
+            "max": 80.0,
+            "rec_min": 10.0,
+            "rec_max": 40.0,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          },
+          {
+            "name": "drying_temp_c",
+            "label": "건조 온도",
+            "unit": "°C",
+            "default": 110.0,
+            "min": 60.0,
+            "max": 160.0,
+            "rec_min": 90.0,
+            "rec_max": 130.0,
+            "levels": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          }
+        ],
+        "trends": [
+          {
+            "input": "target_loading_mg_cm2",
+            "metric": "cathode.coating.dry_thickness_um",
+            "direction": "up",
+            "reason": "올린 무게만큼 코팅이 두꺼워짐",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "drying_temp_c",
+            "metric": "risk.binder_migration",
+            "direction": "up",
+            "reason": "용매가 빨리 증발하며 바인더가 표면으로 끌려감",
+            "sources": [
+              "jaiser2016",
+              "kwade2018"
+            ],
+            "strength": 0.8
+          },
+          {
+            "input": "drying_temp_c",
+            "metric": "risk.coating_crack",
+            "direction": "up",
+            "reason": "빠른 건조로 수축 응력이 커짐",
+            "sources": [
+              "jaiser2016",
+              "kwade2018"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "coating_speed_m_min",
+            "metric": "cathode.coating.loading_cv_pct",
+            "direction": "up",
+            "reason": "고속에서 코팅 두께 균일도 유지가 어려움",
+            "sources": [
+              "wood2015",
+              "kwade2018"
+            ],
+            "strength": 0.5
+          },
+          {
+            "input": "coating_speed_m_min",
+            "metric": "risk.residual_solvent",
+            "direction": "up",
+            "reason": "건조로 통과 시간이 짧아짐",
+            "sources": [
+              "wood2015",
+              "kwade2018"
+            ],
+            "strength": 0.7
+          },
+          {
+            "input": "target_loading_mg_cm2",
+            "metric": "perf.capacity_ah",
+            "direction": "up",
+            "reason": "단위 면적당 활물질이 늘어남",
+            "sources": [
+              "singh2015"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "target_loading_mg_cm2",
+            "metric": "perf.retention_2c_pct",
+            "direction": "down",
+            "reason": "두꺼운 전극에서 전해액 속 리튬 이온 이동 거리가 길어짐",
+            "sources": [
+              "singh2015"
+            ],
+            "strength": 0.8
+          }
+        ],
+        "explain": {
+          "beginner": "슬러리를 얇은 금속박(양극 알루미늄, 음극 구리)에 고르게 바르고 오븐에서 말리는 공정이에요. 두껍게 바르면 용량은 늘지만 빨리 충방전하기 어려워져요.",
+          "intermediate": "로딩은 용량과 고율 특성의 트레이드오프예요. 건조 온도를 올리면 생산은 빨라지지만 바인더가 표면으로 몰려(마이그레이션) 접착력이 떨어지고 크랙이 생기기 쉬워요.",
+          "advanced": "건조 속도는 exp(0.03·ΔT)로, 바인더 마이그레이션 리스크는 건조 속도 × √(로딩/기준)의 시그모이드로 근사합니다 (Jaiser 2016의 정성 경향). 잔류 용매는 필요 건조량 / (건조 속도 × 체류 시간)으로 판단합니다."
+        }
+      },
+      {
+        "id": "cathode.rs",
+        "module": "roll_slit",
+        "polarity": "cathode",
+        "name": "양극 RS (롤프레스·슬리팅)",
+        "stage": "electrode",
+        "inputs": [
+          {
+            "name": "press_mode",
+            "label": "압연 입력 방식",
+            "unit": "",
+            "default": "line_load",
+            "min": null,
+            "max": null,
+            "rec_min": null,
+            "rec_max": null,
+            "levels": [
+              "advanced"
+            ],
+            "kind": "choice",
+            "choices": [
+              "line_load",
+              "density"
+            ],
+            "description": "line_load: 선압 입력 / density: 목표 전극 밀도 입력"
+          },
+          {
+            "name": "line_load_n_mm",
+            "label": "압연 선압",
+            "unit": "N/mm",
+            "default": 600.0,
+            "min": 0.0,
+            "max": 3000.0,
+            "rec_min": 300.0,
+            "rec_max": 1200.0,
+            "levels": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": "롤이 전극 폭 1 mm당 누르는 힘"
+          },
+          {
+            "name": "target_density_g_cc",
+            "label": "목표 전극 밀도",
+            "unit": "g/cm³",
+            "default": 3.1,
+            "min": 2.3,
+            "max": 3.55,
+            "rec_min": 2.9,
+            "rec_max": 3.4,
+            "levels": [
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": "press_mode가 density일 때만 사용"
+          },
+          {
+            "name": "slit_blade_wear_pct",
+            "label": "슬리터 칼날 마모",
+            "unit": "%",
+            "default": 20.0,
+            "min": 0.0,
+            "max": 100.0,
+            "rec_min": 0.0,
+            "rec_max": 50.0,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          }
+        ],
+        "trends": [
+          {
+            "input": "line_load_n_mm",
+            "metric": "cathode.rs.porosity",
+            "direction": "down",
+            "reason": "압밀로 기공이 줄어듦 (지수 감쇠형 압연 모델)",
+            "sources": [
+              "meyer2017"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "line_load_n_mm",
+            "metric": "cathode.rs.density_g_cc",
+            "direction": "up",
+            "reason": "같은 무게가 더 얇게 눌림",
+            "sources": [
+              "meyer2017"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "line_load_n_mm",
+            "metric": "perf.wh_per_l",
+            "direction": "up",
+            "reason": "전극이 얇아져 셀 부피가 줄어듦",
+            "sources": [
+              "meyer2017"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "line_load_n_mm",
+            "metric": "risk.particle_crack",
+            "direction": "up",
+            "reason": "최소 공극률에 가까워질수록 입자에 응력 집중",
+            "sources": [
+              "meyer2017"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "slit_blade_wear_pct",
+            "metric": "risk.burr",
+            "direction": "up",
+            "reason": "무뎌진 칼날이 금속박을 찢으며 버를 만듦",
+            "sources": [
+              "kwade2018",
+              "heimes2018"
+            ],
+            "strength": 0.8
+          },
+          {
+            "input": "line_load_n_mm",
+            "metric": "perf.retention_2c_pct",
+            "direction": "down",
+            "reason": "기공이 줄어 전해액 이온 이동이 어려워짐 (Bruggeman)",
+            "sources": [
+              "pybamm_sulzer2021",
+              "pybamm_chen2020",
+              "singh2015"
+            ],
+            "strength": 0.7
+          }
+        ],
+        "explain": {
+          "beginner": "말린 전극을 두 롤 사이로 눌러 얇고 단단하게 만드는 공정이에요(압연). 그다음 원하는 폭으로 잘라요(슬리팅). 세게 누르면 같은 부피에 더 많이 담기지만 빨리 충방전하기는 어려워져요.",
+          "intermediate": "선압↑ → 공극률↓·밀도↑ → 체적 에너지밀도↑, 하지만 이온 통로가 좁아져 고율 특성↓. 너무 세게 누르면 입자가 깨져요. 칼날이 마모되면 버가 생겨 단락 위험이 커져요.",
+          "advanced": "공극률 ε(q) = ε_min + (ε0 - ε_min)·exp(-q/γ) (Meyer 2017 형태, 양극 γ=600 N/mm, 음극 400 N/mm). 두께 = 로딩 / (ρ_solid·(1-ε))."
+        }
+      },
+      {
+        "id": "anode.mixing",
+        "module": "mixing",
+        "polarity": "anode",
+        "name": "음극 믹싱",
+        "stage": "electrode",
+        "inputs": [
+          {
+            "name": "solid_content_pct",
+            "label": "고형분",
+            "unit": "%",
+            "default": 50.0,
+            "min": 35.0,
+            "max": 65.0,
+            "rec_min": 45.0,
+            "rec_max": 55.0,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": "슬러리 안 고체(활물질·도전재·바인더)의 무게 비율"
+          },
+          {
+            "name": "conductive_pct",
+            "label": "도전재 비율",
+            "unit": "%",
+            "default": 1.0,
+            "min": 0.0,
+            "max": 5.0,
+            "rec_min": 0.5,
+            "rec_max": 2.0,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": "고체 중 도전재(카본블랙) 무게 비율"
+          },
+          {
+            "name": "binder_pct",
+            "label": "바인더 비율",
+            "unit": "%",
+            "default": 4.0,
+            "min": 1.0,
+            "max": 10.0,
+            "rec_min": 2.5,
+            "rec_max": 5.0,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": "고체 중 바인더(CMC/SBR) 무게 비율. 활물질 = 100 - 도전재 - 바인더"
+          },
+          {
+            "name": "mix_time_min",
+            "label": "믹싱 시간",
+            "unit": "min",
+            "default": 60.0,
+            "min": 5.0,
+            "max": 240.0,
+            "rec_min": 30.0,
+            "rec_max": 120.0,
+            "levels": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          },
+          {
+            "name": "mix_speed_rpm",
+            "label": "믹싱 속도",
+            "unit": "rpm",
+            "default": 1500.0,
+            "min": 200.0,
+            "max": 4000.0,
+            "rec_min": 800.0,
+            "rec_max": 2500.0,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          }
+        ],
+        "trends": [
+          {
+            "input": "solid_content_pct",
+            "metric": "anode.mixing.slurry_viscosity_rel",
+            "direction": "up",
+            "reason": "고체 부피 분율이 높아져 입자 간 거리가 줄어듦 (Krieger-Dougherty)",
+            "sources": [
+              "krieger1959"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "mix_time_min",
+            "metric": "anode.mixing.dispersion_idx",
+            "direction": "up",
+            "reason": "전단 에너지가 응집체를 풀어 줌 (일정 이상은 포화)",
+            "sources": [
+              "kwade2018",
+              "heimes2018"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "mix_time_min",
+            "metric": "risk.agglomeration",
+            "direction": "down",
+            "reason": "분산이 좋아져 응집 덩어리가 줄어듦",
+            "sources": [
+              "kwade2018",
+              "heimes2018"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "mix_speed_rpm",
+            "metric": "anode.mixing.dispersion_idx",
+            "direction": "up",
+            "reason": "전단 속도가 커져 분산 에너지가 커짐",
+            "sources": [
+              "kwade2018",
+              "heimes2018"
+            ],
+            "strength": 0.5
+          },
+          {
+            "input": "binder_pct",
+            "metric": "risk.coating_crack",
+            "direction": "down",
+            "reason": "결착력이 커져 건조 응력에 잘 버팀",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "binder_pct",
+            "metric": "anode.coating.loading_mg_cm2",
+            "direction": "up",
+            "reason": "같은 N/P를 맞추려면 비활성 성분만큼 더 발라야 함",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.4
+          }
+        ],
+        "explain": {
+          "beginner": "활물질·도전재·바인더 가루를 용매에 섞어 '전극 반죽(슬러리)'을 만드는 공정이에요. 골고루 잘 섞여야 나중에 전극 품질이 고르게 나와요.",
+          "intermediate": "고형분이 높을수록 점도가 급격히 오르고, 믹싱 에너지(시간×속도)가 클수록 분산도가 좋아지다 포화돼요. 도전재는 표면적이 커서 분산이 어렵고 점도를 올려요.",
+          "advanced": "상대 점도는 Krieger-Dougherty 식 η/η0 = (1 - φ/φm)^(-[η]φm) (φm=0.64, [η]=2.5)로, 분산도는 1 - exp(-E/E0) (E = 시간×속도 정규화)로 근사합니다."
+        }
+      },
+      {
+        "id": "anode.coating",
+        "module": "coating",
+        "polarity": "anode",
+        "name": "음극 코팅·건조",
+        "stage": "electrode",
+        "inputs": [
+          {
+            "name": "target_np_ratio",
+            "label": "목표 N/P 비",
+            "unit": "배",
+            "default": 1.1,
+            "min": 0.95,
+            "max": 1.4,
+            "rec_min": 1.05,
+            "rec_max": 1.2,
+            "levels": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": "음극 용량 / 양극 용량. 음극 로딩은 양극 로딩과 이 값으로 계산 (실제 설계 방식)"
+          },
+          {
+            "name": "coating_speed_m_min",
+            "label": "코팅 속도",
+            "unit": "m/min",
+            "default": 20.0,
+            "min": 2.0,
+            "max": 80.0,
+            "rec_min": 10.0,
+            "rec_max": 40.0,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          },
+          {
+            "name": "drying_temp_c",
+            "label": "건조 온도",
+            "unit": "°C",
+            "default": 90.0,
+            "min": 50.0,
+            "max": 140.0,
+            "rec_min": 70.0,
+            "rec_max": 110.0,
+            "levels": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          }
+        ],
+        "trends": [
+          {
+            "input": "drying_temp_c",
+            "metric": "risk.binder_migration",
+            "direction": "up",
+            "reason": "용매가 빨리 증발하며 바인더가 표면으로 끌려감",
+            "sources": [
+              "jaiser2016",
+              "kwade2018"
+            ],
+            "strength": 0.8
+          },
+          {
+            "input": "drying_temp_c",
+            "metric": "risk.coating_crack",
+            "direction": "up",
+            "reason": "빠른 건조로 수축 응력이 커짐",
+            "sources": [
+              "jaiser2016",
+              "kwade2018"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "coating_speed_m_min",
+            "metric": "anode.coating.loading_cv_pct",
+            "direction": "up",
+            "reason": "고속에서 코팅 두께 균일도 유지가 어려움",
+            "sources": [
+              "wood2015",
+              "kwade2018"
+            ],
+            "strength": 0.5
+          },
+          {
+            "input": "coating_speed_m_min",
+            "metric": "risk.residual_solvent",
+            "direction": "up",
+            "reason": "건조로 통과 시간이 짧아짐",
+            "sources": [
+              "wood2015",
+              "kwade2018"
+            ],
+            "strength": 0.7
+          },
+          {
+            "input": "target_np_ratio",
+            "metric": "anode.coating.loading_mg_cm2",
+            "direction": "up",
+            "reason": "음극을 더 두껍게 발라야 함",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "target_np_ratio",
+            "metric": "design.np_ratio",
+            "direction": "up",
+            "reason": "음극 용량이 양극보다 더 커짐",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "target_np_ratio",
+            "metric": "risk.lithium_plating",
+            "direction": "down",
+            "reason": "음극이 리튬을 받아들일 여유가 커짐",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.7
+          },
+          {
+            "input": "target_np_ratio",
+            "metric": "perf.wh_per_kg",
+            "direction": "down",
+            "reason": "용량은 그대로인데 음극 무게가 늘어남",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.5
+          }
+        ],
+        "explain": {
+          "beginner": "음극 슬러리를 구리박에 바르고 말리는 공정이에요. 음극은 양극보다 리튬을 조금 더 받아들일 수 있게(N/P 비 1보다 크게) 넉넉히 발라요. 모자라면 리튬이 금속으로 쌓여 위험해요.",
+          "intermediate": "N/P 비를 올리면 리튬 석출 위험은 줄지만 음극 무게·두께가 늘어 에너지밀도가 떨어져요. 보통 1.05~1.2 사이로 설계해요. 건조 온도·속도의 영향은 양극과 같아요.",
+          "advanced": "음극 활물질 로딩 = N/P × Q_p / (F·c_max,n/ρ_흑연), Q_p = F·c_max,p·(x0−x100)·(양극 활물질 로딩/ρ_NMC). 단위 면적 용량은 공극률과 무관하게 활물질 양으로 정해집니다."
+        }
+      },
+      {
+        "id": "anode.rs",
+        "module": "roll_slit",
+        "polarity": "anode",
+        "name": "음극 RS (롤프레스·슬리팅)",
+        "stage": "electrode",
+        "inputs": [
+          {
+            "name": "press_mode",
+            "label": "압연 입력 방식",
+            "unit": "",
+            "default": "line_load",
+            "min": null,
+            "max": null,
+            "rec_min": null,
+            "rec_max": null,
+            "levels": [
+              "advanced"
+            ],
+            "kind": "choice",
+            "choices": [
+              "line_load",
+              "density"
+            ],
+            "description": "line_load: 선압 입력 / density: 목표 전극 밀도 입력"
+          },
+          {
+            "name": "line_load_n_mm",
+            "label": "압연 선압",
+            "unit": "N/mm",
+            "default": 400.0,
+            "min": 0.0,
+            "max": 2000.0,
+            "rec_min": 200.0,
+            "rec_max": 800.0,
+            "levels": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": "롤이 전극 폭 1 mm당 누르는 힘"
+          },
+          {
+            "name": "target_density_g_cc",
+            "label": "목표 전극 밀도",
+            "unit": "g/cm³",
+            "default": 1.55,
+            "min": 1.1,
+            "max": 1.75,
+            "rec_min": 1.4,
+            "rec_max": 1.7,
+            "levels": [
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": "press_mode가 density일 때만 사용"
+          },
+          {
+            "name": "slit_blade_wear_pct",
+            "label": "슬리터 칼날 마모",
+            "unit": "%",
+            "default": 20.0,
+            "min": 0.0,
+            "max": 100.0,
+            "rec_min": 0.0,
+            "rec_max": 50.0,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          }
+        ],
+        "trends": [
+          {
+            "input": "line_load_n_mm",
+            "metric": "anode.rs.porosity",
+            "direction": "down",
+            "reason": "압밀로 기공이 줄어듦 (지수 감쇠형 압연 모델)",
+            "sources": [
+              "meyer2017"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "line_load_n_mm",
+            "metric": "anode.rs.density_g_cc",
+            "direction": "up",
+            "reason": "같은 무게가 더 얇게 눌림",
+            "sources": [
+              "meyer2017"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "line_load_n_mm",
+            "metric": "perf.wh_per_l",
+            "direction": "up",
+            "reason": "전극이 얇아져 셀 부피가 줄어듦",
+            "sources": [
+              "meyer2017"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "line_load_n_mm",
+            "metric": "risk.particle_crack",
+            "direction": "up",
+            "reason": "최소 공극률에 가까워질수록 입자에 응력 집중",
+            "sources": [
+              "meyer2017"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "slit_blade_wear_pct",
+            "metric": "risk.burr",
+            "direction": "up",
+            "reason": "무뎌진 칼날이 금속박을 찢으며 버를 만듦",
+            "sources": [
+              "kwade2018",
+              "heimes2018"
+            ],
+            "strength": 0.8
+          },
+          {
+            "input": "line_load_n_mm",
+            "metric": "risk.lithium_plating",
+            "direction": "up",
+            "reason": "음극 기공이 줄면 충전 때 리튬 이온 공급이 늦어 석출 위험",
+            "sources": [
+              "singh2015"
+            ],
+            "strength": 0.5
+          }
+        ],
+        "explain": {
+          "beginner": "말린 전극을 두 롤 사이로 눌러 얇고 단단하게 만드는 공정이에요(압연). 그다음 원하는 폭으로 잘라요(슬리팅). 세게 누르면 같은 부피에 더 많이 담기지만 빨리 충방전하기는 어려워져요.",
+          "intermediate": "선압↑ → 공극률↓·밀도↑ → 체적 에너지밀도↑, 하지만 이온 통로가 좁아져 고율 특성↓. 너무 세게 누르면 입자가 깨져요. 칼날이 마모되면 버가 생겨 단락 위험이 커져요.",
+          "advanced": "공극률 ε(q) = ε_min + (ε0 - ε_min)·exp(-q/γ) (Meyer 2017 형태, 양극 γ=600 N/mm, 음극 400 N/mm). 두께 = 로딩 / (ρ_solid·(1-ε))."
+        }
+      },
+      {
+        "id": "nd",
+        "module": "notching_drying",
+        "polarity": null,
+        "name": "N·D (노칭·진공건조)",
+        "stage": "assembly",
+        "inputs": [
+          {
+            "name": "sheet_size",
+            "label": "셀 크기",
+            "unit": "",
+            "default": "M",
+            "min": null,
+            "max": null,
+            "rec_min": null,
+            "rec_max": null,
+            "levels": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "choice",
+            "choices": [
+              "S",
+              "M",
+              "L"
+            ],
+            "description": "양극 시트 가로×세로: S 60×80, M 100×200, L 100×300 mm (일반 예시 규격)"
+          },
+          {
+            "name": "notching_method",
+            "label": "노칭 방식",
+            "unit": "",
+            "default": "laser",
+            "min": null,
+            "max": null,
+            "rec_min": null,
+            "rec_max": null,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "choice",
+            "choices": [
+              "laser",
+              "die"
+            ],
+            "description": "laser: 레이저 절단 / die: 금형 타발"
+          },
+          {
+            "name": "vacuum_dry_temp_c",
+            "label": "진공 건조 온도",
+            "unit": "°C",
+            "default": 110.0,
+            "min": 60.0,
+            "max": 150.0,
+            "rec_min": 90.0,
+            "rec_max": 130.0,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          },
+          {
+            "name": "vacuum_dry_time_h",
+            "label": "진공 건조 시간",
+            "unit": "h",
+            "default": 12.0,
+            "min": 1.0,
+            "max": 48.0,
+            "rec_min": 6.0,
+            "rec_max": 24.0,
+            "levels": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          }
+        ],
+        "trends": [
+          {
+            "input": "vacuum_dry_time_h",
+            "metric": "nd.residual_moisture_ppm",
+            "direction": "down",
+            "reason": "시간이 길수록 전극 속 수분이 더 빠져나감",
+            "sources": [
+              "stich2018",
+              "wood2015"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "vacuum_dry_time_h",
+            "metric": "formation.gas_idx",
+            "direction": "down",
+            "reason": "수분이 LiPF6와 반응해 HF·가스를 만드는 양이 줄어듦",
+            "sources": [
+              "stich2018",
+              "wood2015"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "vacuum_dry_temp_c",
+            "metric": "nd.residual_moisture_ppm",
+            "direction": "down",
+            "reason": "온도가 높을수록 수분 확산·증발이 빠름",
+            "sources": [
+              "stich2018",
+              "wood2015"
+            ],
+            "strength": 0.8
+          },
+          {
+            "input": "vacuum_dry_temp_c",
+            "metric": "risk.binder_damage",
+            "direction": "up",
+            "reason": "바인더 내열 한계에 가까워짐",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.5
+          }
+        ],
+        "explain": {
+          "beginner": "전극을 셀 모양대로 오려내고(노칭), 진공 오븐에서 남은 물기를 완전히 말리는 공정이에요. 물이 남으면 전해액과 반응해 가스가 생겨요.",
+          "intermediate": "레이저 노칭은 칼날 마모가 없어 버가 적지만 열·스패터가 생기고, 금형은 빠르지만 금형이 닳으면 버가 늘어요. 진공 건조는 온도와 시간을 늘릴수록 수분이 줄지만 너무 뜨거우면 바인더가 상해요.",
+          "advanced": "잔류 수분 M(t) = M_eq + (M0 - M_eq)·exp(-t/τ), τ = 5h·exp(-(T-110)/30), M_eq = 50ppm·exp(-(T-110)/40), M0 = 600 ppm (경험식, 경향용)."
+        }
+      },
+      {
+        "id": "lami_stack",
+        "module": "lami_stack",
+        "polarity": null,
+        "name": "라미·스택",
+        "stage": "assembly",
+        "inputs": [
+          {
+            "name": "n_layers",
+            "label": "양극 적층 수",
+            "unit": "장",
+            "default": 20,
+            "min": 1,
+            "max": 60,
+            "rec_min": 10,
+            "rec_max": 30,
+            "levels": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "int",
+            "choices": null,
+            "description": "양면 코팅 양극 시트 수. 음극은 한 장 더 많음"
+          },
+          {
+            "name": "align_tol_mm",
+            "label": "정렬 공차",
+            "unit": "mm",
+            "default": 0.3,
+            "min": 0.05,
+            "max": 1.5,
+            "rec_min": 0.1,
+            "rec_max": 0.5,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": "양극과 음극 가장자리 위치가 흔들리는 폭 (설계 오버행 1.0 mm)"
+          },
+          {
+            "name": "lami_temp_c",
+            "label": "라미네이션 온도",
+            "unit": "°C",
+            "default": 90.0,
+            "min": 40.0,
+            "max": 140.0,
+            "rec_min": 70.0,
+            "rec_max": 110.0,
+            "levels": [
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          },
+          {
+            "name": "lami_pressure_mpa",
+            "label": "라미네이션 압력",
+            "unit": "MPa",
+            "default": 1.0,
+            "min": 0.1,
+            "max": 4.0,
+            "rec_min": 0.5,
+            "rec_max": 2.0,
+            "levels": [
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          }
+        ],
+        "trends": [
+          {
+            "input": "n_layers",
+            "metric": "perf.capacity_ah",
+            "direction": "up",
+            "reason": "전극 면적이 병렬로 늘어남",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "n_layers",
+            "metric": "pkg.cell_thickness_mm",
+            "direction": "up",
+            "reason": "쌓은 만큼 두꺼워짐",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "align_tol_mm",
+            "metric": "lami_stack.overhang_margin_mm",
+            "direction": "down",
+            "reason": "흔들림만큼 설계 여유가 줄어듦",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "align_tol_mm",
+            "metric": "risk.short_circuit",
+            "direction": "up",
+            "reason": "음극이 양극을 덮지 못하면 가장자리 접촉·리튬 석출",
+            "sources": [
+              "kwade2018",
+              "heimes2018"
+            ],
+            "strength": 0.8
+          },
+          {
+            "input": "lami_temp_c",
+            "metric": "lami_stack.adhesion_idx",
+            "direction": "up",
+            "reason": "분리막 코팅 바인더가 녹아 전극에 붙음",
+            "sources": [
+              "kwade2018",
+              "heimes2018"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "lami_temp_c",
+            "metric": "risk.separator_damage",
+            "direction": "up",
+            "reason": "분리막 기공이 막히거나 수축",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.5
+          },
+          {
+            "input": "lami_pressure_mpa",
+            "metric": "lami_stack.adhesion_idx",
+            "direction": "up",
+            "reason": "눌러 붙이는 힘이 커짐",
+            "sources": [
+              "kwade2018",
+              "heimes2018"
+            ],
+            "strength": 0.5
+          }
+        ],
+        "explain": {
+          "beginner": "양극-분리막-음극을 열과 압력으로 붙여 한 묶음(셀 단위)으로 만든 뒤 차곡차곡 쌓는 방식이에요. 정확히 맞춰 쌓아야 단락이 안 생겨요.",
+          "intermediate": "라미네이션으로 전극과 분리막을 미리 붙여 두면 쌓을 때 미끄러짐이 적어 정렬이 좋아요. 적층 수를 늘리면 용량이 늘고 셀이 두꺼워져요.",
+          "advanced": "오버행 마진 = 설계 여유(1.0 mm) − 정렬 공차. 단락 리스크 = 1 − (1−p_정렬)·Π(1−0.3·버)·(1−0.2·분진), p_정렬 = σ((공차−0.9)/0.12)."
+        }
+      },
+      {
+        "id": "pkg",
+        "module": "packaging",
+        "polarity": null,
+        "name": "PKG (파우치 실링)",
+        "stage": "assembly",
+        "inputs": [
+          {
+            "name": "seal_temp_c",
+            "label": "실링 온도",
+            "unit": "°C",
+            "default": 185.0,
+            "min": 130.0,
+            "max": 240.0,
+            "rec_min": 170.0,
+            "rec_max": 200.0,
+            "levels": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          },
+          {
+            "name": "seal_time_s",
+            "label": "실링 시간",
+            "unit": "s",
+            "default": 3.0,
+            "min": 0.5,
+            "max": 10.0,
+            "rec_min": 2.0,
+            "rec_max": 5.0,
+            "levels": [
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          }
+        ],
+        "trends": [
+          {
+            "input": "seal_temp_c",
+            "metric": "pkg.seal_strength_idx",
+            "direction": "up",
+            "reason": "실란트(PP)가 충분히 녹아 융착 (너무 높으면 다시 약해짐)",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.7
+          },
+          {
+            "input": "seal_temp_c",
+            "metric": "risk.leak",
+            "direction": "down",
+            "reason": "융착이 충분해 틈이 줄어듦",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.7
+          },
+          {
+            "input": "seal_time_s",
+            "metric": "pkg.seal_strength_idx",
+            "direction": "up",
+            "reason": "열이 실란트 층까지 충분히 전달됨",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.5
+          }
+        ],
+        "explain": {
+          "beginner": "쌓은 전극 묶음을 알루미늄 파우치에 넣고 가장자리를 뜨겁게 눌러 붙여 밀봉하는 공정이에요. 덜 붙으면 전해액이 새요.",
+          "intermediate": "실링 온도가 너무 낮으면 실란트가 덜 녹아 누액, 너무 높으면 실란트가 밀려나 알루미늄층이 드러나 절연 불량이 생길 수 있어요. 적정 구간이 있어요.",
+          "advanced": "실링 강도 = σ((T−165)/6)·(1−0.7·σ((T−215)/6))·(1−exp(−t/1.2)). 셀 두께 = Σ(전극·집전체·분리막) + 파우치 두 겹. (정성 경향, 확인 필요)"
+        }
+      },
+      {
+        "id": "filling",
+        "module": "filling",
+        "polarity": null,
+        "name": "주액",
+        "stage": "activation",
+        "inputs": [
+          {
+            "name": "electrolyte_g_ah",
+            "label": "전해액량",
+            "unit": "g/Ah",
+            "default": 1.7,
+            "min": 0.6,
+            "max": 3.5,
+            "rec_min": 1.3,
+            "rec_max": 2.0,
+            "levels": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": "셀 용량 1 Ah당 넣는 전해액 무게 (공개 문헌 대표 범위, 확인 필요)"
+          },
+          {
+            "name": "wetting_time_h",
+            "label": "함침 시간",
+            "unit": "h",
+            "default": 24.0,
+            "min": 1.0,
+            "max": 96.0,
+            "rec_min": 12.0,
+            "rec_max": 48.0,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          }
+        ],
+        "trends": [
+          {
+            "input": "electrolyte_g_ah",
+            "metric": "filling.fill_ratio",
+            "direction": "up",
+            "reason": "기공을 채우고 남는 전해액이 늘어남",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "electrolyte_g_ah",
+            "metric": "filling.wetting_idx",
+            "direction": "up",
+            "reason": "전해액이 많을수록 기공 구석까지 빨리 스며듦",
+            "sources": [
+              "wood2015",
+              "kwade2018"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "electrolyte_g_ah",
+            "metric": "perf.cycle_life_80",
+            "direction": "up",
+            "reason": "사이클 중 전해액 고갈이 늦어짐",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.5
+          },
+          {
+            "input": "electrolyte_g_ah",
+            "metric": "perf.wh_per_kg",
+            "direction": "down",
+            "reason": "에너지를 내지 않는 전해액 무게가 늘어남",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "wetting_time_h",
+            "metric": "filling.wetting_idx",
+            "direction": "up",
+            "reason": "모세관 현상으로 스며들 시간이 늘어남",
+            "sources": [
+              "wood2015",
+              "kwade2018"
+            ],
+            "strength": 0.8
+          }
+        ],
+        "explain": {
+          "beginner": "파우치 안에 전해액(리튬 이온이 다니는 길)을 넣고, 전극 구석구석 스며들 때까지 기다리는 공정이에요.",
+          "intermediate": "전해액이 기공 부피보다 적으면 마른 부분이 생겨 용량·수명이 줄어요. 많으면 수명엔 좋지만 무게가 늘어 Wh/kg가 떨어져요. 공극률이 낮고 전극이 두꺼울수록 함침이 오래 걸려요.",
+          "advanced": "함침도 = min(1, 충전비)·(1 − exp(−t·(0.5+0.5·min(충전비,2))/τ)), τ = 8h·(두께/70µm)²·(0.3/ε)^1.5·√(면적/200cm²). 충전비 = 전해액 부피 / 전체 기공 부피."
+        }
+      },
+      {
+        "id": "formation",
+        "module": "formation",
+        "polarity": null,
+        "name": "포메이션 (첫 충방전)",
+        "stage": "activation",
+        "inputs": [
+          {
+            "name": "c_rate",
+            "label": "포메이션 C-rate",
+            "unit": "C",
+            "default": 0.1,
+            "min": 0.02,
+            "max": 1.0,
+            "rec_min": 0.05,
+            "rec_max": 0.2,
+            "levels": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": "첫 충전 전류. 0.1C = 10시간에 다 채우는 속도"
+          },
+          {
+            "name": "cutoff_v",
+            "label": "충전 컷오프 전압",
+            "unit": "V",
+            "default": 4.2,
+            "min": 3.9,
+            "max": 4.4,
+            "rec_min": 4.1,
+            "rec_max": 4.2,
+            "levels": [
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          },
+          {
+            "name": "temp_c",
+            "label": "포메이션 온도",
+            "unit": "°C",
+            "default": 25.0,
+            "min": 15.0,
+            "max": 60.0,
+            "rec_min": 25.0,
+            "rec_max": 45.0,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          }
+        ],
+        "trends": [
+          {
+            "input": "c_rate",
+            "metric": "formation.ice_pct",
+            "direction": "down",
+            "reason": "빠르게 만든 SEI는 덜 치밀해 리튬을 더 소모하는 경향 (논문마다 차이, 확인 필요)",
+            "sources": [
+              "an2016"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "c_rate",
+            "metric": "formation.gas_idx",
+            "direction": "up",
+            "reason": "빠른 전해액 환원 반응으로 가스가 늘어남",
+            "sources": [
+              "an2016"
+            ],
+            "strength": 0.5
+          },
+          {
+            "input": "c_rate",
+            "metric": "perf.cycle_life_80",
+            "direction": "down",
+            "reason": "SEI 품질이 낮아 사이클 중 리튬 소모가 큼",
+            "sources": [
+              "ploehn2004",
+              "an2016"
+            ],
+            "strength": 0.5
+          },
+          {
+            "input": "temp_c",
+            "metric": "formation.gas_idx",
+            "direction": "up",
+            "reason": "온도가 높을수록 부반응이 빨라짐",
+            "sources": [
+              "an2016"
+            ],
+            "strength": 0.4
+          },
+          {
+            "input": "cutoff_v",
+            "metric": "formation.gas_idx",
+            "direction": "up",
+            "reason": "높은 전압에서 전해액 산화",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.4
+          }
+        ],
+        "explain": {
+          "beginner": "처음으로 천천히 충전해 음극 표면에 얇은 보호막(SEI)을 만드는 공정이에요. 이 막이 잘 만들어져야 오래 쓰는 배터리가 돼요.",
+          "intermediate": "첫 충전에서 리튬 일부가 SEI를 만드는 데 쓰여 돌아오지 않아요. 그래서 첫 방전 용량/첫 충전 용량(ICE)이 100%보다 낮아요. 천천히 할수록 ICE와 수명에 유리한 경향이 있지만 시간이 오래 걸려요.",
+          "advanced": "ICE = 0.88 − 0.025·log2(C/0.1) − 0.10·(1−함침도) − 0.02·(수분/100−1) − 0.0008·(T−25) − 0.1·max(0, V−4.2). 기준 0.88은 계산표(Chen2020 셀)의 기준값으로 둔 가정입니다."
+        }
+      },
+      {
+        "id": "aging_degassing",
+        "module": "aging_degassing",
+        "polarity": null,
+        "name": "에이징·디개싱",
+        "stage": "activation",
+        "inputs": [
+          {
+            "name": "aging_days",
+            "label": "에이징 기간",
+            "unit": "일",
+            "default": 7.0,
+            "min": 1.0,
+            "max": 30.0,
+            "rec_min": 3.0,
+            "rec_max": 14.0,
+            "levels": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          },
+          {
+            "name": "aging_temp_c",
+            "label": "에이징 온도",
+            "unit": "°C",
+            "default": 25.0,
+            "min": 15.0,
+            "max": 60.0,
+            "rec_min": 25.0,
+            "rec_max": 45.0,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          }
+        ],
+        "trends": [
+          {
+            "input": "aging_days",
+            "metric": "aging_degassing.wetting_final_idx",
+            "direction": "up",
+            "reason": "시간이 지나며 남은 기공까지 전해액이 스며듦",
+            "sources": [
+              "wood2015",
+              "kwade2018"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "aging_days",
+            "metric": "aging_degassing.ocv_screen_idx",
+            "direction": "up",
+            "reason": "오래 둘수록 자가방전 불량 셀을 전압 변화로 가려내기 쉬움",
+            "sources": [
+              "wood2015",
+              "kwade2018"
+            ],
+            "strength": 0.7
+          },
+          {
+            "input": "aging_temp_c",
+            "metric": "aging_degassing.wetting_final_idx",
+            "direction": "up",
+            "reason": "전해액 점도가 낮아져 함침이 빨라짐",
+            "sources": [
+              "wood2015",
+              "kwade2018"
+            ],
+            "strength": 0.5
+          },
+          {
+            "input": "aging_temp_c",
+            "metric": "perf.capacity_ah",
+            "direction": "down",
+            "reason": "고온에서 SEI가 더 자라 리튬이 조금 더 소모됨",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.3
+          }
+        ],
+        "explain": {
+          "beginner": "포메이션 후 셀을 며칠 보관(에이징)하며 안정시키고, 첫 충전 때 생긴 가스를 빼내고 다시 밀봉(디개싱)하는 공정이에요. 이때 전압이 이상하게 떨어지는 불량 셀도 골라내요.",
+          "intermediate": "에이징이 길수록 함침이 완성되고 불량 선별이 정확해지지만 생산 시간이 늘어요. 고온 에이징은 빠르지만 SEI가 더 자라 용량이 조금 줄 수 있어요.",
+          "advanced": "최종 함침도 = w + (1−w)(1−exp(−일/τ)), τ = 3일·exp(−(T−25)/20). 용량 보정 = 1 − 0.0015·일·exp((T−25)/15). OCV 선별 신뢰도 = 1 − exp(−일/5). (경향용 경험식)"
+        }
+      },
+      {
+        "id": "azs",
+        "module": "azs",
+        "polarity": null,
+        "name": "AZS (Z-스태킹 + 히트프레스)",
+        "stage": "assembly",
+        "inputs": [
+          {
+            "name": "n_layers",
+            "label": "양극 적층 수",
+            "unit": "장",
+            "default": 20,
+            "min": 1,
+            "max": 60,
+            "rec_min": 10,
+            "rec_max": 30,
+            "levels": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "int",
+            "choices": null,
+            "description": "양면 코팅 양극 시트 수. 음극은 한 장 더 많음"
+          },
+          {
+            "name": "align_tol_mm",
+            "label": "정렬 공차",
+            "unit": "mm",
+            "default": 0.25,
+            "min": 0.05,
+            "max": 1.5,
+            "rec_min": 0.1,
+            "rec_max": 0.5,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": "양극과 음극 가장자리 위치가 흔들리는 폭 (설계 오버행 1.0 mm)"
+          },
+          {
+            "name": "heat_press_temp_c",
+            "label": "히트프레스 온도",
+            "unit": "°C",
+            "default": 85.0,
+            "min": 40.0,
+            "max": 130.0,
+            "rec_min": 70.0,
+            "rec_max": 100.0,
+            "levels": [
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          },
+          {
+            "name": "heat_press_pressure_mpa",
+            "label": "히트프레스 압력",
+            "unit": "MPa",
+            "default": 1.5,
+            "min": 0.1,
+            "max": 5.0,
+            "rec_min": 0.8,
+            "rec_max": 2.5,
+            "levels": [
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          },
+          {
+            "name": "separator_tension_n",
+            "label": "분리막 장력",
+            "unit": "N",
+            "default": 5.0,
+            "min": 1.0,
+            "max": 15.0,
+            "rec_min": 3.0,
+            "rec_max": 8.0,
+            "levels": [
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          }
+        ],
+        "trends": [
+          {
+            "input": "n_layers",
+            "metric": "perf.capacity_ah",
+            "direction": "up",
+            "reason": "전극 면적이 병렬로 늘어남",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "n_layers",
+            "metric": "pkg.cell_thickness_mm",
+            "direction": "up",
+            "reason": "쌓은 만큼 두꺼워짐",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "align_tol_mm",
+            "metric": "azs.overhang_margin_mm",
+            "direction": "down",
+            "reason": "흔들림만큼 설계 여유가 줄어듦",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "align_tol_mm",
+            "metric": "risk.short_circuit",
+            "direction": "up",
+            "reason": "음극이 양극을 덮지 못하면 가장자리 접촉·리튬 석출",
+            "sources": [
+              "kwade2018",
+              "heimes2018"
+            ],
+            "strength": 0.8
+          },
+          {
+            "input": "heat_press_temp_c",
+            "metric": "azs.adhesion_idx",
+            "direction": "up",
+            "reason": "분리막 코팅 바인더가 녹아 전극에 붙음",
+            "sources": [
+              "kwade2018",
+              "heimes2018"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "heat_press_temp_c",
+            "metric": "risk.separator_damage",
+            "direction": "up",
+            "reason": "분리막 기공이 막히거나 수축",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.5
+          },
+          {
+            "input": "heat_press_pressure_mpa",
+            "metric": "azs.adhesion_idx",
+            "direction": "up",
+            "reason": "눌러 붙이는 힘이 커짐",
+            "sources": [
+              "kwade2018",
+              "heimes2018"
+            ],
+            "strength": 0.5
+          },
+          {
+            "input": "separator_tension_n",
+            "metric": "risk.separator_wrinkle",
+            "direction": "down",
+            "reason": "분리막이 팽팽해 접힐 때 주름이 덜 생김",
+            "sources": [
+              "kwade2018",
+              "heimes2018"
+            ],
+            "strength": 0.5
+          }
+        ],
+        "explain": {
+          "beginner": "긴 분리막을 지그재그(Z)로 접으면서 그 사이에 양극·음극을 한 장씩 끼워 넣고, 마지막에 뜨겁게 눌러 모양을 고정하는 방식이에요.",
+          "intermediate": "Z-스태킹은 분리막이 한 줄로 이어져 있어 전극 가장자리를 잘 감싸요. 분리막 장력이 너무 낮으면 주름, 너무 높으면 늘어남이 생겨요. 히트프레스로 접착력을 만들어요.",
+          "advanced": "주름 리스크 σ((4−장력)/0.8), 장력 과다 시 분리막 손상 σ((장력−10)/1)을 기존 분리막 손상과 합칩니다. 정렬·단락 식은 라미·스택과 같습니다."
+        }
+      }
+    ]
+  },
+  "labels": {
+    "outputs": {
+      "slurry_viscosity_rel": "슬러리 점도 (기준 대비)",
+      "solid_volume_fraction": "슬러리 고체 부피 분율",
+      "dispersion_idx": "분산도 지수",
+      "active_pct": "활물질 비율",
+      "loading_mg_cm2": "로딩",
+      "wet_thickness_um": "습윤 코팅 두께",
+      "dry_thickness_um": "건조 코팅 두께",
+      "loading_cv_pct": "로딩 편차 (CV)",
+      "drying_rate_rel": "건조 속도 (기준 대비)",
+      "thickness_um": "압연 후 두께 (한 면)",
+      "porosity": "공극률",
+      "density_g_cc": "전극 밀도",
+      "equiv_line_load_n_mm": "압연 선압",
+      "compaction_ratio": "압밀 정도",
+      "sheet_width_mm": "양극 시트 가로",
+      "sheet_height_mm": "양극 시트 세로",
+      "residual_moisture_ppm": "잔류 수분",
+      "n_layers": "양극 적층 수",
+      "overhang_margin_mm": "오버행 마진",
+      "adhesion_idx": "전극-분리막 접착력 지수",
+      "seal_strength_idx": "실링 강도 지수",
+      "cell_thickness_mm": "셀 두께",
+      "cell_width_mm": "셀 가로",
+      "cell_length_mm": "셀 세로",
+      "cell_volume_cm3": "셀 부피",
+      "electrolyte_g": "전해액량",
+      "fill_ratio": "기공 대비 전해액 비율",
+      "wetting_idx": "함침도",
+      "ice_pct": "초기 효율 (ICE)",
+      "sei_quality_idx": "SEI 품질 지수",
+      "gas_idx": "가스 발생 지수",
+      "wetting_final_idx": "최종 함침도",
+      "ocv_screen_idx": "OCV 불량 선별 신뢰도",
+      "residual_gas_idx": "디개싱 후 잔류 가스 지수",
+      "aging_capacity_factor_pct": "에이징 후 용량 보정"
+    },
+    "design": {
+      "pos_thickness_um": "양극 두께 (한 면)",
+      "pos_porosity": "양극 공극률",
+      "pos_active_share": "양극 고체 중 활물질 부피비",
+      "pos_radius_um": "양극 입자 반경",
+      "neg_thickness_um": "음극 두께 (한 면)",
+      "neg_porosity": "음극 공극률",
+      "neg_active_share": "음극 고체 중 활물질 부피비",
+      "neg_radius_um": "음극 입자 반경",
+      "np_ratio": "N/P 비",
+      "n_layers": "양극 적층 수",
+      "cell_mass_g": "셀 무게",
+      "cell_volume_cm3": "셀 부피",
+      "cell_thickness_mm": "셀 두께",
+      "electrolyte_g": "전해액량"
+    },
+    "perf": {
+      "capacity_ah": "용량 (0.2C)",
+      "energy_wh": "에너지 (0.2C)",
+      "wh_per_kg": "무게 에너지밀도",
+      "wh_per_l": "체적 에너지밀도",
+      "ice_pct": "초기 효율 (ICE)",
+      "retention_2c_pct": "2C 용량 유지율",
+      "dcir_mohm": "직류 내부저항 (경향)",
+      "cycle_life_80": "수명 (80% 도달 사이클, 경향)"
+    },
+    "risks": {
+      "agglomeration": "슬러리 응집",
+      "binder_migration": "바인더 마이그레이션",
+      "coating_crack": "코팅 크랙",
+      "residual_solvent": "잔류 용매",
+      "particle_crack": "입자 깨짐",
+      "burr": "버(burr)",
+      "dust": "분진·스패터",
+      "binder_damage": "바인더 열손상",
+      "misalignment": "적층 정렬 불량",
+      "short_circuit": "내부 단락",
+      "lithium_plating": "리튬 석출",
+      "separator_damage": "분리막 기공 막힘·수축",
+      "separator_wrinkle": "분리막 주름",
+      "leak": "누액",
+      "seal_insulation": "실링부 절연 손상",
+      "poor_wetting": "함침 부족",
+      "gas": "가스 발생",
+      "moisture": "수분 잔류"
+    }
+  }
+}

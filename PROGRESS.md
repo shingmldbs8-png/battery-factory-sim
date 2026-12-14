@@ -24,6 +24,8 @@
 
 - 2026-12-14 Python 엔진(파우치): `sim/`(core·process 12공정·perf·api·tools), 계산표 `sim/data/tables/perf_table_v1`(DFN, 18,000점, 8.9 MB, 생성 53분), 골든 벡터 62세트, `docs/models.md`, `content/sources.json`(15개)
 
+- 2026-12-14 집 PC 세팅: git 연결(main 추적), Unity 6000.7.0f1로 `unity/BatteryFactory` 생성(명령줄, 빈 프로젝트), 패키지 추가(URP 17.7.0, Input System 6.7.0 + 새 입력 방식만 사용, Newtonsoft Json 3.2.1, Test Framework 1.9.0, MCP for Unity), `sync_unity_data`를 Python 3.15로 실행해 SimData 6개 동기화
+
 ### 02_engine 테스트 결과 (pytest 197개 전부 통과)
 
 | 구분 | ID | 결과 |
@@ -50,6 +52,10 @@
 - 각형·원통형 세부 공정 순서 — 05_formats에서 공개 자료로 확정
 
 ## PC에서 확인할 것
+- Unity Hub → Add project from disk → `unity\BatteryFactory` 열기 → Window > MCP for Unity > Configure All Detected Clients → MCP 연결 확인
+- Unity 6000.7.0f1이 LTS인지 확인 필요 (Hub Installs 화면의 LTS 표시)
+- PC Python 명령은 `py -3.15` (`python`은 스토어 바로가기). 엔진 테스트는 Python 3.12 필요
+- 명령줄 Unity는 `-nographics`를 빼야 개인 라이선스로 실행됨 (headless 권한 없음)
 - docs/PC_SETUP_WINDOWS.md 1~8번 (Unity는 엔진 완성 후, 모듈은 Windows Build Support만 먼저)
 - 6번 clone 주소: https://github.com/shingmldbs8-png/battery-factory-sim.git
 

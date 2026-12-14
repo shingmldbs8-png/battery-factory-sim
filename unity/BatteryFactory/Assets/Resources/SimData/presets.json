@@ -1,0 +1,86 @@
+{
+  "version": "0.1",
+  "note": "초급용 추천 조건 세트. 빠진 조건은 기본값(steps.json default)을 쓴다. 숫자는 공개 문헌 대표 범위 안에서 고른 학습용 값",
+  "presets": [
+    {
+      "id": "balanced",
+      "name": "균형형",
+      "description": "처음 만들기 좋은 표준 조건. 용량·출력·수명이 고르게 나와요",
+      "request": {
+        "cell_type": "pouch",
+        "level": "beginner",
+        "stacking_method": "lami_stack",
+        "conditions": {}
+      }
+    },
+    {
+      "id": "high_energy",
+      "name": "고에너지형",
+      "description": "전극을 두껍고 단단하게 만들어 한 번 충전으로 오래 쓰는 셀. 대신 빠른 충방전에 약해요",
+      "request": {
+        "cell_type": "pouch",
+        "level": "beginner",
+        "stacking_method": "lami_stack",
+        "conditions": {
+          "cathode.mixing": {
+            "conductive_pct": 2.0,
+            "binder_pct": 2.0
+          },
+          "cathode.coating": {
+            "target_loading_mg_cm2": 25.0
+          },
+          "cathode.rs": {
+            "line_load_n_mm": 1000.0
+          },
+          "anode.coating": {
+            "target_np_ratio": 1.06
+          },
+          "anode.rs": {
+            "line_load_n_mm": 550.0
+          },
+          "lami_stack": {
+            "n_layers": 24
+          },
+          "filling": {
+            "electrolyte_g_ah": 1.5
+          }
+        }
+      }
+    },
+    {
+      "id": "high_power",
+      "name": "고출력형",
+      "description": "전극을 얇고 성기게 만들어 빠르게 충방전하는 셀. 대신 용량과 에너지밀도가 낮아요",
+      "request": {
+        "cell_type": "pouch",
+        "level": "beginner",
+        "stacking_method": "lami_stack",
+        "conditions": {
+          "cathode.mixing": {
+            "conductive_pct": 4.5,
+            "binder_pct": 3.0,
+            "particle_d50_um": 7.0
+          },
+          "cathode.coating": {
+            "target_loading_mg_cm2": 15.0
+          },
+          "cathode.rs": {
+            "line_load_n_mm": 400.0
+          },
+          "anode.coating": {
+            "target_np_ratio": 1.12
+          },
+          "anode.rs": {
+            "line_load_n_mm": 300.0
+          },
+          "lami_stack": {
+            "n_layers": 16
+          },
+          "filling": {
+            "electrolyte_g_ah": 2.0
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "Assets\\Resources\\SimData\\steps.json": {
+    "source": "sim\\data\\steps.json",
+    "sha256": "89a38d4b79ab08f4e342549416a4b465b709d832c272a65a913e1f3db2229e5e"
+  },
+  "Assets\\Resources\\SimData\\presets.json": {
+    "source": "sim\\data\\presets.json",
+    "sha256": "de129ebebb6bcd0e75b2ce0a05c8e929b353ce48ff046497491da4b33aed8f78"
+  },
+  "Assets\\Resources\\SimData\\perf_table_v1.meta.json": {
+    "source": "sim\\data\\tables\\perf_table_v1.meta.json",
+    "sha256": "628e087b46a7735a73907f9c60c546c53467e869d5283036670bae10d9c5af1c"
+  },
+  "Assets\\Resources\\SimData\\perf_table_v1.bytes": {
+    "source": "sim\\data\\tables\\perf_table_v1.bin",
+    "sha256": "cbb81090bb17abbca9f8bba95235ec7f925b2d196a48361cf35e2d0fbc574400"
+  },
+  "Assets\\Resources\\SimData\\content\\sources.json": {
+    "source": "content\\sources.json",
+    "sha256": "eaccd338cddbbba3997bd4bfdb74f460c47d35ed68ba10a5bf5526307b9b413b"
+  },
+  "Assets\\Tests\\Data\\golden_vectors.json": {
+    "source": "sim\\data\\golden\\golden_vectors.json",
+    "sha256": "585e9ea13bde7665a13d8a87dcce11c3f9a966ab4a6bb2542b486a6610fd5193"
+  }
+}
