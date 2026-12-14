@@ -21,22 +21,41 @@
 ## 데이터와 정확도 원칙
 - 배터리 제조사 내부 공정 조건·실측값은 절대 쓰지 않는다. 공개 논문, 교과서, PyBaMM 내장 파라미터만 쓰고 출처를 `content/sources.json`에 남긴다
 - 목표는 경향 예측. 모든 출력값에 confidence를 붙인다
-  - high: PyBaMM 전기화학 계산 (용량, 전압곡선, C-rate 특성)
+  - high: PyBaMM 전기화학 계산 (용량, 전압곡선, C-rate 특성). 앱에서는 사전 계산표 보간값이며, 보간 오차가 기준(용량 2%, 전압 평균 20mV) 안일 때만 high
   - medium: 공정 조건 → 전극 물성 경험식 (로딩, 두께, 공극률, 밀도)
   - trend: 불량 리스크, 수명 열화, 가스·수분 같은 정성 경향
 - 공정 모델마다 "조건 → 결과" 방향표(↑↓→)와 근거 한 줄을 함께 둔다
 
 ## 아키텍처
-- `sim/`: Python 3.11 이상, FastAPI, PyBaMM, pytest
+- **게임은 서버 없이 오프라인 동작**한다 (Windows·Android·WebGL 공통). 계산은 Unity 안의 내장 엔진이 한다
+- `sim/`: Python 3.11 이상, PyBaMM, FastAPI, pytest — **기준 구현 + 계산표 생성 + 검증 도구**
   - 공정 모듈은 플러그인 구조. 공통 인터페이스 `ProcessStep`: `inputs`(이름·단위·범위·기본값·난이도별 노출 여부), `run(state) -> state`, `trends()`, `explain(level)`, `risks(state)`
-  - 원통형·각형은 나중에 모듈만 추가해서 붙일 수 있게 한다
+  - 형식(파우치·각형·원통형) 추가 = 모듈 추가 + 형식별 체인 정의. 전극·활성화 모듈은 공유
   - 엔진 2단: `ProcessChain`(공정 조건 → `CellDesign`) → `PerformanceModel`(`CellDesign` → PyBaMM SPMe → 성능)
-  - PyBaMM 결과는 캐싱. 한 번 응답이 3초를 넘으면 사전 계산 표 + 보간으로 바꾼다
+  - PyBaMM은 `tools/build_tables.py`로 **사전 계산표**(단위 면적 기준, 세 형식 공유)를 만든다. 보간 오차는 검증점으로 확인
+  - 입력 사양·방향표·계수는 `sim/data/steps.json`에 두고 Python·C#이 같은 파일을 읽는다
+  - `tools/export_golden.py`로 골든 벡터를 만들어 C# 이식본과 1% 이내 일치를 테스트한다
+  - FastAPI 서버는 개발용(에디터에서 결과 대조)
 - `content/`: 공정별 학습 카드·퀴즈 JSON (초급·중급·고급)
 - `unity/BatteryFactory/`: Unity 6 LTS, URP, 2.5D(정사영 아이소메트릭 카메라). 설비는 기본 도형으로 시작하고 나중에 Blender 모델로 교체
-- 통신: Unity ↔ Python은 HTTP JSON(`http://localhost:8000`, UnityWebRequest). 스키마는 `docs/api.md`에 먼저 정의하고 양쪽이 그대로 따른다
+  - `ISimBackend` 계약 = `docs/api.md`. 구현: `LocalSimBackend`(기본, C# 공정 모델 + 계산표 보간), `HttpSimBackend`(에디터 전용, `http://localhost:8000`)
+  - 데이터는 `Assets/Resources/SimData/`에서 읽는다 (sync 스크립트로 복사, 직접 수정 금지)
+  - UI는 **UI Toolkit**. 패널은 독립 컴포넌트, `LayoutController`가 가로/세로 USS 클래스만 바꾼다
+  - 입력은 **Input System**. 모든 입력은 `InputRouter` 이벤트(Tap·Drag·Zoom)로만 받는다 (마우스·터치 통합)
+  - URP 품질 프로필 2개: `URP_PC`(Windows), `URP_Mobile`(Android·WebGL)
+- 스키마는 `docs/api.md`에 먼저 정의하고 Python·C# 양쪽이 그대로 따른다
+
+## 플랫폼과 배포
+- 빌드 순서: **1단계 Windows 최종본(파우치 → 각형 → 원통형) → 2단계 Android → 3단계 WebGL**. Windows가 완성되기 전에는 모바일 작업을 하지 않고, 구조만 대비한다 (`docs/design/05_platform.md` 5.2 표)
+- 화면: PC·태블릿(갤럭시탭)은 가로, 폰은 세로 자동. 같은 기능, 배치만 다르게 (가로: 라인 + 패널 나란히 / 세로: 라인 위, 패널은 하단 탭·접기)
+- 입력: 마우스·터치 모두 (핀치 줌, 드래그 이동, 탭 선택). 최소 터치 영역 44px
+- 배포: 스토어 없음. 지인 공유용 Windows 압축 폴더, Android APK, 아이폰용 WebGL 링크. `Builds/`와 서명 키는 git에 올리지 않는다
+- 마지막 테스트 단계에서 `docs/INSTALL_GUIDE.md`(기기별 설치·실행 안내)를 만든다
 
 ## 범위
-- 1차: 파우치 셀. 전극(믹싱 → 코팅·건조 → RS), 조립(N·D → 라미·스택 또는 AZS → PKG), 활성화(주액 → 포메이션 → 에이징·디개싱)
+- Windows 최종본: 파우치·각형·원통형 세 형식
+  - 공통 전극: 믹싱 → 코팅·건조 → RS
+  - 파우치 조립: N·D → 라미·스택 또는 AZS → PKG / 각형: 노칭 → 와인딩 또는 스택 → 핫프레스 → 캔·캡 용접 / 원통형: 와인딩 → 캔·탭 용접 → 비딩 → 크림핑
+  - 활성화: 주액 → 포메이션 → 에이징·디개싱(캔형은 밀봉)
 - 난이도: 초급(추천 프리셋, 쉬운 용어, 결과를 ↑↓ 화살표와 한 줄 이유로) / 중급(조건 직접 조절, 트레이드오프 그래프) / 고급(전체 파라미터, 수식, 출처, 목표 스펙 맞추기 미션)
-- 확장 후보: 원통형(와인더, 캔), 각형, 3D 공장, Blender 설비 모델, 실측 데이터 보정(PyBOP)
+- 확장 후보: 3D 공장, Blender 설비 모델, 실측 데이터 보정(PyBOP)

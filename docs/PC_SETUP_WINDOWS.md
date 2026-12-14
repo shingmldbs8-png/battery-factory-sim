@@ -5,6 +5,7 @@
 3. uv 설치 (PowerShell): `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
 4. Claude Code 설치 (PowerShell): `irm https://claude.ai/install.ps1 | iex` → PowerShell 새 창에서 `claude --version`으로 확인
 5. Unity Hub 설치: https://unity.com/download → 로그인 → Personal 라이선스 → Installs에서 Unity 6 LTS(LTS 표시된 최신 버전) 설치
+   - 모듈: 지금은 Windows Build Support만. Android Build Support(OpenJDK, SDK & NDK)와 Web Build Support는 2·3단계(07_android, 08_webgl) 때 Unity Hub → Installs → 톱니바퀴 → Add modules로 추가
 6. 저장소 받기 (PowerShell)
    - `cd $HOME\Documents`
    - `git clone https://github.com/<내 GitHub 아이디>/battery-factory-sim.git`

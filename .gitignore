@@ -18,3 +18,7 @@ unity/BatteryFactory/*.csproj
 unity/BatteryFactory/*.sln
 unity/BatteryFactory/*.suo
 unity/BatteryFactory/*.user
+
+# 서명 키 (저장소에 올리지 않음)
+*.keystore
+*.jks

@@ -1,7 +1,21 @@
-# API 스키마 (Unity ↔ Python sim)
+# API 스키마 (Unity ↔ 시뮬레이션 엔진)
 
-> 상태: 설계 승인 대기 · 버전 `0.1` · 기준 주소 `http://localhost:8000`
-> Unity의 C# 모델과 Python의 Pydantic 모델은 이 문서를 그대로 따른다. 바꿀 때는 이 문서부터 고친다.
+> 상태: 설계 승인 대기 · 버전 `0.2` · 개발 서버 주소 `http://localhost:8000`
+> 이 문서는 두 곳에서 같은 계약으로 쓴다.
+> 1. **Unity 내부 계약**: `ISimBackend`의 메서드 입출력 (게임 실행 시 `LocalSimBackend`가 오프라인으로 처리)
+> 2. **Python 개발 서버 HTTP API**: 같은 JSON을 HTTP로 주고받음 (에디터에서 결과 대조용 `HttpSimBackend`)
+>
+> Unity의 C# DTO와 Python의 Pydantic 모델은 이 문서를 그대로 따른다. 바꿀 때는 이 문서부터 고친다.
+
+| ISimBackend 메서드 | HTTP (개발 서버) |
+|---|---|
+| `Initialize()` | `GET /health` |
+| `GetSteps(level, cellType)` | `GET /steps?level=&cell_type=` |
+| `GetPresets(cellType)` | `GET /presets?cell_type=` |
+| `Simulate(req)` | `POST /simulate` |
+| `Preview(req)` | `POST /preview` |
+| `Compare(a, b)` | `POST /compare` |
+| `GetContent(process, level)` | `GET /content/{process}?level=` |
 
 ## 공통
 
@@ -12,7 +26,8 @@
 | 신뢰도 | `confidence`: `high` · `medium` · `trend` |
 | 방향 | `direction`: `up` · `down` · `flat` (화면에는 ↑ ↓ →) |
 | 리스크 등급 | `level`: `low`(score < 0.33) · `medium`(< 0.66) · `high` |
-| 시간 초과 | Unity는 `/simulate` 10초, 나머지 3초 |
+| 셀 형식 | `cell_type`: `pouch` · `prismatic` · `cylindrical` |
+| 시간 초과 | `HttpSimBackend`만 해당: `/simulate` 10초, 나머지 3초 |
 
 ### Metric (모든 결과 값)
 
@@ -34,7 +49,7 @@
              "message": "허용 범위 밖입니다", "allowed": [0, 3000] } }
 ```
 
-`code`: `out_of_range` · `unknown_step` · `unknown_input` · `simulation_failed`
+`code`: `out_of_range` · `unknown_step` · `unknown_input` · `simulation_failed` · `table_out_of_range`(경고로도 사용) · `data_load_failed`
 
 ## 조건 세트 `SimulateRequest`
 
@@ -63,13 +78,15 @@
 - `stacking_method`가 `azs`면 `lami_stack` 대신 `"azs": { "n_layers", "align_tol_mm", "heat_press_temp_c", "heat_press_pressure_mpa" }`
 - 빠진 공정·키는 기본값으로 채운다. 위 숫자는 **자리 표시용 예시**이고, 실제 기본값·범위·단위는 `GET /steps`가 기준 (구현 때 `docs/models.md`에 출처와 함께 확정)
 - `press_mode`: `line_load`(선압 입력) 또는 `density`(목표 밀도 입력)
+- `cell_type`이 `prismatic`·`cylindrical`이면 조립 공정 키가 바뀐다 (`winding`, `can_assembly`, `cell_drying` 등, 05_formats 단계에서 이 문서에 추가). 전극·활성화 공정 키는 같다
 
 ## 엔드포인트
 
 ### `GET /health`
 
 ```json
-{ "status": "ok", "api_version": "0.1", "pybamm_version": "확인 필요" }
+{ "status": "ok", "api_version": "0.2", "engine": "python", "pybamm_version": "확인 필요",
+  "table_version": "perf_table_v1" }
 ```
 
 ### `GET /steps?level=beginner`
@@ -168,7 +185,7 @@
 
 ### `GET /content/{process}?level=beginner`
 
-`process`: `materials` · `mixing` · `coating` · `rs` · `nd` · `lami_stack` · `azs` · `pkg` · `filling` · `formation_aging` · `evaluation`
+`process`: `materials` · `mixing` · `coating` · `rs` · `nd` · `lami_stack` · `azs` · `pkg` · `filling` · `formation_aging` · `evaluation` (각형·원통형 단계에서 `winding` · `can_assembly` 추가)
 응답 형식은 `docs/content_schema.md`(03_content 단계에서 정의)를 따른다. 최소 형태:
 
 ```json
@@ -176,3 +193,34 @@
   "cards": [ { "id": "rs_b_01", "type": "concept", "title": "...", "body": "...", "sources": ["src_id"] } ],
   "quizzes": [ { "id": "rs_b_q1", "question": "...", "choices": ["..."], "answer_index": 0, "explanation": "..." } ] }
 ```
+
+## 내장 데이터 파일 (오프라인용, `Resources/SimData/`)
+
+Python이 만들고 `tools/sync_unity_data`가 Unity로 복사한다. 원본은 저장소에 커밋한다 (PC에서 PyBaMM 없이 바로 쓰도록).
+
+| 파일 | 원본 위치 | 내용 |
+|---|---|---|
+| `steps.json` | `sim/data/steps.json` | 공정별 입력 사양(`InputSpec`), 방향표(`TrendRow`), 경험식 계수, 형식별 체인 |
+| `presets.json` | `sim/data/presets.json` | 형식별 프리셋 (`SimulateRequest` 형식) |
+| `perf_table_v1.meta.json` | `sim/data/tables/` | 축 이름·단위·격자값, C-rate 목록, 곡선 점 수, PyBaMM 버전, 생성일, 검증 오차 |
+| `perf_table_v1.bytes` | `sim/data/tables/perf_table_v1.bin` | little-endian float32 배열. 순서: [축1][축2]…[축5][C-rate][용량·전압][점] |
+| `golden_vectors.json` | `sim/data/golden/` | 조건 세트와 Python 출력 (C# 테스트 전용, 빌드에서 제외) |
+| `content/*.json` | `content/` | 학습 카드·퀴즈·용어집·출처 |
+| `manifest.json` | 동기화 때 생성 | 파일별 SHA-256 (IT-10) |
+
+`perf_table_v1.meta.json` 예시:
+
+```json
+{ "version": "perf_table_v1", "basis": "단위 전극 면적 1쌍 (1 m²)",
+  "axes": [ { "name": "pos_thickness_um", "values": [40, 60, 80, 100, 120] },
+            { "name": "pos_porosity", "values": [0.25, 0.30, 0.35, 0.40] },
+            { "name": "np_ratio", "values": [1.05, 1.10, 1.20] },
+            { "name": "neg_porosity", "values": [0.25, 0.32, 0.40] },
+            { "name": "pos_particle_radius_um", "values": [3, 5, 8] } ],
+  "c_rates": [0.2, 1.0, 2.0], "points": 50, "series": ["capacity_ah", "voltage_v"],
+  "pybamm_version": "확인 필요", "parameter_set": "Chen2020", "model": "SPMe",
+  "validation": { "capacity_err_max_pct": null, "voltage_err_mean_mv": null },
+  "sources": ["pybamm_chen2020"] }
+```
+
+축 값은 자리 표시용 예시이고, 구현 때 Chen2020 기준 범위와 계산 시간을 보고 확정한다.
