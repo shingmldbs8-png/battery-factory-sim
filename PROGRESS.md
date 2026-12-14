@@ -40,6 +40,9 @@
   - 한글: OS 글꼴(맑은 고딕)로 동적 FontAsset 생성 (글꼴 파일 배포 안 함)
   - 씬·설정은 메뉴 **BatteryFactory > 프로젝트 설정** (`Assets/Editor/ProjectSetup.cs`)로 다시 만들 수 있음
 
+- 2026-12-14 버그 수정: 초급에서 추천 세트 버튼을 눌러도 안 보이는 조건(도전재·바인더 등)이 지워져 변화가 없던 문제 → 난이도별 조건 삭제 제거(엔진은 모든 조건을 받음), 세트 적용 시 선택 표시 + 바뀐 결과 ↑↓ 목록(성능 먼저). 화면 좌표 클릭으로 확인, EditMode 26개 통과
+- 2026-12-14 05_formats 설계안 `docs/design/06_formats.md` 작성 (**승인 대기**): 각형 13공정·원통형 12공정, 새 모듈 winding·can_assembly·cell_drying, % 기반 입력, 18650·21700·VDA PHEV1·2
+
 ### 04_unity_pc 화면 테스트 결과 (EditMode 25개 전부 통과 = 엔진 11 + 화면 14)
 
 | 구분 | ID | 기준 | 결과 |
@@ -104,6 +107,6 @@
 
 ## 다음 세션 시작 명령
 - 클라우드: "prompts/03_content.md 진행해줘"
-- 클라우드: "prompts/05_formats.md 진행해줘" (각형·원통형)
+- 05_formats: `docs/design/06_formats.md` 승인 후 구현 시작 ("06_formats 설계 승인, 구현 진행해줘"). PC에서 하려면 Python 3.12 + numpy 환경 필요
 - 집 PC: 화면 확인 뒤 고칠 점을 말해주면 이어서 수정
 - 엔진 확인(PC 선택): `python -m venv .venv` → `pip install -r sim/requirements.txt` → `pytest -q -m "not slow"` / 개발 서버 `uvicorn sim.app:app --reload`

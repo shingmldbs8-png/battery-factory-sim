@@ -230,6 +230,39 @@ namespace BatteryFactory.App.Tests
             }
         }
 
+        // ── 추천 세트: 초급에서 안 보이는 조건도 유지돼야 결과가 바뀜 ──
+        [Test]
+        public void Preset_KeepsHiddenConditions_InBeginner()
+        {
+            GameSession.Persist = false;
+            try
+            {
+                GameSession.Level = Levels.Beginner;
+                var preset = new Preset
+                {
+                    Id = "t", Name = "테스트",
+                    Request = new SimulateRequest
+                    {
+                        Conditions = { ["cathode.mixing"] = new Dictionary<string, object> { ["conductive_pct"] = 2.0, ["binder_pct"] = 2.0 } },
+                    },
+                };
+                GameSession.ApplyPreset(preset);
+                Assert.AreEqual(2.0, GameSession.Request.Conditions["cathode.mixing"]["conductive_pct"]);
+                Assert.AreEqual("t", GameSession.PresetId);
+                GameSession.SetLevel(Levels.Intermediate);
+                GameSession.SetLevel(Levels.Beginner);
+                Assert.AreEqual(2.0, GameSession.Request.Conditions["cathode.mixing"]["binder_pct"], "난이도를 바꿔도 조건 유지");
+                GameSession.SetValue("cathode.mixing", "mix_time_min", 90.0);
+                Assert.IsNull(GameSession.PresetId, "직접 바꾸면 세트 표시 해제");
+            }
+            finally
+            {
+                GameSession.Request = new SimulateRequest();
+                GameSession.PresetId = null;
+                GameSession.Persist = true;
+            }
+        }
+
         // ── 화면 문구 ──
         [Test]
         public void UiText_ArrowsAndContentTopics()

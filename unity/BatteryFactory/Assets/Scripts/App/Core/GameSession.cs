@@ -57,7 +57,6 @@ namespace BatteryFactory.App
         {
             Level = level;
             Request.Level = level;
-            PruneToLevel();
             Save();
             Changed?.Invoke();
         }
@@ -72,8 +71,12 @@ namespace BatteryFactory.App
         public static void SetValue(string step, string input, object value)
         {
             Request = Request.With(step, input, value);
+            PresetId = null;
             Save();
         }
+
+        /// <summary>마지막으로 적용한 추천 세트 (값을 직접 바꾸면 비움).</summary>
+        public static string PresetId;
 
         public static void ApplyPreset(Preset p)
         {
@@ -81,24 +84,9 @@ namespace BatteryFactory.App
             Request = new SimulateRequest { CellType = CellType, Level = Level, StackingMethod = r.StackingMethod ?? "lami_stack" };
             foreach (var kv in r.Conditions)
                 Request.Conditions[kv.Key] = new Dictionary<string, object>(kv.Value);
-            PruneToLevel();
+            PresetId = p.Id;
             Save();
             Changed?.Invoke();
-        }
-
-        /// <summary>현재 난이도에서 보이지 않는 조건은 지운다 (기본값으로 계산).</summary>
-        static void PruneToLevel()
-        {
-            StepsResponse steps;
-            try { steps = GetStepsSync(); }
-            catch (Exception) { return; }
-            foreach (var s in steps.Steps)
-            {
-                if (!Request.Conditions.TryGetValue(s.Id, out var d) || d == null) continue;
-                var allowed = new HashSet<string>(s.Inputs.Select(i => i.Name));
-                foreach (var k in d.Keys.ToList())
-                    if (!allowed.Contains(k)) d.Remove(k);
-            }
         }
 
         /// <summary>현재 조건에서 입력 하나의 값 (없으면 기본값).</summary>
@@ -178,8 +166,12 @@ namespace BatteryFactory.App
             catch (Exception) { return null; }
         }
 
+        /// <summary>테스트에서 사용자 저장 데이터를 덮어쓰지 않도록 끌 수 있다.</summary>
+        public static bool Persist = true;
+
         public static void Save()
         {
+            if (!Persist) return;
             var s = new SaveData
             {
                 level = Level, cell_type = CellType, request = Request, pinned_a = PinnedA,

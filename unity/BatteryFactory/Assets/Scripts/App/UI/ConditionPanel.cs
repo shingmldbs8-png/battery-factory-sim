@@ -92,19 +92,60 @@ namespace BatteryFactory.App
             if (!resp.IsCompleted || resp.Result == null) return;
             presets.Add(UiKit.Section("추천 조건 세트"));
             var row = UiKit.Box("preset-row");
+            Preset current = null;
             foreach (var p in resp.Result.Presets)
             {
-                var b = UiKit.Button(p.Name, () =>
-                {
-                    GameSession.ApplyPreset(p);
-                    previewBase = null;
-                    effects.Clear();
-                    Refresh();
-                }, "preset-btn");
+                var b = UiKit.Button(p.Name, () => OnPreset(p), "preset-btn");
                 b.tooltip = p.Description;
+                b.EnableInClassList("selected", p.Id == GameSession.PresetId);
+                if (p.Id == GameSession.PresetId) current = p;
                 row.Add(b);
             }
             presets.Add(row);
+            presets.Add(UiKit.Label(current != null
+                ? $"지금: {current.Name} — {current.Description}"
+                : "세트를 누르면 여러 공정 조건이 한 번에 바뀌고, 결과가 어떻게 달라지는지 아래에 보여줘요.", "muted"));
+        }
+
+        /// <summary>추천 세트 적용: 이전 조건과 비교해 바뀐 결과를 ↑↓로 보여준다.</summary>
+        async void OnPreset(Preset p)
+        {
+            var before = GameSession.Clone(GameSession.Request);
+            GameSession.ApplyPreset(p);
+            previewBase = null;
+            Refresh();
+            PreviewUpdated?.Invoke(null, new List<PreviewEffect>());
+            effects.Clear();
+            effects.Add(UiKit.Label("계산 중…", "muted"));
+            CompareResponse cmp;
+            try { cmp = await GameSession.Backend.Compare(before, GameSession.Clone(GameSession.Request)); }
+            catch (SimError e)
+            {
+                effects.Clear();
+                effects.Add(UiKit.Label("세트 비교 오류: " + e.Message, "error"));
+                return;
+            }
+            effects.Clear();
+            effects.Add(UiKit.Section($"{p.Name} 적용 · 바뀐 조건 {cmp.ChangedInputs.Count}개"));
+            var rows = cmp.Diff.Where(d => d.Direction != "flat" && !d.Metric.StartsWith("design."))
+                // 성능 지표를 먼저 (리스크는 기준값이 작아 %가 과장되므로 뒤로, 변화량 순)
+                .OrderBy(d => d.Metric.StartsWith("risk.") ? 1 : 0)
+                .ThenByDescending(d => d.Metric.StartsWith("risk.") ? Math.Abs(d.Delta) : Math.Abs(d.DeltaPct ?? 0)).Take(GameSession.Level == Levels.Beginner ? 6 : 12).ToList();
+            if (rows.Count == 0) effects.Add(UiKit.Label("이미 같은 조건이라 결과가 그대로예요.", "muted"));
+            foreach (var d in rows)
+            {
+                var row = UiKit.Box("effect-row");
+                row.Add(UiKit.Arrow(d.Direction));
+                var text = UiKit.Box("effect-text");
+                var title = UiKit.Box("effect-title");
+                title.Add(UiKit.Label(d.Label, "effect-label"));
+                title.Add(UiKit.Label(d.DeltaPct.HasValue ? UiText.Signed(d.DeltaPct.Value, "%") : UiText.Signed(d.Delta), "effect-values"));
+                title.Add(UiKit.Badge(d.Confidence));
+                text.Add(title);
+                row.Add(text);
+                effects.Add(row);
+            }
+            effects.Add(UiKit.Label("[제작]을 누르면 이 조건으로 셀을 만들어요.", "muted"));
         }
 
         VisualElement BuildInput(string stepId, InputSpec spec)

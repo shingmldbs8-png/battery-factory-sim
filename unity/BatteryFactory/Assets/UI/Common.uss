@@ -150,6 +150,7 @@
 /* 조건 패널 */
 .preset-row { flex-direction: row; flex-wrap: wrap; }
 .preset-btn { flex-grow: 1; }
+.preset-btn.selected { background-color: var(--accent); border-color: rgb(90, 165, 245); -unity-font-style: bold; }
 .input-row { margin: 10px 0 6px 0; padding: 8px 10px; background-color: var(--bg2); border-radius: 10px; border-left-width: 4px; border-color: rgba(0, 0, 0, 0); }
 .input-row.out-of-rec { border-color: var(--warn); }
 .input-top { flex-direction: row; justify-content: space-between; }
