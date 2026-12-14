@@ -12,7 +12,7 @@ sequenceDiagram
   actor Dev as 개발자 · Claude
   participant T as tools/build_tables.py
   participant P as PerformanceModel
-  participant B as PyBaMM SPMe
+  participant B as PyBaMM DFN
   participant G as tools/export_golden.py
   participant C as ProcessChain
   participant S as tools/sync_unity_data
@@ -292,18 +292,18 @@ classDiagram
 | n_layers | `Number of electrodes connected in parallel to make a cell` | 양면 코팅 → 2 × 양극 매수 |
 | ice_frac | `Initial concentration in negative electrode [mol.m-3]` 감소 | 포메이션 리튬 손실 반영 |
 
-### 사전 계산표 설계 (초안, 구현 때 계산 시간 보고 조정)
+### 사전 계산표 설계 (02_engine에서 확정)
 
 | 항목 | 내용 |
 |---|---|
-| 정규화 | 전기화학은 **단위 전극 면적 1쌍** 기준으로 계산 → 앱에서 × 전극 면적 × 적층(권취) 수. 그래서 세 형식이 같은 표를 공유 |
-| 격자 축 (5차원) | 양극 두께 5 × 양극 공극률 4 × 음극/양극 용량비(N/P) 3 × 음극 공극률 3 × 양극 입자 반경 3 = 540점 |
-| C-rate | 0.2C, 1C, 2C (중간 C-rate는 보간하지 않고 이 셋만 표시) |
-| 곡선 | 방전 용량 기준 50점 재표본 |
-| 예상 크기·시간 | 540 × 3 × 50 × 2 값 ≈ 16만 개 → 바이너리 약 0.7MB · 계산 약 15~30분 (확인 필요) |
-| 보간 | 다선형 보간. 격자 밖은 가장 가까운 경계로 클램프 + 경고 |
-| 파일 | `sim/data/tables/perf_table_v1.bin` + `perf_table_v1.meta.json`(축·단위·PyBaMM 버전·생성일) — 형식은 `docs/api.md` 끝 참고 |
-| 형식별 차이 | 질량·부피(캔·파우치·탭), 권취 곡률·열은 계산표 밖에서 경험식 보정 (trend) |
+| 정규화 | 단위 전극 면적 1쌍 기준. **이용률(방전 용량/공칭 용량)**로 저장 → 앱에서 × 공칭 용량 × 면적 × 전극쌍 수 × ICE 보정. 세 형식이 같은 표를 공유 |
+| 격자 축 (6차원) | **수송 지표** 20 × 양극 공극률 5 × 양극 활물질 부피비 3 × N/P 4 × 음극 공극률 3 × 양극 입자 반경 5 = 18,000점. 수송 지표 = (L/100µm)²(1−ε)share^1.6/ε^1.5 — 고율 용량 급감 위치가 이 값으로 정렬돼, 두께 축보다 보간 오차가 작다 (docs/models.md 5.2) |
+| C-rate | 0.2C, 1C, 2C |
+| 곡선 | 용량 균등 40점 |
+| 모델 | PyBaMM **DFN** (SPMe는 전해액 고갈 구간에서 용량이 계단처럼 무너져 보간 불가) |
+| 보간 | 다선형. 격자 밖은 경계로 클램프 + 경고 |
+| 검증 | 추천 영역(추천 범위 안 무작위 공정 조건이 만드는 설계점)에서 NFR-9 합격 기준, 전체 범위는 참고 기록 |
+| 신뢰도 | 추천 범위 밖 조건·격자 밖·검증 미달 중 하나라도 있으면 high → medium |
 
 ## 4.4 단위 테스트 기준
 
@@ -329,7 +329,7 @@ classDiagram
 
 | 영역 | 선택 | 메모 |
 |---|---|---|
-| 기준 시뮬레이션 | Python 3.11+, PyBaMM, NumPy | SPMe, `Chen2020`. 버전은 설치 시 고정 |
+| 기준 시뮬레이션 | Python 3.11+, PyBaMM 26.12, NumPy | DFN, `Chen2020` (구현 중 SPMe에서 변경: 고율 구간 비물리적 붕괴). 버전 고정 |
 | 개발 서버 | FastAPI + Uvicorn + Pydantic v2 | localhost:8000, 에디터 대조용 |
 | Python 테스트 | pytest, httpx(TestClient) | |
 | 게임 엔진 | Unity 6 LTS, URP, C# | |

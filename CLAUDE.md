@@ -31,7 +31,7 @@
 - `sim/`: Python 3.11 이상, PyBaMM, FastAPI, pytest — **기준 구현 + 계산표 생성 + 검증 도구**
   - 공정 모듈은 플러그인 구조. 공통 인터페이스 `ProcessStep`: `inputs`(이름·단위·범위·기본값·난이도별 노출 여부), `run(state) -> state`, `trends()`, `explain(level)`, `risks(state)`
   - 형식(파우치·각형·원통형) 추가 = 모듈 추가 + 형식별 체인 정의. 전극·활성화 모듈은 공유
-  - 엔진 2단: `ProcessChain`(공정 조건 → `CellDesign`) → `PerformanceModel`(`CellDesign` → PyBaMM SPMe → 성능)
+  - 엔진 2단: `ProcessChain`(공정 조건 → `CellDesign`) → `PerformanceModel`(`CellDesign` → PyBaMM DFN → 성능). SPMe는 고율·두꺼운 전극에서 전해액 농도가 음수가 되며 용량이 계단처럼 무너져 DFN으로 바꿈 (docs/models.md)
   - PyBaMM은 `tools/build_tables.py`로 **사전 계산표**(단위 면적 기준, 세 형식 공유)를 만든다. 보간 오차는 검증점으로 확인
   - 입력 사양·방향표·계수는 `sim/data/steps.json`에 두고 Python·C#이 같은 파일을 읽는다
   - `tools/export_golden.py`로 골든 벡터를 만들어 C# 이식본과 1% 이내 일치를 테스트한다

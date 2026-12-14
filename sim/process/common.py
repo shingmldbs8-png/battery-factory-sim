@@ -1,0 +1,29 @@
+"""공정 모듈 공통 도우미와 출처 id 묶음."""
+from sim.core.types import Metric, Risk
+
+# 출처 id (content/sources.json)
+S_OVERVIEW = ["kwade2018", "heimes2018"]
+S_KD = ["krieger1959"]
+S_CAL = ["meyer2017"]
+S_DRY = ["jaiser2016", "kwade2018"]
+S_THICK = ["singh2015"]
+S_PROC = ["wood2015", "kwade2018"]
+S_SEI = ["an2016"]
+S_MOIST = ["stich2018", "wood2015"]
+S_LASER = ["lutey2015"]
+S_TEXT = ["korthauer2018"]
+S_DESIGN = ["lain2019", "korthauer2018"]
+S_LIFE = ["ploehn2004", "an2016"]
+S_PYBAMM = ["pybamm_sulzer2021", "pybamm_chen2020"]
+
+
+def M(value: float, unit: str, confidence: str, sources: list[str], note: str = "", nd: int = 4) -> Metric:
+    return Metric(round(float(value), nd), unit, confidence, list(sources), note)
+
+
+def R(risk_id: str, score: float, cause: str, sources: list[str]) -> Risk:
+    return Risk(risk_id, max(0.0, min(1.0, float(score))), cause, list(sources))
+
+
+def pol_ko(polarity: str) -> str:
+    return {"cathode": "양극", "anode": "음극"}.get(polarity, "")

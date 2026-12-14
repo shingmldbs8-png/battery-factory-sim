@@ -1,0 +1,9 @@
+# Python 3.11~3.12 (집 PC는 3.12). 버전은 클라우드에서 테스트한 조합으로 고정
+pybamm==26.12.0.0
+numpy==2.5.5
+scipy==1.18.1
+fastapi==0.168.0
+uvicorn[standard]==0.56.0
+pydantic==2.14.4
+httpx==0.29.0
+pytest==9.2.0

@@ -8,7 +8,7 @@
 |---|---|---|
 | 역할 | **기준 구현**, PyBaMM 계산표 생성, 테스트 기준값(골든 벡터) 생성, 개발용 FastAPI | **게임 실행 시 실제 계산** (Windows·Android·WebGL 공통, 오프라인) |
 | 공정 모델 | 경험식 원본 (pytest로 방향표 검증) | 같은 경험식을 C#으로 이식 |
-| 성능 모델 | PyBaMM SPMe 직접 계산 | 사전 계산표 보간 |
+| 성능 모델 | PyBaMM DFN 직접 계산 (SPMe에서 변경, docs/models.md 5절) | 사전 계산표 보간 |
 | 공유 데이터 | `sim/data/steps.json`(입력 범위·방향표·계수), `presets.json`, 계산표, `content/` | 빌드 전에 `Assets/Resources/SimData/`로 복사해 그대로 읽음 |
 | 일치 보장 | 골든 벡터 JSON 내보내기 | EditMode 테스트로 골든 벡터와 비교 (허용 오차 1%) |
 
@@ -25,7 +25,7 @@
 | F-02 | 전극 공정 3종(믹싱, 코팅·건조, RS) × 극성 | sim | 필수 | P1 | W |
 | F-03 | 파우치 조립(N·D, 라미·스택, AZS, PKG) | sim | 필수 | P1 | W |
 | F-04 | 활성화(주액, 포메이션, 에이징·디개싱) | sim | 필수 | P1 | W |
-| F-05 | `PerformanceModel`: PyBaMM SPMe 0.2C·1C·2C | sim | 필수 | P1 | W |
+| F-05 | `PerformanceModel`: PyBaMM DFN 0.2C·1C·2C | sim | 필수 | P1 | W |
 | F-06 | 에너지밀도 추정(형식별 질량·부피 구성표) | sim | 필수 | P1 | W |
 | F-07 | 모든 결과에 `Metric`(값·단위·confidence·sources) | sim | 필수 | P1 | W |
 | F-08 | 추천 프리셋 3종 × 형식 | sim | 필수 | P1 | W |
@@ -68,7 +68,7 @@ flowchart LR
     PSteps["process/*<br/>공정 모듈 · 형식별"]
     PChain["core/ProcessChain"]
     PPerf["perf/PerformanceModel"]
-    PBM["PyBaMM SPMe<br/>Chen2020"]
+    PBM["PyBaMM DFN<br/>Chen2020"]
     PData["data/steps.json<br/>presets.json"]
     PTab["tools/build_tables.py"]
     PGold["tools/export_golden.py"]

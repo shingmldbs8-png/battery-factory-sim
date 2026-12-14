@@ -49,7 +49,8 @@
              "message": "허용 범위 밖입니다", "allowed": [0, 3000] } }
 ```
 
-`code`: `out_of_range` · `unknown_step` · `unknown_input` · `simulation_failed` · `table_out_of_range`(경고로도 사용) · `data_load_failed`
+`code`: `out_of_range` · `unknown_step` · `unknown_input` · `invalid_request`(형식 오류) · `not_implemented`(준비 중 형식) · `content_not_ready`(404) · `simulation_failed` · `data_load_failed`
+계산표 범위 밖은 오류가 아니라 `warnings`에 문장으로 넣고 성능 신뢰도를 medium으로 낮춘다.
 
 ## 조건 세트 `SimulateRequest`
 
@@ -63,7 +64,7 @@
     "cathode.coating": { "target_loading_mg_cm2": 20, "coating_speed_m_min": 20, "drying_temp_c": 110 },
     "cathode.rs":      { "press_mode": "line_load", "line_load_n_mm": 1000, "target_density_g_cc": null },
     "anode.mixing":    { "...": "양극과 같은 키" },
-    "anode.coating":   { "...": "양극과 같은 키" },
+    "anode.coating":   { "target_np_ratio": 1.10, "coating_speed_m_min": 20, "drying_temp_c": 90 },
     "anode.rs":        { "...": "양극과 같은 키" },
     "nd":              { "notching_method": "laser", "vacuum_dry_temp_c": 120, "vacuum_dry_time_h": 12 },
     "lami_stack":      { "n_layers": 20, "align_tol_mm": 0.3, "lami_temp_c": 90, "lami_pressure_mpa": 1.0 },
@@ -78,6 +79,8 @@
 - `stacking_method`가 `azs`면 `lami_stack` 대신 `"azs": { "n_layers", "align_tol_mm", "heat_press_temp_c", "heat_press_pressure_mpa" }`
 - 빠진 공정·키는 기본값으로 채운다. 위 숫자는 **자리 표시용 예시**이고, 실제 기본값·범위·단위는 `GET /steps`가 기준 (구현 때 `docs/models.md`에 출처와 함께 확정)
 - `press_mode`: `line_load`(선압 입력) 또는 `density`(목표 밀도 입력)
+- 음극 코팅은 로딩 대신 **목표 N/P 비**를 입력하고, 음극 로딩은 양극 로딩으로부터 계산한다 (실제 설계 방식, 출력 `anode.coating.loading_mg_cm2`)
+- 양극 믹싱에만 `particle_d50_um`(고급)이 있다. 음극 입자 크기는 Chen2020 값으로 고정
 - `cell_type`이 `prismatic`·`cylindrical`이면 조립 공정 키가 바뀐다 (`winding`, `can_assembly`, `cell_drying` 등, 05_formats 단계에서 이 문서에 추가). 전극·활성화 공정 키는 같다
 
 ## 엔드포인트
@@ -85,8 +88,8 @@
 ### `GET /health`
 
 ```json
-{ "status": "ok", "api_version": "0.2", "engine": "python", "pybamm_version": "확인 필요",
-  "table_version": "perf_table_v1" }
+{ "status": "ok", "api_version": "0.2", "engine": "python", "pybamm_version": "26.12.0.0",
+  "table_version": "perf_table_v1", "table_validated": true }
 ```
 
 ### `GET /steps?level=beginner`
@@ -114,8 +117,9 @@
 
 프리셋: `balanced`(균형형), `high_energy`(고에너지형: 로딩↑·밀도↑), `high_power`(고출력형: 로딩↓·공극률↑)
 
-### `POST /simulate`
+### `POST /simulate?mode=table|direct`
 
+`mode=table`(기본): 앱과 같은 계산표 보간. `mode=direct`: PyBaMM DFN 직접 계산(개발 대조용, 결과 캐시).
 요청: `SimulateRequest` · 응답:
 
 ```json
@@ -123,6 +127,7 @@
   "run_id": "r_20261214_0001",
   "elapsed_ms": 1840,
   "cached": false,
+  "mode": "table",
   "steps": [ { "step_id": "cathode.rs", "name": "양극 RS",
                "outputs": { "thickness_um": { "Metric": "..." }, "porosity": { "Metric": "..." } },
                "risks": [ { "Risk": "..." } ] } ],
@@ -159,13 +164,15 @@
 
 ```json
 { "elapsed_ms": 12,
-  "effects": [ { "rank": 1, "metric": "porosity", "label": "공극률", "direction": "down",
-                 "magnitude": 0.8, "reason": "압밀로 기공 감소", "confidence": "medium" },
-               { "rank": 2, "metric": "wh_per_l", "label": "체적 에너지밀도", "direction": "up",
-                 "magnitude": 0.6, "reason": "같은 용량을 더 얇은 전극에", "confidence": "medium" } ] }
+  "effects": [ { "rank": 1, "metric": "cathode.rs.porosity", "label": "양극 공극률", "direction": "down",
+                 "magnitude": 1.0, "base": 0.2977, "value": 0.2318, "reason": "압밀로 기공이 줄어듦", "confidence": "medium" },
+               { "rank": 2, "metric": "perf.wh_per_l", "label": "체적 에너지밀도", "direction": "up",
+                 "magnitude": 0.21, "base": 585.1, "value": 600.2, "reason": "전극이 얇아져 셀 부피가 줄어듦", "confidence": "medium" } ] }
 ```
 
-`magnitude`: 0~1 상대 크기 (순위용, 절대값 아님)
+- `metric`: 평탄화된 지표 키. 공정 출력 `{step_id}.{출력}`, 성능 `perf.{지표}`, 설계 `design.{값}`, 리스크 `risk.{id}`
+- `magnitude`: 0~1 상대 크기 (가장 큰 변화 = 1, 순위용). 방향표에 있는 지표를 먼저, 그다음 변화 크기 순
+- 0.2% 미만 변화(리스크는 0.002 미만)는 → 로 보고 목록에서 뺀다
 
 ### `POST /compare`
 
@@ -176,8 +183,8 @@
 응답:
 
 ```json
-{ "a": { "...": "SimulateResponse" }, "b": { "...": "SimulateResponse" },
-  "diff": [ { "metric": "wh_per_l", "label": "체적 에너지밀도", "unit": "Wh/L",
+{ "labels": ["A", "B"], "a": { "...": "SimulateResponse" }, "b": { "...": "SimulateResponse" },
+  "diff": [ { "metric": "perf.wh_per_l", "label": "체적 에너지밀도", "unit": "Wh/L",
               "a": 650.0, "b": 690.0, "delta": 40.0, "delta_pct": 6.2,
               "direction": "up", "confidence": "medium" } ],
   "changed_inputs": [ { "step": "cathode.rs", "input": "line_load_n_mm", "a": 1000, "b": 1500 } ] }
@@ -203,24 +210,29 @@ Python이 만들고 `tools/sync_unity_data`가 Unity로 복사한다. 원본은 
 | `steps.json` | `sim/data/steps.json` | 공정별 입력 사양(`InputSpec`), 방향표(`TrendRow`), 경험식 계수, 형식별 체인 |
 | `presets.json` | `sim/data/presets.json` | 형식별 프리셋 (`SimulateRequest` 형식) |
 | `perf_table_v1.meta.json` | `sim/data/tables/` | 축 이름·단위·격자값, C-rate 목록, 곡선 점 수, PyBaMM 버전, 생성일, 검증 오차 |
-| `perf_table_v1.bytes` | `sim/data/tables/perf_table_v1.bin` | little-endian float32 배열. 순서: [축1][축2]…[축5][C-rate][용량·전압][점] |
+| `perf_table_v1.bytes` | `sim/data/tables/perf_table_v1.bin` | little-endian float32 배열. 순서: [축1]…[축6][C-rate][41]: 0번 = 이용률(방전 용량/공칭 용량), 1~40번 = 용량 균등 전압 V |
 | `golden_vectors.json` | `sim/data/golden/` | 조건 세트와 Python 출력 (C# 테스트 전용, 빌드에서 제외) |
 | `content/*.json` | `content/` | 학습 카드·퀴즈·용어집·출처 |
 | `manifest.json` | 동기화 때 생성 | 파일별 SHA-256 (IT-10) |
 
-`perf_table_v1.meta.json` 예시:
+`perf_table_v1.meta.json` 주요 필드 (실제 파일이 기준):
 
 ```json
-{ "version": "perf_table_v1", "basis": "단위 전극 면적 1쌍 (1 m²)",
-  "axes": [ { "name": "pos_thickness_um", "values": [40, 60, 80, 100, 120] },
-            { "name": "pos_porosity", "values": [0.25, 0.30, 0.35, 0.40] },
-            { "name": "np_ratio", "values": [1.05, 1.10, 1.20] },
-            { "name": "neg_porosity", "values": [0.25, 0.32, 0.40] },
-            { "name": "pos_particle_radius_um", "values": [3, 5, 8] } ],
-  "c_rates": [0.2, 1.0, 2.0], "points": 50, "series": ["capacity_ah", "voltage_v"],
-  "pybamm_version": "확인 필요", "parameter_set": "Chen2020", "model": "SPMe",
-  "validation": { "capacity_err_max_pct": null, "voltage_err_mean_mv": null },
-  "sources": ["pybamm_chen2020"] }
+{ "version": "perf_table_v1", "basis": "단위 전극 면적 1 m2 전극쌍 1개, 기준 ICE. 공칭 용량 = sim.core.electrochem.cyclable_ah_m2",
+  "axis1": "transport_index = (L/100µm)²·(1−ε)·share^1.6/ε^1.5",
+  "axes": [ { "name": "transport_index", "values": [0.09, 0.4, 0.8, "…(20개)", 11.0, 14.0] },
+            { "name": "pos_porosity", "values": [0.18, 0.25, 0.33, 0.42, 0.50] },
+            { "name": "pos_active_share", "values": [0.70, 0.84, 0.98] },
+            { "name": "np_ratio", "values": [0.95, 1.10, 1.25, 1.40] },
+            { "name": "neg_porosity", "values": [0.20, 0.30, 0.50] },
+            { "name": "pos_radius_um", "values": [1.5, 3.0, 5.0, 7.5, 10.0] } ],
+  "c_rates": [0.2, 1.0, 2.0], "points": 40,
+  "fixed": { "neg_active_share": 0.921, "neg_radius_um": 5.86 },
+  "model": "DFN", "parameter_set": "Chen2020", "pybamm_version": "26.12.0.0",
+  "validation": { "passed": false, "recommended_region": { "...": "..." }, "full_box": { "...": "..." } },
+  "sources": ["pybamm_chen2020", "pybamm_sulzer2021"] }
 ```
 
-축 값은 자리 표시용 예시이고, 구현 때 Chen2020 기준 범위와 계산 시간을 보고 확정한다.
+앱은 설계값에서 축 1을 `transport_index(양극 두께, 양극 공극률, 양극 활물질 부피비)`로 계산해 넣는다 (`sim/perf/table.py`의 `table_point`와 같은 식).
+
+셀 용량 = 이용률 × 공칭 용량(Ah/m²) × 시트 면적 × (2 × 양극 시트 수) × ICE 보정. 공칭 용량 식은 `docs/models.md` 4절.
