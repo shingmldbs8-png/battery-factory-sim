@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+.venv/
+*.pyc
+.pytest_cache/
+.env
+
+# Unity (unity/BatteryFactory/ 기준)
+unity/BatteryFactory/[Ll]ibrary/
+unity/BatteryFactory/[Tt]emp/
+unity/BatteryFactory/[Oo]bj/
+unity/BatteryFactory/[Bb]uild/
+unity/BatteryFactory/[Bb]uilds/
+unity/BatteryFactory/[Ll]ogs/
+unity/BatteryFactory/[Uu]ser[Ss]ettings/
+unity/BatteryFactory/[Mm]emoryCaptures/
+unity/BatteryFactory/*.csproj
+unity/BatteryFactory/*.sln
+unity/BatteryFactory/*.suo
+unity/BatteryFactory/*.user
