@@ -80,6 +80,19 @@ namespace BatteryFactory.App
 
         static bool IsStackStep(string id) => id == "lami_stack" || id == "azs";
 
+        /// <summary>제작 연출 중: 결과는 계산됐지만 아직 보여주지 않음 (IT-16).</summary>
+        public static bool RevealPending;
+
+        /// <summary>제작 보기 방식 (전체 흐름·따라가기·상세).</summary>
+        public static ViewMode ViewMode
+        {
+            get => (ViewMode)PlayerPrefs.GetInt("bf.viewmode", (int)BatteryFactory.App.ViewMode.Follow);
+            set { PlayerPrefs.SetInt("bf.viewmode", (int)value); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>공정 상세 보기로 볼 공정 (조건 패널의 체크).</summary>
+        public static readonly HashSet<string> DetailSteps = new HashSet<string>();
+
         /// <summary>마지막으로 적용한 추천 세트 (값을 직접 바꾸면 비움).</summary>
         public static string PresetId;
 

@@ -9,6 +9,10 @@ namespace BatteryFactory.App
         float[] cumulative;
         float length, speed;
         Transform[] items;
+        float phase;
+
+        /// <summary>흐름 속도 배율 (평소 0.35, 제작 중 1 이상).</summary>
+        public float SpeedScale = EquipmentAnimator.IdleSpeed * 2f;
 
         /// <summary>플레이 중엔 Destroy, 에디터(테스트)에선 DestroyImmediate.</summary>
         static void Kill(Object o) => FactoryLine.Kill(o);
@@ -53,7 +57,8 @@ namespace BatteryFactory.App
         void Update()
         {
             if (items == null) return;
-            float t = Time.time * speed;
+            phase += Time.deltaTime * SpeedScale;
+            float t = phase * speed;
             for (int i = 0; i < items.Length; i++)
             {
                 float d = Mathf.Repeat(t + i * length / items.Length, length);

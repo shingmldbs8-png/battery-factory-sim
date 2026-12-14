@@ -55,11 +55,53 @@ namespace BatteryFactory.App
             LabelHeight = local.max.y + 0.6f;
         }
 
+        public bool Dimmed { get; private set; }
+
         public void SetSelected(bool on)
         {
             Selected = on;
+            Repaint();
+        }
+
+        /// <summary>공정 확대 중 다른 설비를 흐리게.</summary>
+        public void SetDimmed(bool on)
+        {
+            if (Dimmed == on) return;
+            Dimmed = on;
+            Repaint();
+        }
+
+        /// <summary>조건에 따라 부품 기본색을 바꾼다 (히터 온도 등).</summary>
+        public void SetPartColor(Renderer r, Color c)
+        {
+            for (int i = 0; i < parts.Count; i++)
+                if (parts[i].r == r) parts[i] = (r, c);
+            Paint(r, Shade(c));
+        }
+
+        static readonly Color DimColor = new Color(0.45f, 0.47f, 0.5f);
+
+        Color Shade(Color c)
+        {
+            if (Selected) c = Color.Lerp(c, new Color(1f, 0.85f, 0.3f), 0.55f);
+            if (Dimmed) c = Color.Lerp(c, DimColor, 0.7f);
+            return c;
+        }
+
+        void Repaint()
+        {
             foreach (var (r, c) in parts)
-                Paint(r, on ? Color.Lerp(c, new Color(1f, 0.85f, 0.3f), 0.55f) : c);
+                if (r != null) Paint(r, Shade(c));
+        }
+
+        /// <summary>클릭 영역 상자 (설비 로컬). 카메라 확대 크기 계산에 쓴다.</summary>
+        public Bounds LocalBox
+        {
+            get
+            {
+                var box = GetComponent<BoxCollider>();
+                return box == null ? new Bounds(Vector3.up, Vector3.one * 2f) : new Bounds(box.center, box.size);
+            }
         }
 
         static void Paint(Renderer r, Color c)

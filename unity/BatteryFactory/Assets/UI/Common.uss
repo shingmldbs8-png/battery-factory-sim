@@ -257,3 +257,43 @@
 .portrait .top-bar { flex-wrap: wrap; height: auto; }
 .portrait .metric-card { width: 100%; }
 .portrait .menu-card { width: 92%; }
+
+/* ── 제작 과정 보기 (07_production_view) ── */
+.line-view { position: relative; }
+.view-bar { position: absolute; left: 12px; top: 10px; flex-direction: row; align-items: center; background-color: rgba(22, 25, 31, 0.80); border-radius: 8px; padding: 4px 8px; }
+.view-bar-label { color: rgb(200, 208, 220); font-size: 15px; margin-right: 6px; }
+.btn-showall { margin-left: 10px; }
+.prod-hud { position: absolute; left: 10px; right: 10px; bottom: 10px; background-color: rgba(18, 20, 25, 0.92); border-radius: 10px; padding: 10px 14px; border-width: 1px; border-color: rgb(60, 66, 78); }
+.prod-top { flex-direction: row; align-items: center; }
+.prod-counter { color: rgb(130, 185, 250); font-size: 16px; margin-right: 10px; -unity-font-style: bold; }
+.prod-title { color: rgb(240, 244, 250); font-size: 22px; -unity-font-style: bold; }
+.prod-body { flex-direction: row; margin-top: 6px; }
+.cross-view { width: 340px; height: 170px; border-width: 1px; border-color: rgb(80, 90, 105); margin-right: 14px; border-radius: 6px; flex-shrink: 0; }
+.prod-right { flex-grow: 1; flex-shrink: 1; }
+.prod-caption { color: rgb(220, 226, 236); font-size: 17px; white-space: normal; }
+.prod-warn { color: rgb(250, 205, 110); font-size: 16px; white-space: normal; margin-top: 4px; }
+.prod-values { flex-direction: row; flex-wrap: wrap; margin-top: 6px; }
+.prod-card { background-color: rgb(34, 38, 46); border-radius: 6px; padding: 6px 10px; margin-right: 8px; margin-top: 4px; min-width: 170px; }
+.prod-card-label { color: rgb(170, 178, 190); font-size: 14px; }
+.prod-card-value { color: rgb(240, 244, 250); font-size: 20px; -unity-font-style: bold; margin-right: 6px; }
+.prod-note { color: rgb(150, 158, 170); font-size: 13px; margin-top: 4px; white-space: normal; }
+.prod-bar { height: 10px; margin-top: 8px; background-color: rgb(40, 44, 52); border-radius: 5px; overflow: hidden; }
+.prod-fill { position: absolute; left: 0; top: 0; bottom: 0; background-color: var(--accent); }
+.prod-ticks { position: absolute; left: 0; right: 0; top: 0; bottom: 0; flex-direction: row; }
+.prod-tick { flex-grow: 1; border-right-width: 2px; border-color: rgb(18, 20, 25); }
+.prod-tick.now { background-color: rgba(255, 220, 120, 0.35); }
+.prod-controls { flex-direction: row; align-items: center; margin-top: 8px; }
+.speed-btn { min-width: 52px; }
+.speed-btn.selected { background-color: var(--accent); -unity-font-style: bold; }
+.prod-time { color: rgb(170, 178, 190); margin-left: 10px; font-size: 15px; }
+.watch-row { align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.btn-watch { margin-right: 10px; }
+.detail-toggle { color: rgb(220, 226, 236); font-size: 15px; }
+.detail-toggle Label { color: rgb(220, 226, 236); }
+.node-label.warn { background-color: rgba(120, 80, 10, 0.92); color: rgb(255, 220, 130); }
+.portrait .cross-view { width: 200px; height: 110px; }
+.portrait .prod-title { font-size: 18px; }
+.view-bar .seg { flex-wrap: nowrap; }
+.view-bar .seg-btn { white-space: nowrap; }
+.prod-top .seg { flex-wrap: nowrap; }
+.side { background-color: rgb(22, 25, 31); }

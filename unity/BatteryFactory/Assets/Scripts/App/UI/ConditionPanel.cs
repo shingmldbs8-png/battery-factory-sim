@@ -30,6 +30,12 @@ namespace BatteryFactory.App
         /// <summary>미리보기 결과가 바뀔 때 (공정 id, 영향 목록). 라인 위 설비 옆 표시용.</summary>
         public event Action<string, List<PreviewEffect>> PreviewUpdated;
 
+        /// <summary>[작동 과정 보기]를 눌렀을 때 (공정 id).</summary>
+        public event Action<string> WatchRequested;
+
+        /// <summary>"제작 때 자세히 보기" 체크가 바뀌었을 때.</summary>
+        public event Action DetailStepsChanged;
+
         readonly VisualElement header, presets, inputs, effects;
         readonly Dictionary<string, VisualElement> inputRows = new Dictionary<string, VisualElement>();
         SimulateRequest previewBase;
@@ -78,6 +84,22 @@ namespace BatteryFactory.App
             }
             header.Add(UiKit.Label(step.Name, "panel-title"));
             if (!string.IsNullOrEmpty(step.Explain)) header.Add(UiKit.Label(step.Explain, "explain"));
+            // 작동 과정 보기 + 제작 때 자세히 보기 (07_production_view 7.6)
+            if (DetailCatalog.For(step.Id).Length > 0)
+            {
+                var row = UiKit.Box("row", "watch-row");
+                var id = step.Id;
+                row.Add(UiKit.Button("▶ 작동 과정 보기", () => WatchRequested?.Invoke(id), "btn-watch"));
+                var toggle = new Toggle("제작 때 이 공정 자세히 보기") { value = GameSession.DetailSteps.Contains(id) };
+                toggle.AddToClassList("detail-toggle");
+                toggle.RegisterValueChangedCallback(e =>
+                {
+                    if (e.newValue) GameSession.DetailSteps.Add(id); else GameSession.DetailSteps.Remove(id);
+                    DetailStepsChanged?.Invoke();
+                });
+                row.Add(toggle);
+                header.Add(row);
+            }
 
             if (step.Inputs.Count == 0)
                 inputs.Add(UiKit.Label($"{UiText.LevelName(GameSession.Level)}에서는 이 공정의 조건이 자동(기본값)으로 정해져요.", "muted"));

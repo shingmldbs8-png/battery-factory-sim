@@ -20,6 +20,12 @@ namespace BatteryFactory.App
         {
             Root.Clear();
             var r = GameSession.LastResult;
+            if (GameSession.RevealPending)
+            {
+                Root.Add(UiKit.Label("결과", "panel-title"));
+                Root.Add(UiKit.Label("셀을 만드는 중이에요. 제작 과정이 끝나면 결과가 열려요. (아래 [건너뛰기]로 바로 볼 수 있어요)", "muted"));
+                return;
+            }
             if (r == null)
             {
                 Root.Add(UiKit.Label("결과", "panel-title"));
@@ -192,6 +198,11 @@ namespace BatteryFactory.App
         {
             Root.Clear();
             Root.Add(UiKit.Label("비교", "panel-title"));
+            if (GameSession.RevealPending)
+            {
+                Root.Add(UiKit.Label("셀을 만드는 중이에요. 제작 과정이 끝나면 비교할 수 있어요.", "muted"));
+                return;
+            }
             var a = GameSession.PinnedA ?? GameSession.PrevResultRequest;
             var actions = UiKit.Box("row");
             actions.Add(UiKit.Button("지금 조건을 A로 고정", () =>
