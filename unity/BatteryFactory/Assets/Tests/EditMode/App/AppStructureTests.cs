@@ -263,6 +263,39 @@ namespace BatteryFactory.App.Tests
             }
         }
 
+        // ── 추천 세트를 눌러도 AZS가 라미·스택으로 돌아가지 않음 ──
+        [Test]
+        public void Preset_KeepsAzs_AndMovesSharedInputs()
+        {
+            GameSession.Persist = false;
+            try
+            {
+                GameSession.Request = new SimulateRequest { StackingMethod = "azs" };
+                var preset = new Preset
+                {
+                    Id = "t", Name = "테스트",
+                    Request = new SimulateRequest
+                    {
+                        StackingMethod = "lami_stack",
+                        Conditions = { ["lami_stack"] = new Dictionary<string, object> { ["n_layers"] = 24, ["lami_temp_c"] = 90.0 } },
+                    },
+                };
+                GameSession.ApplyPreset(preset);
+                Assert.AreEqual("azs", GameSession.Request.StackingMethod);
+                Assert.IsFalse(GameSession.Request.Conditions.ContainsKey("lami_stack"));
+                Assert.AreEqual(24, GameSession.Request.Conditions["azs"]["n_layers"]);
+                Assert.IsFalse(GameSession.Request.Conditions["azs"].ContainsKey("lami_temp_c"), "라미 전용 조건은 옮기지 않음");
+                var r = GameSession.Backend.Simulate(GameSession.Clone(GameSession.Request)).Result;
+                Assert.IsNotNull(r, "AZS + 세트 조건으로 제작 성공");
+            }
+            finally
+            {
+                GameSession.Request = new SimulateRequest();
+                GameSession.PresetId = null;
+                GameSession.Persist = true;
+            }
+        }
+
         // ── 화면 문구 ──
         [Test]
         public void UiText_ArrowsAndContentTopics()

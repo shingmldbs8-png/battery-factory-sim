@@ -75,15 +75,33 @@ namespace BatteryFactory.App
             Save();
         }
 
+        /// <summary>라미·스택과 AZS가 같이 가진 입력 (sim/process/stacking.py StackBase.common_specs).</summary>
+        static readonly HashSet<string> SharedStackInputs = new HashSet<string> { "n_layers", "align_tol_mm" };
+
+        static bool IsStackStep(string id) => id == "lami_stack" || id == "azs";
+
         /// <summary>마지막으로 적용한 추천 세트 (값을 직접 바꾸면 비움).</summary>
         public static string PresetId;
 
         public static void ApplyPreset(Preset p)
         {
             var r = p.Request;
-            Request = new SimulateRequest { CellType = CellType, Level = Level, StackingMethod = r.StackingMethod ?? "lami_stack" };
+            // 적층 방식은 사용자가 고른 것을 유지한다 (세트가 라미·스택으로 되돌리지 않게)
+            var method = Request.StackingMethod ?? "lami_stack";
+            Request = new SimulateRequest { CellType = CellType, Level = Level, StackingMethod = method };
             foreach (var kv in r.Conditions)
-                Request.Conditions[kv.Key] = new Dictionary<string, object>(kv.Value);
+            {
+                var step = kv.Key;
+                var values = new Dictionary<string, object>(kv.Value);
+                if (IsStackStep(step) && step != method)
+                {
+                    // 다른 적층 방식의 조건은 두 방식에 공통인 입력만 옮긴다
+                    foreach (var k in values.Keys.ToList())
+                        if (!SharedStackInputs.Contains(k)) values.Remove(k);
+                    step = method;
+                }
+                if (values.Count > 0) Request.Conditions[step] = values;
+            }
             PresetId = p.Id;
             Save();
             Changed?.Invoke();
