@@ -45,6 +45,8 @@
 - 2026-12-14 버그 수정: AZS를 고른 뒤 추천 세트를 누르면 라미·스택으로 되돌아가던 문제 → 세트 적용 시 사용자가 고른 적층 방식 유지, 공통 입력(적층 수·정렬 공차)만 옮김. EditMode 27개 통과
 - 2026-12-14 05_formats 설계안 `docs/design/06_formats.md` 작성 (**승인 대기**): 각형 13공정·원통형 12공정, 새 모듈 winding·can_assembly·cell_drying, % 기반 입력, 18650·21700·VDA PHEV1·2
 
+- 2026-12-15 설계안 `docs/design/08_cell_build_view.md` 작성 (**승인 대기**): 셀이 실제로 만들어지며 변하는 작업물 3D 화면, 공정 상세 기본값 = 12공정 전부, 완성품 보기(돌리기·분해·사양). 코드는 아직 없음
+
 ### 07 제작 과정 보기 테스트 결과 (EditMode 38개 통과)
 
 | ID | 기준 | 결과 |
@@ -126,6 +128,7 @@
 - 6번 clone 주소: https://github.com/shingmldbs8-png/battery-factory-sim.git
 
 ## 다음 세션 시작 명령
+- 08 셀 제작 과정 보기: "08_cell_build_view 설계 승인, 구현 진행해줘" (집 PC, Unity 필요)
 - 클라우드: "prompts/03_content.md 진행해줘"
 - 05_formats: `docs/design/06_formats.md` 승인 후 구현 시작 ("06_formats 설계 승인, 구현 진행해줘"). PC에서 하려면 Python 3.12 + numpy 환경 필요
 - 집 PC: 화면 확인 뒤 고칠 점을 말해주면 이어서 수정
