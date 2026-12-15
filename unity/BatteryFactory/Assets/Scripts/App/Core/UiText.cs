@@ -27,6 +27,42 @@ namespace BatteryFactory.App
             }
         }
 
+        /// <summary>양극재 이름 (steps.json constants.cathodes).</summary>
+        public static string CathodeName(string id)
+        {
+            id = id ?? Consts.DefaultCathode;
+            return Consts.Cathodes != null && Consts.Cathodes.TryGetValue(id, out var c) ? c.Label : id.ToUpperInvariant();
+        }
+
+        /// <summary>선택 입력값의 화면 이름.</summary>
+        public static string ChoiceName(string c)
+        {
+            switch (c)
+            {
+                case "line_load": return "선압 지정";
+                case "density": return "목표 밀도";
+                case "laser": return "레이저";
+                case "die": return "금형";
+                case "S": return "소형";
+                case "M": return "중형";
+                case "L": return "대형";
+                default: return c;
+            }
+        }
+
+        /// <summary>비교 결과의 바뀐 조건 한 줄: "양극 믹싱 · 입자 크기: 10.4 → 0.1 µm".</summary>
+        public static string ChangedInput(ChangedInput c)
+        {
+            if (c.Step == "cell" && c.Input == "cathode_material")
+                return $"양극재: {CathodeName(c.A as string)} → {CathodeName(c.B as string)}";
+            var spec = VisualParams.SpecsOf(c.Step).TryGetValue(c.Input, out var s) ? s : null;
+            string V(object v) => v == null ? "없음"
+                : v is string t ? ChoiceName(t)
+                : Convert.ToDouble(v, CultureInfo.InvariantCulture).ToString("0.###", CultureInfo.InvariantCulture);
+            string unit = string.IsNullOrEmpty(spec?.Unit) ? "" : " " + spec.Unit;
+            return $"{DetailCatalog.ShortName(c.Step)} · {spec?.Label ?? c.Input}: {V(c.A)} → {V(c.B)}{unit}";
+        }
+
         public static string Arrow(string direction)
         {
             switch (direction)

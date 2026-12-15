@@ -9,15 +9,43 @@ namespace BatteryFactory.Sim
         [JsonProperty("cell_type")] public string CellType = "pouch";
         [JsonProperty("level")] public string Level = Levels.Beginner;
         [JsonProperty("stacking_method")] public string StackingMethod = "lami_stack";
+        [JsonProperty("cathode_material")] public string CathodeMaterial = Consts.DefaultCathode;
         [JsonProperty("conditions")] public Dictionary<string, Dictionary<string, object>> Conditions =
             new Dictionary<string, Dictionary<string, object>>();
+
+        SimulateRequest Copy()
+        {
+            var copy = new SimulateRequest
+            {
+                CellType = CellType, Level = Level, StackingMethod = StackingMethod, CathodeMaterial = CathodeMaterial,
+            };
+            foreach (var kv in Conditions)
+                copy.Conditions[kv.Key] = kv.Value == null ? new Dictionary<string, object>() : new Dictionary<string, object>(kv.Value);
+            return copy;
+        }
+
+        /// <summary>양극재를 바꾼 복사본. 재료마다 범위가 다른 입력만 지워 새 재료의 기본값을 쓴다 (Python with_material).</summary>
+        public SimulateRequest WithMaterial(string cathode)
+        {
+            cathode = cathode ?? Consts.DefaultCathode;
+            var old = CathodeMaterial ?? Consts.DefaultCathode;
+            var copy = Copy();
+            copy.CathodeMaterial = cathode;
+            if (cathode == old) return copy;
+            foreach (var mat in new[] { Consts.Cathode(old), Consts.Cathode(cathode) })
+            foreach (var kv in mat.InputOverrides)
+            {
+                if (!copy.Conditions.TryGetValue(kv.Key, out var d)) continue;
+                foreach (var name in kv.Value.Keys) d.Remove(name);
+                if (d.Count == 0) copy.Conditions.Remove(kv.Key);
+            }
+            return copy;
+        }
 
         /// <summary>조건 하나를 바꾼 복사본.</summary>
         public SimulateRequest With(string step, string input, object value)
         {
-            var copy = new SimulateRequest { CellType = CellType, Level = Level, StackingMethod = StackingMethod };
-            foreach (var kv in Conditions)
-                copy.Conditions[kv.Key] = kv.Value == null ? new Dictionary<string, object>() : new Dictionary<string, object>(kv.Value);
+            var copy = Copy();
             if (!copy.Conditions.TryGetValue(step, out var d) || d == null)
                 copy.Conditions[step] = d = new Dictionary<string, object>();
             d[input] = value;
@@ -86,6 +114,7 @@ namespace BatteryFactory.Sim
     {
         [JsonProperty("capacity_ah")] public Metric CapacityAh;
         [JsonProperty("energy_wh")] public Metric EnergyWh;
+        [JsonProperty("mean_voltage_v")] public Metric MeanVoltageV;
         [JsonProperty("wh_per_kg")] public Metric WhPerKg;
         [JsonProperty("wh_per_l")] public Metric WhPerL;
         [JsonProperty("ice_pct")] public Metric IcePct;
@@ -98,7 +127,7 @@ namespace BatteryFactory.Sim
 
         /// <summary>perf.* 지표 키 순서 (Python PERF_KEYS).</summary>
         public static readonly string[] Keys =
-            { "capacity_ah", "energy_wh", "wh_per_kg", "wh_per_l", "ice_pct", "retention_2c_pct", "dcir_mohm", "cycle_life_80" };
+            { "capacity_ah", "energy_wh", "mean_voltage_v", "wh_per_kg", "wh_per_l", "ice_pct", "retention_2c_pct", "dcir_mohm", "cycle_life_80" };
 
         public Metric Get(string key)
         {
@@ -106,6 +135,7 @@ namespace BatteryFactory.Sim
             {
                 case "capacity_ah": return CapacityAh;
                 case "energy_wh": return EnergyWh;
+                case "mean_voltage_v": return MeanVoltageV;
                 case "wh_per_kg": return WhPerKg;
                 case "wh_per_l": return WhPerL;
                 case "ice_pct": return IcePct;

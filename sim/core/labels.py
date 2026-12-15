@@ -67,6 +67,7 @@ DESIGN_LABELS = {
 PERF_LABELS = {
     "capacity_ah": "용량 (0.2C)",
     "energy_wh": "에너지 (0.2C)",
+    "mean_voltage_v": "평균 전압 (0.2C)",
     "wh_per_kg": "무게 에너지밀도",
     "wh_per_l": "체적 에너지밀도",
     "ice_pct": "초기 효율 (ICE)",

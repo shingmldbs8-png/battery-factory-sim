@@ -49,6 +49,81 @@ MATERIALS = {
     },
 }
 
+# 양극재 묶음 (docs/design/09_cathode_material.md 9.4). 양극재만 바뀌고 음극·전해액·분리막은 같다.
+# input_overrides: 재료마다 범위·기본값이 다른 입력. switch_trends: 다른 재료에서 이 재료로 바꿨을 때의 방향표.
+DEFAULT_CATHODE = "nmc811"
+CATHODES = {
+    "nmc811": {
+        "label": "NMC811",
+        "summary": "니켈이 많은 층상 산화물. 에너지밀도가 높아 멀리 가는 전기차에 많이 써요",
+        "active_density": MATERIALS["cathode"]["active_density"],
+        "min_porosity": MATERIALS["cathode"]["min_porosity"],
+        "cmax_p": CHEN["cmax_p"],
+        "x100": CHEN["x100"],
+        "x0": CHEN["x0"],
+        "upper_cutoff_v": CHEN["upper_cutoff_v"],
+        "life_k_factor": 1.0,
+        "table": "perf_table_v1",
+        "confidence_cap": "high",
+        "perf_note": "",
+        "perf_sources": ["pybamm_sulzer2021", "pybamm_chen2020"],
+        "life_sources": ["ploehn2004", "an2016"],
+        "input_overrides": {},
+        "switch_trends": [
+            {"metric": "perf.mean_voltage_v", "direction": "up", "reason": "NMC811은 LFP보다 높은 전압에서 반응함",
+             "sources": ["pybamm_chen2020", "afshar2017"]},
+            {"metric": "perf.capacity_ah", "direction": "up", "reason": "같은 무게에 리튬을 더 많이 담음",
+             "sources": ["pybamm_chen2020", "prada2013"]},
+            {"metric": "perf.wh_per_kg", "direction": "up", "reason": "용량과 전압이 모두 높음",
+             "sources": ["pybamm_chen2020", "prada2013"]},
+            {"metric": "perf.wh_per_l", "direction": "up", "reason": "활물질 밀도까지 높아 전극이 얇아짐",
+             "sources": ["pybamm_chen2020", "prada2013", "lmfp_review2024"]},
+            {"metric": "perf.cycle_life_80", "direction": "down",
+             "reason": "상용 셀 비교에서 LFP보다 수명이 짧은 경향 (조건에 따라 다름)", "sources": ["preger2020"]},
+        ],
+    },
+    "lfp": {
+        "label": "LFP",
+        "summary": "철과 인산으로 만든 양극재. 에너지밀도는 낮지만 오래 쓰고 전압이 평평해요",
+        "active_density": 3.6,  # 교과서 대표값 (확인 필요). 이론 용량 약 170 mAh/g과 맞음
+        "min_porosity": 0.27,  # 최대 전극 밀도 약 2.5 g/cm³ (lmfp_review2024)에 맞춤
+        "cmax_p": 22806.0,  # Prada2013
+        "x100": 0.0038,  # Prada2013 초기 농도
+        "x0": 1.0,  # 가정: 완방에서 양극이 모두 채워짐
+        "upper_cutoff_v": 3.6,  # Prada2013
+        "life_k_factor": 0.7,  # 방향(LFP가 더 김)만 근거 있음. 크기는 학습용 값 (확인 필요)
+        "table": "perf_table_lfp_v1",
+        "confidence_cap": "medium",  # 여러 논문을 합친 자료이고 PyBaMM 관리자도 검증하지 않음
+        "perf_note": "LFP 자료는 여러 논문 값을 합친 것이라 신뢰도를 보통까지만 표시",
+        "perf_sources": ["pybamm_sulzer2021", "pybamm_chen2020", "prada2013", "afshar2017", "kashkooli2017"],
+        "life_sources": ["ploehn2004", "an2016", "preger2020"],
+        "input_overrides": {
+            "cathode.mixing": {"particle_d50_um": {
+                "default": 0.10, "min": 0.05, "max": 0.30, "rec_min": 0.08, "rec_max": 0.20,
+                "description": "LFP 1차 입자(뭉치기 전 알갱이) 지름. 리튬이 느리게 움직여 아주 작게 만든다. 반지름 = D50/2"}},
+            "cathode.rs": {"target_density_g_cc": {
+                "default": 2.2, "min": 1.7, "max": 2.45, "rec_min": 2.0, "rec_max": 2.4}},
+            # 같은 Ah에 기공이 약 1.48배라, NMC811과 같은 충전비(기공 채움)가 되도록 g/Ah를 키움 (우리 모델로 계산한 값)
+            "filling": {"electrolyte_g_ah": {
+                "default": 2.5, "min": 0.9, "max": 5.2, "rec_min": 1.9, "rec_max": 3.0,
+                "description": "셀 용량 1 Ah당 넣는 전해액 무게. LFP는 같은 용량에 전극이 두꺼워 채울 구멍이 더 많다 (확인 필요)"}},
+            "formation": {"cutoff_v": {"default": 3.6, "min": 3.4, "max": 3.8, "rec_min": 3.5, "rec_max": 3.65}},
+        },
+        "switch_trends": [
+            {"metric": "perf.mean_voltage_v", "direction": "down", "reason": "LFP의 반응 전압이 약 3.4 V(리튬 기준)로 낮음",
+             "sources": ["afshar2017"]},
+            {"metric": "perf.capacity_ah", "direction": "down", "reason": "같은 무게에 담는 리튬이 적음",
+             "sources": ["prada2013", "pybamm_chen2020"]},
+            {"metric": "perf.wh_per_kg", "direction": "down", "reason": "용량과 전압이 모두 낮음",
+             "sources": ["prada2013", "pybamm_chen2020"]},
+            {"metric": "perf.wh_per_l", "direction": "down", "reason": "활물질 밀도까지 낮아 전극이 두꺼워짐",
+             "sources": ["prada2013", "lmfp_review2024"]},
+            {"metric": "perf.cycle_life_80", "direction": "up",
+             "reason": "상용 셀 비교에서 LFP가 더 오래가는 경향 (조건에 따라 다름)", "sources": ["preger2020"]},
+        ],
+    },
+}
+
 # 셀 부품 (공개 리뷰의 대표 두께·밀도)
 CELL = {
     "al_foil_um": 15.0,

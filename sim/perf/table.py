@@ -6,8 +6,10 @@ from pathlib import Path
 
 import numpy as np
 
+from sim.core.constants import CATHODES, DEFAULT_CATHODE
+
 TABLE_DIR = Path(__file__).resolve().parents[1] / "data" / "tables"
-TABLE_NAME = "perf_table_v1"
+TABLE_NAME = CATHODES[DEFAULT_CATHODE]["table"]
 
 # 축 1은 두께 대신 수송 지표(sim.core.electrochem.transport_index). 고율 급감 구간(2C ≈ 2~4, 1C ≈ 5~7)을 촘촘히.
 AXES = [
@@ -20,12 +22,20 @@ AXES = [
     ("pos_radius_um", [1.5, 3.0, 5.0, 7.5, 10.0]),
 ]
 
+# LFP 1차 입자 반경 [µm]. 확산이 느려 NMC811보다 훨씬 작다
+LFP_RADIUS_UM = [0.025, 0.05, 0.075, 0.10, 0.15]
+
+
+def axes_for(cathode: str) -> list[tuple[str, list[float]]]:
+    """재료별 축. 입자 반경만 다르고 나머지 격자는 같다 (docs/design/09_cathode_material.md 9.8)."""
+    return AXES[:-1] + [("pos_radius_um", LFP_RADIUS_UM)] if cathode == "lfp" else AXES
+
 
 def table_point(pos_thickness_um: float, pos_porosity: float, pos_active_share: float, np_ratio: float,
-                neg_porosity: float, pos_radius_um: float) -> dict[str, float]:
+                neg_porosity: float, pos_radius_um: float, cathode: str) -> dict[str, float]:
     """물리 설계값 → 계산표 축 값."""
     from sim.core.electrochem import transport_index
-    return {"transport_index": transport_index(pos_thickness_um, pos_porosity, pos_active_share),
+    return {"transport_index": transport_index(pos_thickness_um, pos_porosity, pos_active_share, cathode),
             "pos_porosity": pos_porosity, "pos_active_share": pos_active_share, "np_ratio": np_ratio,
             "neg_porosity": neg_porosity, "pos_radius_um": pos_radius_um}
 
@@ -73,19 +83,17 @@ class PerfTable:
         return out, clamped
 
 
-_cache: PerfTable | None = None
+_cache: dict[str, PerfTable] = {}
 
 
-def get_table() -> PerfTable | None:
-    global _cache
-    if _cache is None:
+def get_table(cathode: str = DEFAULT_CATHODE) -> PerfTable | None:
+    if cathode not in _cache:
         try:
-            _cache = PerfTable.load()
+            _cache[cathode] = PerfTable.load(name=CATHODES[cathode]["table"])
         except FileNotFoundError:
             return None
-    return _cache
+    return _cache[cathode]
 
 
 def reset_cache():
-    global _cache
-    _cache = None
+    _cache.clear()

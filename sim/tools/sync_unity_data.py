@@ -23,6 +23,8 @@ FILES = [
     (ROOT / "sim/data/tables/perf_table_v1.meta.json", SIMDATA / "perf_table_v1.meta.json"),
     # Unity는 .bytes 확장자만 TextAsset 바이너리로 읽는다
     (ROOT / "sim/data/tables/perf_table_v1.bin", SIMDATA / "perf_table_v1.bytes"),
+    (ROOT / "sim/data/tables/perf_table_lfp_v1.meta.json", SIMDATA / "perf_table_lfp_v1.meta.json"),
+    (ROOT / "sim/data/tables/perf_table_lfp_v1.bin", SIMDATA / "perf_table_lfp_v1.bytes"),
     (ROOT / "content/sources.json", SIMDATA / "content" / "sources.json"),
     (ROOT / "sim/data/golden/golden_vectors.json", TESTDATA / "golden_vectors.json"),
 ]

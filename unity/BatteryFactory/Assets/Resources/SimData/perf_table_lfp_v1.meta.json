@@ -1,0 +1,173 @@
+{
+  "version": "perf_table_lfp_v1",
+  "cathode_material": "lfp",
+  "basis": "단위 전극 면적 1 m2 전극쌍 1개, 기준 ICE. 공칭 용량 = sim.core.electrochem.cyclable_ah_m2",
+  "axes": [
+    {
+      "name": "transport_index",
+      "values": [
+        0.09,
+        0.4,
+        0.8,
+        1.2,
+        1.6,
+        1.9,
+        2.2,
+        2.5,
+        2.8,
+        3.1,
+        3.4,
+        3.8,
+        4.3,
+        4.9,
+        5.5,
+        6.2,
+        7.0,
+        8.5,
+        11.0,
+        14.0
+      ]
+    },
+    {
+      "name": "pos_porosity",
+      "values": [
+        0.18,
+        0.25,
+        0.33,
+        0.42,
+        0.5
+      ]
+    },
+    {
+      "name": "pos_active_share",
+      "values": [
+        0.7,
+        0.84,
+        0.98
+      ]
+    },
+    {
+      "name": "np_ratio",
+      "values": [
+        0.95,
+        1.1,
+        1.25,
+        1.4
+      ]
+    },
+    {
+      "name": "neg_porosity",
+      "values": [
+        0.2,
+        0.3,
+        0.5
+      ]
+    },
+    {
+      "name": "pos_radius_um",
+      "values": [
+        0.025,
+        0.05,
+        0.075,
+        0.1,
+        0.15
+      ]
+    }
+  ],
+  "c_rates": [
+    0.2,
+    1.0,
+    2.0
+  ],
+  "points": 40,
+  "axis1": "transport_index = κ·(L/100µm)²·(1−ε)·share^1.6/ε^1.5, L = 양극 두께, κ = 부피당 용량 비(NMC811 = 1). sim.core.electrochem 참고",
+  "layout": "float32 little-endian, [축1..축6][C-rate][41]: 0번 = 이용률(방전 용량/공칭 용량), 1~40번 = 용량 균등 전압 V",
+  "fixed": {
+    "neg_active_share": 0.9213209330084051,
+    "neg_radius_um": 5.859999999999999
+  },
+  "model": "DFN",
+  "parameter_set": "Chen2020 + Prada2013 양극",
+  "pybamm_version": "26.12.0.0",
+  "generated": "2026-12-15",
+  "build_seconds": 4729.1,
+  "workers": 6,
+  "repaired_points": 0,
+  "remaining_zero_points": 0,
+  "sources": [
+    "pybamm_sulzer2021",
+    "pybamm_chen2020",
+    "prada2013",
+    "afshar2017",
+    "kashkooli2017"
+  ],
+  "validation": {
+    "points": 40,
+    "seed": 7,
+    "recommended_region": {
+      "points": 40,
+      "by_c_rate": {
+        "0.2": {
+          "cap_err_max_pct": 0.014,
+          "cap_err_mean_pct": 0.003,
+          "cap_err_p90_pct": 0.01,
+          "volt_err_mean_mv": 1.01,
+          "volt_err_max_mv": 1.35
+        },
+        "1.0": {
+          "cap_err_max_pct": 0.023,
+          "cap_err_mean_pct": 0.011,
+          "cap_err_p90_pct": 0.018,
+          "volt_err_mean_mv": 1.36,
+          "volt_err_max_mv": 2.17
+        },
+        "2.0": {
+          "cap_err_max_pct": 0.102,
+          "cap_err_mean_pct": 0.046,
+          "cap_err_p90_pct": 0.082,
+          "volt_err_mean_mv": 1.91,
+          "volt_err_max_mv": 2.67
+        }
+      },
+      "cap_err_max_pct": 0.102,
+      "volt_err_mean_mv": 1.91
+    },
+    "full_box": {
+      "points": 40,
+      "by_c_rate": {
+        "0.2": {
+          "cap_err_max_pct": 0.049,
+          "cap_err_mean_pct": 0.009,
+          "cap_err_p90_pct": 0.025,
+          "volt_err_mean_mv": 1.1,
+          "volt_err_max_mv": 1.78
+        },
+        "1.0": {
+          "cap_err_max_pct": 1.537,
+          "cap_err_mean_pct": 0.177,
+          "cap_err_p90_pct": 0.59,
+          "volt_err_mean_mv": 1.82,
+          "volt_err_max_mv": 4.26
+        },
+        "2.0": {
+          "cap_err_max_pct": 1.381,
+          "cap_err_mean_pct": 0.337,
+          "cap_err_p90_pct": 0.787,
+          "volt_err_mean_mv": 2.49,
+          "volt_err_max_mv": 6.64
+        }
+      },
+      "cap_err_max_pct": 1.537,
+      "volt_err_mean_mv": 2.49
+    },
+    "cap_err_max_pct": 0.102,
+    "volt_err_mean_mv": 1.91,
+    "passed": true,
+    "criteria": {
+      "cap_err_pct": 2.0,
+      "volt_err_mean_mv": 20.0,
+      "cap_err_basis": "공칭 용량 대비 절대 오차 (이용률 차이)",
+      "region": "추천 범위 안 무작위 공정 조건이 만드는 설계점. full_box는 참고 기록"
+    }
+  }
+}

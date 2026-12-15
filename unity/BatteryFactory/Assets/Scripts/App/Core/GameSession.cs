@@ -40,6 +40,9 @@ namespace BatteryFactory.App
 
         public static event Action Changed;
 
+        /// <summary>지금 고른 양극재 id.</summary>
+        public static string Cathode => Request.CathodeMaterial ?? Consts.DefaultCathode;
+
         static SimulateRequest NewRequest() =>
             new SimulateRequest { CellType = CellType, Level = Level, StackingMethod = "lami_stack" };
 
@@ -64,6 +67,27 @@ namespace BatteryFactory.App
         public static void SetStacking(string method)
         {
             Request.StackingMethod = method;
+            Save();
+            Changed?.Invoke();
+        }
+
+        /// <summary>양극재를 바꾼다. 재료마다 범위가 다른 입력만 새 재료 값으로 바뀌고 나머지 조건은 유지한다.</summary>
+        public static void SetCathodeMaterial(string cathode)
+        {
+            if (cathode == Cathode) return;
+            Request = Request.WithMaterial(cathode);
+            if (PresetId != null)
+            {
+                // 추천 세트를 쓰는 중이면 같은 세트를 새 재료에 맞춰 다시 적용한다
+                var t = Backend.GetPresets(CellType);
+                var preset = t.IsCompleted ? t.Result.Presets.FirstOrDefault(p => p.Id == PresetId) : null;
+                if (preset != null)
+                {
+                    ApplyPreset(preset);
+                    return;
+                }
+                PresetId = null;
+            }
             Save();
             Changed?.Invoke();
         }
@@ -98,10 +122,11 @@ namespace BatteryFactory.App
 
         public static void ApplyPreset(Preset p)
         {
-            var r = p.Request;
-            // 적층 방식은 사용자가 고른 것을 유지한다 (세트가 라미·스택으로 되돌리지 않게)
+            // 적층 방식과 양극재는 사용자가 고른 것을 유지한다 (세트가 되돌리지 않게)
+            var cathode = Cathode;
+            var r = p.RequestFor(cathode);
             var method = Request.StackingMethod ?? "lami_stack";
-            Request = new SimulateRequest { CellType = CellType, Level = Level, StackingMethod = method };
+            Request = new SimulateRequest { CellType = CellType, Level = Level, StackingMethod = method, CathodeMaterial = cathode };
             foreach (var kv in r.Conditions)
             {
                 var step = kv.Key;
@@ -130,9 +155,9 @@ namespace BatteryFactory.App
 
         public static StepsResponse GetStepsSync()
         {
-            var key = Level + "/" + CellType;
+            var key = Level + "/" + CellType + "/" + Cathode;
             if (stepsCache != null && stepsCacheKey == key) return stepsCache;
-            var t = Backend.GetSteps(Level, CellType);
+            var t = Backend.GetSteps(Level, CellType, Cathode);
             stepsCache = t.IsCompleted ? t.Result : null;
             stepsCacheKey = key;
             return stepsCache;
@@ -140,9 +165,9 @@ namespace BatteryFactory.App
 
         public static async Task<StepsResponse> GetSteps()
         {
-            var key = Level + "/" + CellType;
+            var key = Level + "/" + CellType + "/" + Cathode;
             if (stepsCache != null && stepsCacheKey == key) return stepsCache;
-            stepsCache = await Backend.GetSteps(Level, CellType);
+            stepsCache = await Backend.GetSteps(Level, CellType, Cathode);
             stepsCacheKey = key;
             return stepsCache;
         }
@@ -222,6 +247,8 @@ namespace BatteryFactory.App
                 Request = s.request ?? NewRequest();
                 Request.Level = Level;
                 Request.CellType = CellType;
+                // 양극재가 없던 때의 저장 데이터는 NMC811 (UT-31)
+                Request.CathodeMaterial = Request.CathodeMaterial ?? Consts.DefaultCathode;
                 PinnedA = s.pinned_a;
                 LastResult = PrevResult = null;
                 LastResultRequest = PrevResultRequest = null;

@@ -233,15 +233,18 @@ namespace BatteryFactory.App
                 return;
             }
 
-            // 곡선 겹치기
+            // 곡선 겹치기 (양극재가 다르면 범례에 재료 이름을 붙인다)
+            var mc = cmp.ChangedInputs.FirstOrDefault(c => c.Step == "cell" && c.Input == "cathode_material");
+            string nameA = mc == null ? "A" : "A " + UiText.CathodeName(mc.A as string);
+            string nameB = mc == null ? "B" : "B " + UiText.CathodeName(mc.B as string);
             var chart = new CurveChart();
             var series = new List<CurveChart.Series>();
             var ca = cmp.A.Performance.Curves.OrderBy(c => c.CRate).ToList();
             var cb = cmp.B.Performance.Curves.OrderBy(c => c.CRate).ToList();
             for (int i = 0; i < ca.Count; i++)
-                series.Add(new CurveChart.Series { X = ca[i].X, Y = ca[i].Y, Color = CurveChart.Palette[i % 3], Dashed = true, Width = 2f, Name = $"A {ca[i].CRate:0.#}C" });
+                series.Add(new CurveChart.Series { X = ca[i].X, Y = ca[i].Y, Color = CurveChart.Palette[i % 3], Dashed = true, Width = 2f, Name = $"{nameA} {ca[i].CRate:0.#}C" });
             for (int i = 0; i < cb.Count; i++)
-                series.Add(new CurveChart.Series { X = cb[i].X, Y = cb[i].Y, Color = CurveChart.Palette[i % 3], Name = $"B {cb[i].CRate:0.#}C" });
+                series.Add(new CurveChart.Series { X = cb[i].X, Y = cb[i].Y, Color = CurveChart.Palette[i % 3], Name = $"{nameB} {cb[i].CRate:0.#}C" });
             chart.SetData(series, cb.FirstOrDefault()?.XLabel ?? "용량 (Ah)", cb.FirstOrDefault()?.YLabel ?? "전압 (V)");
             Root.Add(chart);
             Root.Add(chart.Legend);
@@ -274,7 +277,7 @@ namespace BatteryFactory.App
             {
                 Root.Add(UiKit.Section("바뀐 조건"));
                 foreach (var c in cmp.ChangedInputs)
-                    Root.Add(UiKit.Label($"· {c.Step} / {c.Input}: {c.A ?? "기본값"} → {c.B ?? "기본값"}", "muted"));
+                    Root.Add(UiKit.Label("· " + UiText.ChangedInput(c), "muted"));
             }
         }
     }

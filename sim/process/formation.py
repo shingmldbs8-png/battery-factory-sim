@@ -1,7 +1,7 @@
 """포메이션: 첫 충방전 C-rate·컷오프·온도 → ICE, SEI 품질, 가스량 경향."""
 import math
 
-from sim.core.constants import CELL
+from sim.core.constants import CATHODES, CELL
 from sim.core.mathutil import clamp, sigmoid
 from sim.core.step import ProcessStep
 from sim.core.types import ADV, ALL_LEVELS, MID_UP, InputSpec, TrendRow
@@ -14,12 +14,12 @@ class Formation(ProcessStep):
     title = "포메이션 (첫 충방전)"
 
     def input_specs(self):
-        return [
+        return self.for_material([
             InputSpec("c_rate", "포메이션 C-rate", "C", 0.1, 0.02, 1.0, 0.05, 0.2, ALL_LEVELS,
                       description="첫 충전 전류. 0.1C = 10시간에 다 채우는 속도"),
             InputSpec("cutoff_v", "충전 컷오프 전압", "V", 4.2, 3.9, 4.4, 4.1, 4.2, ADV),
             InputSpec("temp_c", "포메이션 온도", "°C", 25.0, 15.0, 60.0, 25.0, 45.0, MID_UP),
-        ]
+        ])
 
     def trend_rows(self):
         return [
@@ -35,19 +35,20 @@ class Formation(ProcessStep):
         return {
             "beginner": "처음으로 천천히 충전해 음극 표면에 얇은 보호막(SEI)을 만드는 공정이에요. 이 막이 잘 만들어져야 오래 쓰는 배터리가 돼요.",
             "intermediate": "첫 충전에서 리튬 일부가 SEI를 만드는 데 쓰여 돌아오지 않아요. 그래서 첫 방전 용량/첫 충전 용량(ICE)이 100%보다 낮아요. 천천히 할수록 ICE와 수명에 유리한 경향이 있지만 시간이 오래 걸려요.",
-            "advanced": "ICE = 0.88 − 0.025·log2(C/0.1) − 0.10·(1−함침도) − 0.02·(수분/100−1) − 0.0008·(T−25) − 0.1·max(0, V−4.2). 기준 0.88은 계산표(Chen2020 셀)의 기준값으로 둔 가정입니다.",
+            "advanced": "ICE = 0.88 − 0.025·log2(C/0.1) − 0.10·(1−함침도) − 0.02·(수분/100−1) − 0.0008·(T−25) − 0.1·max(0, V−기준 전압). 기준 전압은 NMC811 4.2 V, LFP 3.6 V. 기준 0.88은 계산표(Chen2020 셀)의 기준값으로 둔 가정입니다.",
         }
 
     def compute(self, state, p):
         c_rate, vcut, temp = float(p["c_rate"]), float(p["cutoff_v"]), float(p["temp_c"])
+        v_ref = CATHODES[state.cathode_material]["upper_cutoff_v"]  # 이 전압을 넘으면 부반응이 급증
         wetting = state.activation.get("wetting", 1.0)
         moisture = state.activation.get("moisture_ppm", 100.0)
         ice = (CELL["ice_ref"] - 0.025 * math.log2(c_rate / 0.1) - 0.10 * (1.0 - wetting)
-               - 0.02 * (moisture / 100.0 - 1.0) - 0.0008 * (temp - 25.0) - 0.1 * max(0.0, vcut - 4.2))
+               - 0.02 * (moisture / 100.0 - 1.0) - 0.0008 * (temp - 25.0) - 0.1 * max(0.0, vcut - v_ref))
         ice = clamp(ice, 0.6, 0.95)
         sei = clamp(1.0 - 0.12 * math.log2(c_rate / 0.1) - 0.3 * (1.0 - wetting), 0.3, 1.3)
         gas = (0.2 * math.sqrt(c_rate / 0.1) + 0.3 * moisture / 100.0 + 0.01 * (temp - 25.0)
-               + (0.5 if vcut > 4.2 else 0.1) * (vcut - 4.2) / 0.1)  # 4.2 V 위에서 급증
+               + (0.5 if vcut > v_ref else 0.1) * (vcut - v_ref) / 0.1)
         state.activation.update({"ice": ice, "sei_quality": sei, "gas": gas})
         outputs = {
             "ice_pct": M(ice * 100.0, "%", "trend", S_SEI),

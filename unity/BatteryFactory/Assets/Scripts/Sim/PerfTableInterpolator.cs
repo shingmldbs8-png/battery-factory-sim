@@ -132,7 +132,7 @@ namespace BatteryFactory.Sim
 
         public static Dictionary<string, double> TablePoint(CellDesign d) => new Dictionary<string, double>
         {
-            { "transport_index", Electrochem.TransportIndex(d.PosThicknessUm, d.PosPorosity, d.PosActiveShare) },
+            { "transport_index", Electrochem.TransportIndex(d.PosThicknessUm, d.PosPorosity, d.PosActiveShare, d.CathodeMaterial) },
             { "pos_porosity", d.PosPorosity },
             { "pos_active_share", d.PosActiveShare },
             { "np_ratio", d.NpRatio },

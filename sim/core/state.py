@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, asdict
 from typing import Any
 
+from .constants import DEFAULT_CATHODE
 from .types import Metric, Risk
 
 
@@ -15,6 +16,7 @@ def new_electrode(polarity: str) -> dict[str, Any]:
 class CellState:
     cell_type: str = "pouch"
     stacking_method: str = "lami_stack"
+    cathode_material: str = DEFAULT_CATHODE
     electrodes: dict[str, dict[str, Any]] = field(
         default_factory=lambda: {"cathode": new_electrode("cathode"), "anode": new_electrode("anode")})
     assembly: dict[str, Any] = field(default_factory=dict)
@@ -54,6 +56,7 @@ class CellDesign:
     cell_volume_cm3: float
     cell_thickness_mm: float
     electrolyte_g: float
+    cathode_material: str
 
     @property
     def area_m2(self) -> float:
@@ -76,7 +79,7 @@ class CellDesign:
         """사전 계산표의 축 값 (축 1 = 수송 지표)."""
         from sim.perf.table import table_point
         return table_point(self.pos_thickness_um, self.pos_porosity, self.pos_active_share, self.np_ratio,
-                           self.neg_porosity, self.pos_radius_um)
+                           self.neg_porosity, self.pos_radius_um, self.cathode_material)
 
     def to_dict(self) -> dict:
         return asdict(self)

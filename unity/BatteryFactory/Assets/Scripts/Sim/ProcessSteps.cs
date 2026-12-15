@@ -115,7 +115,7 @@ namespace BatteryFactory.Sim
             var rf = Ref(pol);
             double cond = Num(p, "conductive_pct"), binder = Num(p, "binder_pct");
             double active = 100.0 - cond - binder;
-            var (share, rhoS) = Electrochem.ActiveShare(pol, active, cond, binder);
+            var (share, rhoS) = Electrochem.ActiveShare(pol, active, cond, binder, state.CathodeMaterial);
             double solid = Num(p, "solid_content_pct");
 
             double PhiOf(double solidPct, double rho)
@@ -125,7 +125,7 @@ namespace BatteryFactory.Sim
                 return vs / (vs + vl);
             }
 
-            var (_, rhoRef) = Electrochem.ActiveShare(pol, 100 - rf.cond - rf.binder, rf.cond, rf.binder);
+            var (_, rhoRef) = Electrochem.ActiveShare(pol, 100 - rf.cond - rf.binder, rf.cond, rf.binder, state.CathodeMaterial);
             double phi = PhiOf(solid, rhoS);
             double visc = KdViscosity(phi) * Math.Exp(0.15 * (cond - rf.cond));
             double viscRel = visc / KdViscosity(PhiOf(rf.solid, rhoRef));
@@ -171,7 +171,8 @@ namespace BatteryFactory.Sim
             var c = state.Electrodes["cathode"];
             var a = state.Electrodes["anode"];
             double cAct = c["loading_mg_cm2"] * c["active_pct"] / 100.0;
-            double qp = Electrochem.QPosWindowAhM2(cAct * 10.0 / Consts.Materials["cathode"].ActiveDensity, 1.0);
+            double qp = Electrochem.QPosWindowAhM2(cAct * 10.0 / Consts.Cathode(state.CathodeMaterial).ActiveDensity, 1.0,
+                state.CathodeMaterial);
             double actUm = npRatio * qp / Electrochem.QNegTotalAhM2(1.0, 1.0);
             double aAct = actUm * Consts.Materials["anode"].ActiveDensity / 10.0;
             return aAct / (a["active_pct"] / 100.0);
@@ -230,7 +231,8 @@ namespace BatteryFactory.Sim
         {
             var mat = Consts.Materials[Polarity];
             var e = state.Electrodes[Polarity];
-            double eps0 = e["coat_porosity"], epsMin = mat.MinPorosity, gamma = mat.PressGammaNmm;
+            double epsMin = Polarity == "cathode" ? Consts.Cathode(state.CathodeMaterial).MinPorosity : mat.MinPorosity;
+            double eps0 = e["coat_porosity"], gamma = mat.PressGammaNmm;
             double rhoS = e["solid_density"];
             double eps, q;
             if (Str(p, "press_mode") == "density" && p.TryGetValue("target_density_g_cc", out var td) && td != null)
@@ -434,11 +436,11 @@ namespace BatteryFactory.Sim
         {
             var c = state.Electrodes["cathode"];
             var a = state.Electrodes["anode"];
-            double qpw = Electrochem.QPosWindowAhM2(c["thickness_um"], EpsAct(c));
+            double qpw = Electrochem.QPosWindowAhM2(c["thickness_um"], EpsAct(c), state.CathodeMaterial);
             double np = Electrochem.QNegTotalAhM2(a["thickness_um"], EpsAct(a)) / qpw;
             double area = state.Assembly["sheet_width_mm"] * state.Assembly["sheet_height_mm"] * 1e-6;
             double pairs = 2 * state.Assembly["n_layers"];
-            return Electrochem.CyclableAhM2(c["thickness_um"], EpsAct(c), np) * area * pairs * iceScale;
+            return Electrochem.CyclableAhM2(c["thickness_um"], EpsAct(c), np, state.CathodeMaterial) * area * pairs * iceScale;
         }
 
         public static double PoreVolumeCm3(CellState state)
@@ -494,15 +496,16 @@ namespace BatteryFactory.Sim
             List<Risk> r)
         {
             double cRate = Num(p, "c_rate"), vcut = Num(p, "cutoff_v"), temp = Num(p, "temp_c");
+            double vRef = Consts.Cathode(state.CathodeMaterial).UpperCutoffV; // 이 전압을 넘으면 부반응이 급증
             var act = state.Activation;
             double wetting = CellState.Get(act, "wetting", 1.0);
             double moisture = CellState.Get(act, "moisture_ppm", 100.0);
             double ice = Consts.Cell["ice_ref"] - 0.025 * Log2(cRate / 0.1) - 0.10 * (1.0 - wetting)
-                         - 0.02 * (moisture / 100.0 - 1.0) - 0.0008 * (temp - 25.0) - 0.1 * Math.Max(0.0, vcut - 4.2);
+                         - 0.02 * (moisture / 100.0 - 1.0) - 0.0008 * (temp - 25.0) - 0.1 * Math.Max(0.0, vcut - vRef);
             ice = SimMath.Clamp(ice, 0.6, 0.95);
             double sei = SimMath.Clamp(1.0 - 0.12 * Log2(cRate / 0.1) - 0.3 * (1.0 - wetting), 0.3, 1.3);
             double gas = 0.2 * Math.Sqrt(cRate / 0.1) + 0.3 * moisture / 100.0 + 0.01 * (temp - 25.0)
-                         + (vcut > 4.2 ? 0.5 : 0.1) * (vcut - 4.2) / 0.1; // 4.2 V 위에서 급증
+                         + (vcut > vRef ? 0.5 : 0.1) * (vcut - vRef) / 0.1;
             act["ice"] = ice;
             act["sei_quality"] = sei;
             act["gas"] = gas;

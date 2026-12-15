@@ -10,7 +10,7 @@
 | ISimBackend 메서드 | HTTP (개발 서버) |
 |---|---|
 | `Initialize()` | `GET /health` |
-| `GetSteps(level, cellType)` | `GET /steps?level=&cell_type=` |
+| `GetSteps(level, cellType, cathodeMaterial)` | `GET /steps?level=&cell_type=&cathode_material=` |
 | `GetPresets(cellType)` | `GET /presets?cell_type=` |
 | `Simulate(req)` | `POST /simulate` |
 | `Preview(req)` | `POST /preview` |
@@ -27,6 +27,7 @@
 | 방향 | `direction`: `up` · `down` · `flat` (화면에는 ↑ ↓ →) |
 | 리스크 등급 | `level`: `low`(score < 0.33) · `medium`(< 0.66) · `high` |
 | 셀 형식 | `cell_type`: `pouch` · `prismatic` · `cylindrical` |
+| 양극재 | `cathode_material`: `nmc811`(기본) · `lfp`. 없으면 `nmc811` (예전 저장 데이터와 호환) |
 | 시간 초과 | `HttpSimBackend`만 해당: `/simulate` 10초, 나머지 3초 |
 
 ### Metric (모든 결과 값)
@@ -59,6 +60,7 @@
   "cell_type": "pouch",
   "level": "intermediate",
   "stacking_method": "lami_stack",
+  "cathode_material": "nmc811",
   "conditions": {
     "cathode.mixing":  { "solid_content_pct": 70, "active_pct": 96, "conductive_pct": 2, "binder_pct": 2, "mix_time_min": 60, "mix_speed_rpm": 1500 },
     "cathode.coating": { "target_loading_mg_cm2": 20, "coating_speed_m_min": 20, "drying_temp_c": 110 },
@@ -78,6 +80,9 @@
 
 - `stacking_method`가 `azs`면 `lami_stack` 대신 `"azs": { "n_layers", "align_tol_mm", "heat_press_temp_c", "heat_press_pressure_mpa" }`
 - 빠진 공정·키는 기본값으로 채운다. 위 숫자는 **자리 표시용 예시**이고, 실제 기본값·범위·단위는 `GET /steps`가 기준 (구현 때 `docs/models.md`에 출처와 함께 확정)
+- 양극재마다 범위·기본값이 다른 입력은 4개: `cathode.mixing.particle_d50_um`, `cathode.rs.target_density_g_cc`, `filling.electrolyte_g_ah`, `formation.cutoff_v`. 값은 `steps.json`의 `constants.cathodes.{id}.input_overrides`에 있고 `GET /steps`는 이를 반영해 돌려준다
+- 양극재를 바꿀 때는 위 4개만 새 재료의 기본값으로 돌아가고 나머지 조건은 유지한다 (Python `with_material`, C# `WithMaterial`)
+- 모르는 양극재는 `unknown_input` (field `cathode_material`)
 - `press_mode`: `line_load`(선압 입력) 또는 `density`(목표 밀도 입력)
 - 음극 코팅은 로딩 대신 **목표 N/P 비**를 입력하고, 음극 로딩은 양극 로딩으로부터 계산한다 (실제 설계 방식, 출력 `anode.coating.loading_mg_cm2`)
 - 양극 믹싱에만 `particle_d50_um`(고급)이 있다. 음극 입자 크기는 Chen2020 값으로 고정
@@ -115,6 +120,8 @@
                  "request": { "...": "SimulateRequest" } } ] }
 ```
 
+`material_conditions`(선택): 양극재마다 다른 입력의 값. 예 `{ "lfp": { "cathode.mixing": { "particle_d50_um": 0.08 } } }`. 없으면 그 재료의 기본값을 쓴다.
+
 프리셋: `balanced`(균형형), `high_energy`(고에너지형: 로딩↑·밀도↑), `high_power`(고출력형: 로딩↓·공극률↑)
 
 ### `POST /simulate?mode=table|direct`
@@ -135,6 +142,7 @@
   "performance": {
     "capacity_ah": { "Metric": "..." },
     "energy_wh": { "Metric": "..." },
+    "mean_voltage_v": { "Metric": "..." },
     "wh_per_kg": { "Metric": "..." },
     "wh_per_l": { "Metric": "..." },
     "ice_pct": { "Metric": "..." },
@@ -170,6 +178,7 @@
                  "magnitude": 0.21, "base": 585.1, "value": 600.2, "reason": "전극이 얇아져 셀 부피가 줄어듦", "confidence": "medium" } ] }
 ```
 
+- 양극재 변경 미리보기: `"change": { "step": "cell", "input": "cathode_material", "value": "lfp" }`. 이유는 `constants.cathodes.{id}.switch_trends`
 - `metric`: 평탄화된 지표 키. 공정 출력 `{step_id}.{출력}`, 성능 `perf.{지표}`, 설계 `design.{값}`, 리스크 `risk.{id}`
 - `magnitude`: 0~1 상대 크기 (가장 큰 변화 = 1, 순위용). 방향표에 있는 지표를 먼저, 그다음 변화 크기 순
 - 0.2% 미만 변화(리스크는 0.002 미만)는 → 로 보고 목록에서 뺀다
@@ -211,6 +220,7 @@ Python이 만들고 `tools/sync_unity_data`가 Unity로 복사한다. 원본은 
 | `presets.json` | `sim/data/presets.json` | 형식별 프리셋 (`SimulateRequest` 형식) |
 | `perf_table_v1.meta.json` | `sim/data/tables/` | 축 이름·단위·격자값, C-rate 목록, 곡선 점 수, PyBaMM 버전, 생성일, 검증 오차 |
 | `perf_table_v1.bytes` | `sim/data/tables/perf_table_v1.bin` | little-endian float32 배열. 순서: [축1]…[축6][C-rate][41]: 0번 = 이용률(방전 용량/공칭 용량), 1~40번 = 용량 균등 전압 V |
+| `perf_table_lfp_v1.*` | `sim/data/tables/` | LFP 계산표. 형식은 같고 입자 반경 축만 0.025~0.15 µm |
 | `golden_vectors.json` | `sim/data/golden/` | 조건 세트와 Python 출력 (C# 테스트 전용, 빌드에서 제외) |
 | `content/*.json` | `content/` | 학습 카드·퀴즈·용어집·출처 |
 | `manifest.json` | 동기화 때 생성 | 파일별 SHA-256 (IT-10) |
@@ -219,7 +229,8 @@ Python이 만들고 `tools/sync_unity_data`가 Unity로 복사한다. 원본은 
 
 ```json
 { "version": "perf_table_v1", "basis": "단위 전극 면적 1 m2 전극쌍 1개, 기준 ICE. 공칭 용량 = sim.core.electrochem.cyclable_ah_m2",
-  "axis1": "transport_index = (L/100µm)²·(1−ε)·share^1.6/ε^1.5",
+  "cathode_material": "nmc811",
+  "axis1": "transport_index = κ·(L/100µm)²·(1−ε)·share^1.6/ε^1.5 (κ = 부피당 용량 비, NMC811 = 1)",
   "axes": [ { "name": "transport_index", "values": [0.09, 0.4, 0.8, "…(20개)", 11.0, 14.0] },
             { "name": "pos_porosity", "values": [0.18, 0.25, 0.33, 0.42, 0.50] },
             { "name": "pos_active_share", "values": [0.70, 0.84, 0.98] },
@@ -233,6 +244,6 @@ Python이 만들고 `tools/sync_unity_data`가 Unity로 복사한다. 원본은 
   "sources": ["pybamm_chen2020", "pybamm_sulzer2021"] }
 ```
 
-앱은 설계값에서 축 1을 `transport_index(양극 두께, 양극 공극률, 양극 활물질 부피비)`로 계산해 넣는다 (`sim/perf/table.py`의 `table_point`와 같은 식).
+앱은 설계값에서 축 1을 `transport_index(양극 두께, 양극 공극률, 양극 활물질 부피비, 양극재)`로 계산해 넣는다 (`sim/perf/table.py`의 `table_point`와 같은 식).
 
 셀 용량 = 이용률 × 공칭 용량(Ah/m²) × 시트 면적 × (2 × 양극 시트 수) × ICE 보정. 공칭 용량 식은 `docs/models.md` 4절.

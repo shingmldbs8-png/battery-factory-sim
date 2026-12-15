@@ -10,15 +10,14 @@ from collections import OrderedDict
 
 import numpy as np
 
+from sim.core.constants import CATHODES
 from sim.core.electrochem import cyclable_ah_m2, pybamm_overrides
 from sim.core.state import CellDesign, CellState
 from sim.core.types import Metric
 from .pybamm_model import C_RATES, N_POINTS, solve_curve
 from .table import get_table
 
-S_PYBAMM = ["pybamm_sulzer2021", "pybamm_chen2020"]
 S_DESIGN = ["lain2019", "korthauer2018"]
-S_LIFE = ["ploehn2004", "an2016"]
 S_SEI = ["an2016"]
 
 _direct_cache: OrderedDict = OrderedDict()
@@ -26,7 +25,7 @@ CACHE_SIZE = 256
 
 
 def _design_key(d: CellDesign) -> tuple:
-    return tuple(round(x, 4) for x in (d.pos_thickness_um, d.pos_porosity, d.pos_active_share, d.pos_radius_um,
+    return (d.cathode_material,) + tuple(round(x, 4) for x in (d.pos_thickness_um, d.pos_porosity, d.pos_active_share, d.pos_radius_um,
                                         d.neg_thickness_um, d.neg_porosity, d.neg_active_share, d.neg_radius_um))
 
 
@@ -39,24 +38,25 @@ def unit_curves(design: CellDesign, mode: str) -> tuple[np.ndarray, bool, bool]:
             return _direct_cache[key], False, True
         ov, q_nom = pybamm_overrides(design.pos_thickness_um, design.pos_porosity, design.pos_active_share,
                                      design.pos_radius_um, design.neg_thickness_um, design.neg_porosity,
-                                     design.neg_active_share, design.neg_radius_um)
+                                     design.neg_active_share, design.neg_radius_um, design.cathode_material)
         out = np.zeros((len(C_RATES), N_POINTS + 1))
         for k, c in enumerate(C_RATES):
-            q, v = solve_curve(ov, q_nom, c)
+            q, v = solve_curve(ov, q_nom, c, design.cathode_material)
             out[k, 0], out[k, 1:] = q / q_nom, v
         _direct_cache[key] = out
         if len(_direct_cache) > CACHE_SIZE:
             _direct_cache.popitem(last=False)
         return out, False, False
-    table = get_table()
+    table = get_table(design.cathode_material)
     if table is None:
-        raise RuntimeError("계산표가 없습니다. python -m sim.tools.build_tables 를 먼저 실행하세요")
+        raise RuntimeError(f"{design.cathode_material} 계산표가 없습니다. "
+                           f"python -m sim.tools.build_tables --material {design.cathode_material} 를 먼저 실행하세요")
     out, clamped = table.interpolate(design.table_point())
     return out, clamped, False
 
 
-def table_validated() -> bool:
-    t = get_table()
+def table_validated(cathode: str) -> bool:
+    t = get_table(cathode)
     return bool(t and t.meta.get("validation", {}).get("passed"))
 
 
@@ -67,7 +67,7 @@ def life_k(state: CellState, plating: float) -> float:
     fill = act.get("fill_ratio", 1.1)
     moisture = act.get("moisture_ppm", 100.0)
     wet = act.get("wetting_final", 1.0)
-    return (0.35 / sei * (1 + 1.5 * max(0.0, 1.1 - fill)) * (1 + max(0.0, moisture - 100.0) / 500.0)
+    return (0.35 * CATHODES[state.cathode_material]["life_k_factor"] / sei * (1 + 1.5 * max(0.0, 1.1 - fill)) * (1 + max(0.0, moisture - 100.0) / 500.0)
             * (1 + 1.5 * plating) * (1 + 0.5 * max(0.0, 0.97 - wet)))
 
 
@@ -100,13 +100,17 @@ def evaluate(design: CellDesign, state: CellState, mode: str = "table") -> dict:
             arr[k, 0] = min(arr[k, 0] * network_factor(net, c), arr[0, 0])
     scale_area = design.area_m2 * design.pairs
     scale = scale_area * design.ice_scale
-    q_nom_m2 = cyclable_ah_m2(design.pos_thickness_um, design.pos_eps_act, design.np_ratio)
+    q_nom_m2 = cyclable_ah_m2(design.pos_thickness_um, design.pos_eps_act, design.np_ratio, design.cathode_material)
+    mat = CATHODES[design.cathode_material]
+    s_perf, s_life = mat["perf_sources"], mat["life_sources"]
 
     in_rec = not state.warnings  # 추천 범위 밖 조건이 하나라도 있으면 검증 영역 밖으로 본다
-    if mode == "direct" or (table_validated() and not clamped and in_rec):
+    if mode == "direct" or (table_validated(design.cathode_material) and not clamped and in_rec):
         conf, conf_note = "high", ""
     else:
         conf, conf_note = "medium", "추천 범위 밖 조건·계산표 범위 밖·검증 미달 중 하나 → 신뢰도 낮춤"
+    if conf == "high" and mat["confidence_cap"] != "high":
+        conf, conf_note = mat["confidence_cap"], mat["perf_note"]
 
     curves, rate_table, caps, energies = [], [], [], []
     for k, c in enumerate(C_RATES):
@@ -118,8 +122,8 @@ def evaluate(design: CellDesign, state: CellState, mode: str = "table") -> dict:
         energies.append(energy)
         curves.append({"c_rate": c, "x_label": "용량 (Ah)", "y_label": "전압 (V)",
                        "x": [round(float(a), 4) for a in x], "y": [round(float(b), 4) for b in v],
-                       "confidence": conf, "sources": S_PYBAMM})
-        rate_table.append({"c_rate": c, "capacity_ah": Metric(round(cap, 4), "Ah", conf, S_PYBAMM, conf_note)})
+                       "confidence": conf, "sources": s_perf})
+        rate_table.append({"c_rate": c, "capacity_ah": Metric(round(cap, 4), "Ah", conf, s_perf, conf_note)})
 
     cap02, energy02 = caps[0], energies[0]
     retention = caps[2] / cap02 * 100.0 if cap02 > 0 else 0.0
@@ -135,25 +139,27 @@ def evaluate(design: CellDesign, state: CellState, mode: str = "table") -> dict:
 
     warnings = ["성능 계산 조합이 계산표 범위 밖이라 가장 가까운 경계값으로 계산했습니다"] if clamped else []
     perf = {
-        "capacity_ah": Metric(round(cap02, 4), "Ah", conf, S_PYBAMM, conf_note or "0.2C 방전"),
-        "energy_wh": Metric(round(energy02, 3), "Wh", conf, S_PYBAMM, "0.2C 방전 곡선 적분"),
+        "capacity_ah": Metric(round(cap02, 4), "Ah", conf, s_perf, conf_note or "0.2C 방전"),
+        "energy_wh": Metric(round(energy02, 3), "Wh", conf, s_perf, "0.2C 방전 곡선 적분"),
+        "mean_voltage_v": Metric(round(energy02 / cap02, 4) if cap02 > 0 else 0.0, "V", conf, s_perf,
+                                 "0.2C 방전 에너지 / 용량"),
         "wh_per_kg": Metric(round(energy02 / (design.cell_mass_g / 1000.0), 2), "Wh/kg", "medium",
-                            S_PYBAMM + S_DESIGN, "셀 무게는 부품 구성표로 추정"),
+                            s_perf + S_DESIGN, "셀 무게는 부품 구성표로 추정"),
         "wh_per_l": Metric(round(energy02 / (design.cell_volume_cm3 / 1000.0), 2), "Wh/L", "medium",
-                           S_PYBAMM + S_DESIGN, "실링부 포함 외형 부피 기준"),
+                           s_perf + S_DESIGN, "실링부 포함 외형 부피 기준"),
         "ice_pct": Metric(round(ice * 100.0, 2), "%", "trend", S_SEI),
-        "retention_2c_pct": Metric(round(retention, 3), "%", conf, S_PYBAMM, "2C 용량 / 0.2C 용량"),
-        "dcir_mohm": Metric(round(float(dcir), 4), "mΩ", "medium", S_PYBAMM, "0.2C·1C 초기 전압 차로 추정"),
-        "cycle_life_80": Metric(round(cycles80, 0), "cycles", "trend", S_LIFE, "SEI √t 성장 경험식"),
+        "retention_2c_pct": Metric(round(retention, 3), "%", conf, s_perf, "2C 용량 / 0.2C 용량"),
+        "dcir_mohm": Metric(round(float(dcir), 4), "mΩ", "medium", s_perf, "0.2C·1C 초기 전압 차로 추정"),
+        "cycle_life_80": Metric(round(cycles80, 0), "cycles", "trend", s_life, "SEI √t 성장 경험식"),
         "rate_table": rate_table,
         "curves": curves,
         "cycle_trend": {"x_label": "사이클", "y_label": "용량 유지율 (%)", "x": ns, "y": life_y,
-                        "confidence": "trend", "sources": S_LIFE},
+                        "confidence": "trend", "sources": s_life},
     }
     return {"performance": perf, "warnings": warnings, "cached": cached, "clamped": clamped}
 
 
-PERF_KEYS = ("capacity_ah", "energy_wh", "wh_per_kg", "wh_per_l", "ice_pct", "retention_2c_pct", "dcir_mohm",
+PERF_KEYS = ("capacity_ah", "energy_wh", "mean_voltage_v", "wh_per_kg", "wh_per_l", "ice_pct", "retention_2c_pct", "dcir_mohm",
              "cycle_life_80")
 
 

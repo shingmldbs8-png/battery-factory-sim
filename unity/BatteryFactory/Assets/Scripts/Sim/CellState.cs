@@ -8,6 +8,7 @@ namespace BatteryFactory.Sim
     {
         public string CellType = "pouch";
         public string StackingMethod = "lami_stack";
+        public string CathodeMaterial = Consts.DefaultCathode;
         public readonly Dictionary<string, Dictionary<string, double>> Electrodes = new Dictionary<string, Dictionary<string, double>>
         {
             { "cathode", new Dictionary<string, double>() },
@@ -52,6 +53,7 @@ namespace BatteryFactory.Sim
         public double SheetWidthMm, SheetHeightMm;
         public int NLayers;
         public double IceScale, CellMassG, CellVolumeCm3, CellThicknessMm, ElectrolyteG;
+        public string CathodeMaterial = Consts.DefaultCathode;
 
         public double AreaM2 => SheetWidthMm * SheetHeightMm * 1e-6;
         public int Pairs => 2 * NLayers;

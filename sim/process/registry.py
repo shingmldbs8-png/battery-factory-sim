@@ -1,4 +1,6 @@
 """공정 모듈 레지스트리와 셀 형식별 체인 정의."""
+from sim.core.constants import DEFAULT_CATHODE
+
 from .aging_degassing import AgingDegassing
 from .coating import Coating
 from .filling import Filling
@@ -30,9 +32,9 @@ CHAINS = {
 SUPPORTED_CELL_TYPES = list(CHAINS)
 
 
-def build_steps(cell_type: str = "pouch", stacking_method: str = "lami_stack"):
+def build_steps(cell_type: str = "pouch", stacking_method: str = "lami_stack", cathode: str = DEFAULT_CATHODE):
     spec = ELECTRODE_STEPS + CHAINS[cell_type][stacking_method]
-    return [cls(step_id, pol) for step_id, cls, pol in spec]
+    return [cls(step_id, pol, cathode) for step_id, cls, pol in spec]
 
 
 def all_step_ids(cell_type: str = "pouch") -> list[str]:
@@ -44,11 +46,11 @@ def all_step_ids(cell_type: str = "pouch") -> list[str]:
     return ids
 
 
-def all_steps(cell_type: str = "pouch"):
+def all_steps(cell_type: str = "pouch", cathode: str = DEFAULT_CATHODE):
     """적층 방식 둘 다 포함한 전체 공정 목록 (중복 제거)."""
     seen, out = set(), []
     for method in CHAINS[cell_type]:
-        for s in build_steps(cell_type, method):
+        for s in build_steps(cell_type, method, cathode):
             if s.id not in seen:
                 seen.add(s.id)
                 out.append(s)

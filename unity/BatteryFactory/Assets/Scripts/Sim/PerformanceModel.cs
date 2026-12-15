@@ -15,9 +15,7 @@ namespace BatteryFactory.Sim
 
     public static class PerformanceModel
     {
-        static readonly string[] SPybamm = { "pybamm_sulzer2021", "pybamm_chen2020" };
-        static readonly string[] SPybammDesign = { "pybamm_sulzer2021", "pybamm_chen2020", "lain2019", "korthauer2018" };
-        static readonly string[] SLife = { "ploehn2004", "an2016" };
+        static readonly string[] SDesignExtra = { "lain2019", "korthauer2018" };
         static readonly string[] SSei = { "an2016" };
 
         // 도전재 망 보정 (경험식, trend). 기준(도전재 3%, 분산 0.865)에서 1.
@@ -34,7 +32,7 @@ namespace BatteryFactory.Sim
             double fill = CellState.Get(act, "fill_ratio", 1.1);
             double moisture = CellState.Get(act, "moisture_ppm", 100.0);
             double wet = CellState.Get(act, "wetting_final", 1.0);
-            return 0.35 / sei * (1 + 1.5 * Math.Max(0.0, 1.1 - fill)) * (1 + Math.Max(0.0, moisture - 100.0) / 500.0)
+            return 0.35 * Consts.Cathode(state.CathodeMaterial).LifeKFactor / sei * (1 + 1.5 * Math.Max(0.0, 1.1 - fill)) * (1 + Math.Max(0.0, moisture - 100.0) / 500.0)
                    * (1 + 1.5 * plating) * (1 + 0.5 * Math.Max(0.0, 0.97 - wet));
         }
 
@@ -64,7 +62,9 @@ namespace BatteryFactory.Sim
 
             double scaleArea = design.AreaM2 * design.Pairs;
             double scale = scaleArea * design.IceScale;
-            double qNomM2 = Electrochem.CyclableAhM2(design.PosThicknessUm, design.PosEpsAct, design.NpRatio);
+            double qNomM2 = Electrochem.CyclableAhM2(design.PosThicknessUm, design.PosEpsAct, design.NpRatio, design.CathodeMaterial);
+            var mat = Consts.Cathode(design.CathodeMaterial);
+            string[] sPerf = mat.PerfSources, sLife = mat.LifeSources, sPerfDesign = sPerf.Concat(SDesignExtra).ToArray();
 
             bool inRec = state.Warnings.Count == 0; // 추천 범위 밖 조건이 있으면 검증 영역 밖
             string conf, confNote;
@@ -77,6 +77,11 @@ namespace BatteryFactory.Sim
             {
                 conf = "medium";
                 confNote = "추천 범위 밖 조건·계산표 범위 밖·검증 미달 중 하나 → 신뢰도 낮춤";
+            }
+            if (conf == "high" && mat.ConfidenceCap != "high")
+            {
+                conf = mat.ConfidenceCap;
+                confNote = mat.PerfNote;
             }
 
             var perf = new Performance();
@@ -102,9 +107,9 @@ namespace BatteryFactory.Sim
                 {
                     CRate = cRates[k], XLabel = "용량 (Ah)", YLabel = "전압 (V)",
                     X = x.Select(a => SimMath.Round(a, 4)).ToList(), Y = v.Select(b => SimMath.Round(b, 4)).ToList(),
-                    Confidence = conf, Sources = SPybamm.ToList(),
+                    Confidence = conf, Sources = sPerf.ToList(),
                 });
-                perf.RateTable.Add(new RateRow { CRate = cRates[k], CapacityAh = Mt(cap, 4, "Ah", conf, SPybamm, confNote) });
+                perf.RateTable.Add(new RateRow { CRate = cRates[k], CapacityAh = Mt(cap, 4, "Ah", conf, sPerf, confNote) });
             }
 
             double cap02 = caps[0], energy02 = energies[0];
@@ -119,17 +124,18 @@ namespace BatteryFactory.Sim
             var lifeY = ns.Select(n => SimMath.Round(Math.Max(50.0, 100.0 - kLife * Math.Sqrt(n)), 3)).ToList();
             double ice = CellState.Get(state.Activation, "ice", 0.88);
 
-            perf.CapacityAh = Mt(cap02, 4, "Ah", conf, SPybamm, confNote != "" ? confNote : "0.2C 방전");
-            perf.EnergyWh = Mt(energy02, 3, "Wh", conf, SPybamm, "0.2C 방전 곡선 적분");
-            perf.WhPerKg = Mt(energy02 / (design.CellMassG / 1000.0), 2, "Wh/kg", "medium", SPybammDesign, "셀 무게는 부품 구성표로 추정");
-            perf.WhPerL = Mt(energy02 / (design.CellVolumeCm3 / 1000.0), 2, "Wh/L", "medium", SPybammDesign, "실링부 포함 외형 부피 기준");
+            perf.CapacityAh = Mt(cap02, 4, "Ah", conf, sPerf, confNote != "" ? confNote : "0.2C 방전");
+            perf.EnergyWh = Mt(energy02, 3, "Wh", conf, sPerf, "0.2C 방전 곡선 적분");
+            perf.MeanVoltageV = Mt(cap02 > 0 ? energy02 / cap02 : 0.0, 4, "V", conf, sPerf, "0.2C 방전 에너지 / 용량");
+            perf.WhPerKg = Mt(energy02 / (design.CellMassG / 1000.0), 2, "Wh/kg", "medium", sPerfDesign, "셀 무게는 부품 구성표로 추정");
+            perf.WhPerL = Mt(energy02 / (design.CellVolumeCm3 / 1000.0), 2, "Wh/L", "medium", sPerfDesign, "실링부 포함 외형 부피 기준");
             perf.IcePct = Mt(ice * 100.0, 2, "%", "trend", SSei);
-            perf.Retention2CPct = Mt(retention, 3, "%", conf, SPybamm, "2C 용량 / 0.2C 용량");
-            perf.DcirMohm = Mt(dcir, 4, "mΩ", "medium", SPybamm, "0.2C·1C 초기 전압 차로 추정");
-            perf.CycleLife80 = Mt(cycles80, 0, "cycles", "trend", SLife, "SEI √t 성장 경험식");
+            perf.Retention2CPct = Mt(retention, 3, "%", conf, sPerf, "2C 용량 / 0.2C 용량");
+            perf.DcirMohm = Mt(dcir, 4, "mΩ", "medium", sPerf, "0.2C·1C 초기 전압 차로 추정");
+            perf.CycleLife80 = Mt(cycles80, 0, "cycles", "trend", sLife, "SEI √t 성장 경험식");
             perf.CycleTrend = new Curve
             {
-                XLabel = "사이클", YLabel = "용량 유지율 (%)", X = ns, Y = lifeY, Confidence = "trend", Sources = SLife.ToList(),
+                XLabel = "사이클", YLabel = "용량 유지율 (%)", X = ns, Y = lifeY, Confidence = "trend", Sources = sLife.ToList(),
             };
 
             var res = new PerfResult { Performance = perf, Clamped = clamped };

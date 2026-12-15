@@ -15,11 +15,11 @@ def electrode_eps_act(e: dict) -> float:
 def estimate_capacity_ah(state, ice_scale: float = 1.0) -> float:
     """공정 결과로 추정한 저율 용량 [Ah] (PyBaMM 전 단계 추정치)."""
     c, a = state.electrodes["cathode"], state.electrodes["anode"]
-    qpw = q_pos_window_ah_m2(c["thickness_um"], electrode_eps_act(c))
+    qpw = q_pos_window_ah_m2(c["thickness_um"], electrode_eps_act(c), state.cathode_material)
     np_ratio = q_neg_total_ah_m2(a["thickness_um"], electrode_eps_act(a)) / qpw
     area = state.assembly["sheet_width_mm"] * state.assembly["sheet_height_mm"] * 1e-6
     pairs = 2 * state.assembly["n_layers"]
-    return cyclable_ah_m2(c["thickness_um"], electrode_eps_act(c), np_ratio) * area * pairs * ice_scale
+    return cyclable_ah_m2(c["thickness_um"], electrode_eps_act(c), np_ratio, state.cathode_material) * area * pairs * ice_scale
 
 
 def pore_volume_cm3(state) -> float:
@@ -41,11 +41,11 @@ class Filling(ProcessStep):
     title = "주액"
 
     def input_specs(self):
-        return [
+        return self.for_material([
             InputSpec("electrolyte_g_ah", "전해액량", "g/Ah", 1.7, 0.6, 3.5, 1.3, 2.0, ALL_LEVELS,
                       description="셀 용량 1 Ah당 넣는 전해액 무게 (공개 문헌 대표 범위, 확인 필요)"),
             InputSpec("wetting_time_h", "함침 시간", "h", 24.0, 1.0, 96.0, 12.0, 48.0, MID_UP),
-        ]
+        ])
 
     def trend_rows(self):
         return [

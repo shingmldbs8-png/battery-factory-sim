@@ -126,6 +126,8 @@ namespace BatteryFactory.App
         public float Explode => explode;
         public float Yaw => yaw;
 
+        readonly Label title;
+
         public FinishedCellPanel()
         {
             Root = UiKit.Box("finished");
@@ -135,7 +137,8 @@ namespace BatteryFactory.App
             Root.Add(image);
 
             var card = UiKit.Box("finished-card");
-            card.Add(UiKit.Label("완성된 셀 · 양방향 탭", "finished-title"));
+            title = UiKit.Label("", "finished-title");
+            card.Add(title);
             table = UiKit.Box("finished-table");
             card.Add(table);
             card.Add(UiKit.Label("양극 탭과 음극 탭이 서로 반대쪽 끝으로 나와요. 가로·세로·두께는 실제 비율이에요. 분해하면 층을 줄여서 사이를 벌려 보여줘요.", "prod-note"));
@@ -186,6 +189,7 @@ namespace BatteryFactory.App
             zoom = 1f;
             idle = 10f;
             closeBtn.text = afterBuild ? "결과 보기 »" : "닫기";
+            title.text = $"완성된 셀 · {UiText.CathodeName(GameSession.LastResultRequest?.CathodeMaterial)} 양극";
             table.Clear();
             foreach (var (label, m) in SpecRows(r))
             {

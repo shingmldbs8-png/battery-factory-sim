@@ -25,21 +25,26 @@ namespace BatteryFactory.Sim
 
         public static readonly string[] CompareKeys =
         {
-            "perf.capacity_ah", "perf.energy_wh", "perf.wh_per_kg", "perf.wh_per_l", "perf.ice_pct",
+            "perf.capacity_ah", "perf.energy_wh", "perf.mean_voltage_v", "perf.wh_per_kg", "perf.wh_per_l", "perf.ice_pct",
             "perf.retention_2c_pct", "perf.dcir_mohm", "perf.cycle_life_80", "design.cell_mass_g",
             "design.cell_volume_cm3", "design.cell_thickness_mm", "design.np_ratio", "design.pos_porosity",
             "design.neg_porosity",
         };
 
         public readonly SimDataSet Data;
-        public readonly PerfTableInterpolator Interp;
+        readonly Dictionary<string, PerfTableInterpolator> interps = new Dictionary<string, PerfTableInterpolator>();
         int runCounter;
 
         public SimEngine(SimDataSet data)
         {
             Data = data;
-            Interp = new PerfTableInterpolator(data.Table);
+            if (data.Table == null) throw new SimError("data_load_failed", "계산표가 없습니다");
+            foreach (var kv in data.Tables) interps[kv.Key] = new PerfTableInterpolator(kv.Value);
         }
+
+        PerfTableInterpolator InterpFor(string cathode) => interps.TryGetValue(cathode, out var i)
+            ? i
+            : throw new SimError("data_load_failed", $"{Consts.Cathode(cathode).Label} 계산표가 없습니다", "cathode_material");
 
         public static Dictionary<string, Metric> DesignMetrics(CellDesign d)
         {
@@ -51,10 +56,10 @@ namespace BatteryFactory.Sim
 
         public RunResult RunFull(SimulateRequest req)
         {
-            var chain = new ProcessChainCs(Data, req.CellType, req.StackingMethod);
+            var chain = new ProcessChainCs(Data, req.CellType, req.StackingMethod, req.CathodeMaterial);
             var state = chain.Run(req.Conditions);
             var design = ProcessChainCs.ToDesign(state);
-            var perf = PerformanceModel.Evaluate(design, state, Interp);
+            var perf = PerformanceModel.Evaluate(design, state, InterpFor(design.CathodeMaterial));
             var flat = ProcessChainCs.FlattenState(state);
             foreach (var k in Performance.Keys) flat[$"perf.{k}"] = perf.Performance.Get(k).Value;
             foreach (var kv in DesignMetrics(design)) flat[$"design.{kv.Key}"] = kv.Value.Value;
@@ -121,9 +126,15 @@ namespace BatteryFactory.Sim
             var sw = Stopwatch.StartNew();
             var change = req.Change;
             var a = RunFull(req.Base);
-            var b = RunFull(req.Base.With(change.Step, change.Input, change.Value));
+            bool materialChange = change.Step == "cell" && change.Input == "cathode_material";
+            var b = RunFull(materialChange
+                ? req.Base.WithMaterial(Convert.ToString(change.Value))
+                : req.Base.With(change.Step, change.Input, change.Value));
             var conf = MetricConfidences(b);
             var reasons = new Dictionary<string, string>();
+            if (materialChange)
+                foreach (var t in Consts.Cathode(b.State.CathodeMaterial).SwitchTrends)
+                    reasons[t.Metric] = t.Reason;
             foreach (var step in b.Chain.Steps)
                 if (step.Id == change.Step)
                     foreach (var t in step.Spec.Trends)
@@ -183,6 +194,11 @@ namespace BatteryFactory.Sim
                     Direction = DirectionOf(va, vb, key).dir, Confidence = conf.TryGetValue(key, out var c) ? c : "trend",
                 });
             }
+            if (ra.State.CathodeMaterial != rb.State.CathodeMaterial)
+                resp.ChangedInputs.Add(new ChangedInput
+                {
+                    Step = "cell", Input = "cathode_material", A = ra.State.CathodeMaterial, B = rb.State.CathodeMaterial,
+                });
             var pa = ra.State.Params;
             var pb = rb.State.Params;
             foreach (var sid in pa.Keys.Union(pb.Keys).OrderBy(k => k, StringComparer.Ordinal))
@@ -202,9 +218,10 @@ namespace BatteryFactory.Sim
         }
 
         /// <summary>난이도에 노출되는 입력만 남긴 공정 목록 (적층 방식 둘 다 포함).</summary>
-        public StepsResponse Steps(string level, string cellType)
+        public StepsResponse Steps(string level, string cellType, string cathode = Consts.DefaultCathode)
         {
-            if (!Data.Steps.TryGetValue(cellType ?? "pouch", out var specs))
+            var specs = Data.StepsFor(cellType ?? "pouch", cathode ?? Consts.DefaultCathode);
+            if (specs == null)
                 throw new SimError("not_implemented", $"'{cellType}' 형식은 아직 준비 중입니다", "cell_type", Data.Steps.Keys.ToList());
             var resp = new StepsResponse();
             foreach (var s in specs)

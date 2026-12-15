@@ -30,6 +30,8 @@ namespace BatteryFactory.Sim.Tests
                 File.ReadAllText(Path.Combine(SimDataDir, "presets.json")),
                 File.ReadAllText(Path.Combine(SimDataDir, "perf_table_v1.meta.json")),
                 File.ReadAllBytes(Path.Combine(SimDataDir, "perf_table_v1.bytes")));
+            data.AddTable("lfp", File.ReadAllText(Path.Combine(SimDataDir, "perf_table_lfp_v1.meta.json")),
+                File.ReadAllBytes(Path.Combine(SimDataDir, "perf_table_lfp_v1.bytes")));
             engine = new SimEngine(data);
         }
 
@@ -208,6 +210,104 @@ namespace BatteryFactory.Sim.Tests
             var advanced = engine.Steps(Levels.Advanced, "pouch");
             Assert.AreEqual(13, advanced.Steps.Count);
             Assert.Less(beginner.Steps.Sum(s => s.Inputs.Count), advanced.Steps.Sum(s => s.Inputs.Count));
+        }
+
+        // ---------------- 양극재 선택 (09_cathode_material 9.5) ----------------
+
+        static SimulateRequest Lfp(string stacking = "lami_stack") =>
+            new SimulateRequest { CathodeMaterial = "lfp", StackingMethod = stacking };
+
+        [Test]
+        public void IT24_Golden_HasEnoughLfpCases()
+        {
+            int n = Golden()["cases"].Count(c => (string)c["request"]["cathode_material"] == "lfp");
+            Assert.GreaterOrEqual(n, 40);
+        }
+
+        [Test]
+        public void IT26_AlternatingMaterials_DoNotMix()
+        {
+            var nmc = engine.RunFull(new SimulateRequest()).Flat;
+            var lfp = engine.RunFull(Lfp()).Flat;
+            for (int i = 0; i < 3; i++)
+            {
+                CollectionAssert.AreEqual(nmc, engine.RunFull(new SimulateRequest()).Flat);
+                CollectionAssert.AreEqual(lfp, engine.RunFull(Lfp()).Flat);
+            }
+            var cmp = engine.Compare(new SimulateRequest(), Lfp());
+            var cap = cmp.Diff.First(d => d.Metric == "perf.capacity_ah");
+            Assert.AreEqual(nmc["perf.capacity_ah"], cap.A, 1e-5);
+            Assert.AreEqual(lfp["perf.capacity_ah"], cap.B, 1e-5);
+            Assert.AreEqual("cathode_material", cmp.ChangedInputs[0].Input);
+        }
+
+        [Test]
+        public void UT28_SwitchToLfp_FollowsTrendTable()
+        {
+            var resp = engine.Preview(new PreviewRequest
+            {
+                Base = new SimulateRequest(),
+                Change = new PreviewChange { Step = "cell", Input = "cathode_material", Value = "lfp" },
+            });
+            foreach (var t in Consts.Cathode("lfp").SwitchTrends)
+            {
+                var e = resp.Effects.FirstOrDefault(x => x.Metric == t.Metric);
+                Assert.IsNotNull(e, t.Metric);
+                Assert.AreEqual(t.Direction, e.Direction, t.Metric);
+                Assert.AreEqual(t.Reason, e.Reason);
+            }
+        }
+
+        [Test]
+        public void UT29_WithMaterial_ResetsOnlyMaterialInputs()
+        {
+            var r = new SimulateRequest().With("cathode.mixing", "particle_d50_um", 8.0).With("cathode.mixing", "binder_pct", 2.5)
+                .With("formation", "cutoff_v", 4.15).With("cathode.coating", "target_loading_mg_cm2", 24.0);
+            var n = r.WithMaterial("lfp");
+            Assert.AreEqual("lfp", n.CathodeMaterial);
+            CollectionAssert.AreEquivalent(new[] { "cathode.mixing", "cathode.coating" }, n.Conditions.Keys);
+            CollectionAssert.AreEquivalent(new[] { "binder_pct" }, n.Conditions["cathode.mixing"].Keys);
+            Assert.AreEqual(4.15, r.Conditions["formation"]["cutoff_v"], "원본은 그대로");
+            var ex = Assert.Throws<SimError>(() => engine.RunFull(Lfp().With("formation", "cutoff_v", 4.2)));
+            Assert.AreEqual("out_of_range", ex.Code);
+            ex = Assert.Throws<SimError>(() => engine.RunFull(new SimulateRequest { CathodeMaterial = "lco" }));
+            Assert.AreEqual("unknown_input", ex.Code);
+            var cut = engine.Steps(Levels.Advanced, "pouch", "lfp").Steps.First(s => s.Id == "formation").Inputs.First(i => i.Name == "cutoff_v");
+            Assert.AreEqual(3.6, cut.DefaultValue());
+        }
+
+        [Test]
+        public void UT30_Lfp_NeverHighConfidence()
+        {
+            var p = engine.Simulate(Lfp()).Performance;
+            foreach (var k in Performance.Keys) Assert.AreNotEqual("high", p.Get(k).Confidence, k);
+            Assert.IsTrue(p.Curves.All(c => c.Confidence != "high"));
+            Assert.AreEqual(Consts.Cathode("lfp").PerfNote, p.CapacityAh.Note);
+        }
+
+        [Test]
+        public void UT31_OldRequestWithoutMaterial_IsNmc811()
+        {
+            var old = JsonConvert.DeserializeObject<SimulateRequest>("{\"cell_type\":\"pouch\",\"conditions\":{}}");
+            Assert.AreEqual("nmc811", old.CathodeMaterial);
+            CollectionAssert.AreEqual(engine.RunFull(new SimulateRequest()).Flat, engine.RunFull(old).Flat);
+        }
+
+        [Test]
+        public void ST18_PresetsByMaterialAndStacking()
+        {
+            foreach (var p in data.Presets)
+            foreach (var cathode in Consts.Cathodes.Keys)
+            foreach (var method in new[] { "lami_stack", "azs" })
+            {
+                var r = p.RequestFor(cathode);
+                r.StackingMethod = method;
+                r.Conditions.Remove("lami_stack");
+                r.Conditions.Remove("azs");
+                var run = engine.RunFull(r);
+                Assert.Greater(run.Perf.Performance.CapacityAh.Value, 5, $"{p.Id}/{cathode}/{method}");
+                Assert.AreEqual(cathode, run.State.CathodeMaterial);
+            }
         }
 
         [Test]

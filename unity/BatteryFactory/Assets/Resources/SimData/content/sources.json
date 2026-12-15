@@ -49,6 +49,21 @@
      "doi": "10.1149/1.1644601", "url": "https://doi.org/10.1149/1.1644601", "used_for": "SEI 성장 √t 경향 (수명 경험식)", "verified": false},
     {"id": "lodico2017", "type": "paper", "authors": "Lodico, J. J.; Woodall, M.; Chan, H. L.; Hubbard, W. A.; Regan, B. C.", "year": 2017,
      "title": "In Situ Optical Microscopy of the Electrochemical Intercalation of Lithium into Single Crystal Graphite", "venue": "Microscopy and Microanalysis 23(S1), 1982-1983",
-     "doi": "10.1017/S1431927617010571", "url": "https://doi.org/10.1017/S1431927617010571", "used_for": "충전된 흑연 색 변화(회색 → 금색) 화면 표현. 서지는 확인, 본문은 검색 발췌로만 봄", "verified": false}
+     "doi": "10.1017/S1431927617010571", "url": "https://doi.org/10.1017/S1431927617010571", "used_for": "충전된 흑연 색 변화(회색 → 금색) 화면 표현. 서지는 확인, 본문은 검색 발췌로만 봄", "verified": false},
+    {"id": "prada2013", "type": "paper", "authors": "Prada, E.; Di Domenico, D.; Creff, Y.; Bernard, J.; Sauvant-Moynot, V.; Huet, F.", "year": 2013,
+     "title": "A Simplified Electrochemical and Thermal Aging Model of LiFePO4-Graphite Li-ion Batteries: Power and Capacity Fade Simulations", "venue": "Journal of The Electrochemical Society 160(4), A616-A628",
+     "doi": "10.1149/2.053304jes", "url": "https://doi.org/10.1149/2.053304jes", "used_for": "LFP 양극 물성 (PyBaMM Prada2013 세트의 양극 값만 사용). 값은 PyBaMM 소스에서 확인, 저자와 원문 표는 확인 필요", "verified": false},
+    {"id": "afshar2017", "type": "paper", "authors": "Afshar, S.; Morris, K.; Khajepour, A.", "year": 2017,
+     "title": "Efficient electrochemical model for lithium-ion cells", "venue": "arXiv:1709.03970",
+     "doi": "", "url": "https://arxiv.org/abs/1709.03970", "used_for": "LFP 전압곡선 식 (PyBaMM Prada2013 세트 안). PyBaMM 소스에서 확인", "verified": false},
+    {"id": "kashkooli2017", "type": "paper", "authors": "Kashkooli, A. G.; Amirfazli, A.; Farhad, S.; Lee, D. U.; Felicelli, S.; Park, H. W.; Chen, Z. 외", "year": 2017,
+     "title": "Representative volume element model of lithium-ion battery electrodes based on X-ray nano-tomography", "venue": "Journal of Applied Electrochemistry 47(3), 281-293",
+     "doi": "", "url": "", "used_for": "LFP 반응속도 식 (PyBaMM Prada2013 세트 안). PyBaMM 소스에서 확인", "verified": false},
+    {"id": "preger2020", "type": "paper", "authors": "Preger, Y. 외", "year": 2020,
+     "title": "Degradation of Commercial Lithium-Ion Cells as a Function of Chemistry and Cycling Conditions", "venue": "Journal of The Electrochemical Society 167, 120532",
+     "doi": "", "url": "https://www.osti.gov/pages/servlets/purl/1650174", "used_for": "LFP가 NMC보다 수명이 긴 경향 (방향만 사용). 초록과 발표자료만 확인", "verified": false},
+    {"id": "lmfp_review2024", "type": "paper", "authors": "확인 필요", "year": 2024,
+     "title": "L(M)FP 양극재 리뷰 (Journal of Materials Chemistry A, d4ta03438d)", "venue": "RSC",
+     "doi": "10.1039/d4ta03438d", "url": "https://pubs.rsc.org/en/content/articlepdf/2024/ta/d4ta03438d", "used_for": "LFP 전극 최대 밀도 2.5 g/cm³ 미만, NMC 3.4 g/cm³ 초과. 검색 요약만 확인", "verified": false}
   ]
 }

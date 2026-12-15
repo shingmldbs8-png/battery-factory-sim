@@ -134,14 +134,14 @@ namespace BatteryFactory.App
         /// <summary>난이도와 무관한 전체 입력 사양 (고급 기준).</summary>
         public static Dictionary<string, InputSpec> SpecsOf(string stepId)
         {
-            var key = GameSession.CellType;
+            var key = GameSession.CellType + "/" + GameSession.Cathode;
             if (specCache == null || specCacheKey != key)
             {
                 specCache = new Dictionary<string, Dictionary<string, InputSpec>>();
                 specCacheKey = key;
                 try
                 {
-                    var t = GameSession.Backend.GetSteps(Levels.Advanced, GameSession.CellType);
+                    var t = GameSession.Backend.GetSteps(Levels.Advanced, GameSession.CellType, GameSession.Cathode);
                     if (t.IsCompleted && t.Result != null)
                         foreach (var s in t.Result.Steps)
                             specCache[s.Id] = s.Inputs.ToDictionary(i => i.Name);

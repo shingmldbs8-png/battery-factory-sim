@@ -37,6 +37,14 @@ namespace BatteryFactory.Sim
             if (Kind == "choice") return Default.Value<string>();
             return Default.Value<double>();
         }
+
+        /// <summary>일부 항목(범위·기본값·설명)만 바꾼 복사본.</summary>
+        public InputSpec Overridden(JObject changes)
+        {
+            var o = JObject.FromObject(this);
+            o.Merge(changes);
+            return o.ToObject<InputSpec>();
+        }
     }
 
     /// <summary>방향표 한 줄: 입력을 올리면 지표가 어느 방향으로 가는가.</summary>
@@ -61,6 +69,12 @@ namespace BatteryFactory.Sim
         [JsonProperty("inputs")] public List<InputSpec> Inputs = new List<InputSpec>();
         [JsonProperty("trends")] public List<TrendRow> Trends = new List<TrendRow>();
         [JsonProperty("explain")] public Dictionary<string, string> Explain = new Dictionary<string, string>();
+
+        public StepSpec WithInputs(List<InputSpec> inputs) => new StepSpec
+        {
+            Id = Id, Module = Module, Polarity = Polarity, Name = Name, Stage = Stage, Inputs = inputs, Trends = Trends,
+            Explain = Explain,
+        };
     }
 
     public sealed class Metric

@@ -7,14 +7,16 @@ from __future__ import annotations
 
 import math
 
-from .constants import CHEN, F, MATERIALS
+from .constants import CATHODES, CHEN, DEFAULT_CATHODE, F, MATERIALS
 from .mathutil import clamp
 
 
-def active_share(polarity: str, active_pct: float, conductive_pct: float, binder_pct: float) -> tuple[float, float]:
-    """질량 조성 → (고체 부피 중 활물질 부피 비율, 고체 평균 밀도 g/cm3)."""
+def active_share(polarity: str, active_pct: float, conductive_pct: float, binder_pct: float,
+                 cathode: str = DEFAULT_CATHODE) -> tuple[float, float]:
+    """질량 조성 → (고체 부피 중 활물질 부피 비율, 고체 평균 밀도 g/cm3). cathode는 양극일 때만 쓰인다."""
     m = MATERIALS[polarity]
-    v_act = active_pct / m["active_density"]
+    density = CATHODES[cathode]["active_density"] if polarity == "cathode" else m["active_density"]
+    v_act = active_pct / density
     v_con = conductive_pct / m["conductive_density"]
     v_bin = binder_pct / m["binder_density"]
     v_tot = v_act + v_con + v_bin
@@ -23,9 +25,10 @@ def active_share(polarity: str, active_pct: float, conductive_pct: float, binder
     return share, rho_solid
 
 
-def q_pos_window_ah_m2(thickness_um: float, eps_act: float) -> float:
+def q_pos_window_ah_m2(thickness_um: float, eps_act: float, cathode: str) -> float:
     """양극 사용 창(x100→x0) 용량 [Ah/m2]."""
-    return F * CHEN["cmax_p"] * eps_act * thickness_um * 1e-6 * (CHEN["x0"] - CHEN["x100"]) / 3600.0
+    m = CATHODES[cathode]
+    return F * m["cmax_p"] * eps_act * thickness_um * 1e-6 * (m["x0"] - m["x100"]) / 3600.0
 
 
 def q_neg_total_ah_m2(thickness_um: float, eps_act: float) -> float:
@@ -34,8 +37,11 @@ def q_neg_total_ah_m2(thickness_um: float, eps_act: float) -> float:
 
 
 def li_inventory_factor() -> float:
-    """Chen2020 셀의 (음극으로 옮겨지는 리튬) / (양극 사용 창) 비율. 기준 ICE에 해당."""
-    qpw = q_pos_window_ah_m2(CHEN["pos_thickness_m"] * 1e6, CHEN["pos_eps_act"])
+    """Chen2020 셀의 (음극으로 옮겨지는 리튬) / (양극 사용 창) 비율. 기준 ICE에 해당.
+
+    LFP도 같은 값을 쓴다: 음극이 같으니 SEI로 잃는 리튬 비율도 같다는 가정 (확인 필요).
+    """
+    qpw = q_pos_window_ah_m2(CHEN["pos_thickness_m"] * 1e6, CHEN["pos_eps_act"], "nmc811")
     qn = q_neg_total_ah_m2(CHEN["neg_thickness_m"] * 1e6, CHEN["neg_eps_act"])
     return (CHEN["y100"] - CHEN["y0"]) * qn / qpw
 
@@ -49,16 +55,17 @@ def neg_y100(np_ratio: float) -> tuple[float, bool]:
     return (Y100_MAX, True) if y > Y100_MAX else (y, False)
 
 
-def cyclable_ah_m2(pos_thickness_um: float, pos_eps_act: float, np_ratio: float) -> float:
+def cyclable_ah_m2(pos_thickness_um: float, pos_eps_act: float, np_ratio: float, cathode: str) -> float:
     """단위 면적 가역 용량 추정 [Ah/m2] (저율, 기준 ICE)."""
-    qpw = q_pos_window_ah_m2(pos_thickness_um, pos_eps_act)
+    qpw = q_pos_window_ah_m2(pos_thickness_um, pos_eps_act, cathode)
     qn = qpw * np_ratio
     y100, _ = neg_y100(np_ratio)
     return min(li_inventory_factor() * qpw, (y100 - CHEN["y0"]) * qn)
 
 
-def neg_thickness_for_np(np_ratio: float, pos_thickness_um: float, pos_eps_act: float, neg_eps_act: float) -> float:
-    qpw = q_pos_window_ah_m2(pos_thickness_um, pos_eps_act)
+def neg_thickness_for_np(np_ratio: float, pos_thickness_um: float, pos_eps_act: float, neg_eps_act: float,
+                         cathode: str) -> float:
+    qpw = q_pos_window_ah_m2(pos_thickness_um, pos_eps_act, cathode)
     per_um = q_neg_total_ah_m2(1.0, neg_eps_act)
     return np_ratio * qpw / per_um
 
@@ -69,29 +76,35 @@ def neg_thickness_for_np(np_ratio: float, pos_thickness_um: float, pos_eps_act: 
 TRANSPORT_SHARE_EXP = 1.6
 
 
-def transport_index(pos_thickness_um: float, pos_porosity: float, pos_active_share: float) -> float:
-    return ((pos_thickness_um / 100.0) ** 2 * (1.0 - pos_porosity) * pos_active_share ** TRANSPORT_SHARE_EXP
+def capacity_ratio(cathode: str) -> float:
+    """활물질 부피당 사용 용량 / NMC811 값 (κ). 같은 두께라도 용량이 작으면 전류 밀도가 작다."""
+    m, r = CATHODES[cathode], CATHODES["nmc811"]
+    return m["cmax_p"] * (m["x0"] - m["x100"]) / (r["cmax_p"] * (r["x0"] - r["x100"]))
+
+
+def transport_index(pos_thickness_um: float, pos_porosity: float, pos_active_share: float, cathode: str) -> float:
+    return capacity_ratio(cathode) * ((pos_thickness_um / 100.0) ** 2 * (1.0 - pos_porosity) * pos_active_share ** TRANSPORT_SHARE_EXP
             / pos_porosity ** 1.5)
 
 
-def thickness_from_index(index: float, pos_porosity: float, pos_active_share: float) -> float:
-    return 100.0 * math.sqrt(index * pos_porosity ** 1.5
+def thickness_from_index(index: float, pos_porosity: float, pos_active_share: float, cathode: str) -> float:
+    return 100.0 * math.sqrt(index / capacity_ratio(cathode) * pos_porosity ** 1.5
                              / ((1.0 - pos_porosity) * pos_active_share ** TRANSPORT_SHARE_EXP))
 
 
 def pybamm_overrides(pos_thickness_um: float, pos_porosity: float, pos_active_share: float, pos_radius_um: float,
-                     neg_thickness_um: float, neg_porosity: float, neg_active_share: float, neg_radius_um: float
-                     ) -> tuple[dict, float]:
+                     neg_thickness_um: float, neg_porosity: float, neg_active_share: float, neg_radius_um: float,
+                     cathode: str) -> tuple[dict, float]:
     """단위 면적(1 m2) 전극쌍 하나에 대한 PyBaMM 파라미터 덮어쓰기 값과 공칭 용량[Ah]."""
     pos_eps = clamp(pos_porosity, 0.15, 0.6)
     neg_eps = clamp(neg_porosity, 0.15, 0.6)
     pos_act = (1 - pos_eps) * pos_active_share
     neg_act = (1 - neg_eps) * neg_active_share
-    qpw = q_pos_window_ah_m2(pos_thickness_um, pos_act)
+    qpw = q_pos_window_ah_m2(pos_thickness_um, pos_act, cathode)
     qn = q_neg_total_ah_m2(neg_thickness_um, neg_act)
     np_ratio = qn / qpw
     y100, _ = neg_y100(np_ratio)
-    q_nom = cyclable_ah_m2(pos_thickness_um, pos_act, np_ratio)
+    q_nom = cyclable_ah_m2(pos_thickness_um, pos_act, np_ratio, cathode)
     ov = {
         "Positive electrode thickness [m]": pos_thickness_um * 1e-6,
         "Negative electrode thickness [m]": neg_thickness_um * 1e-6,
@@ -105,7 +118,7 @@ def pybamm_overrides(pos_thickness_um: float, pos_porosity: float, pos_active_sh
         "Electrode width [m]": 1.0,
         "Number of electrodes connected in parallel to make a cell": 1.0,
         "Nominal cell capacity [A.h]": q_nom,
-        "Initial concentration in positive electrode [mol.m-3]": CHEN["x100"] * CHEN["cmax_p"],
+        "Initial concentration in positive electrode [mol.m-3]": CATHODES[cathode]["x100"] * CATHODES[cathode]["cmax_p"],
         "Initial concentration in negative electrode [mol.m-3]": y100 * CHEN["cmax_n"],
     }
     return ov, q_nom

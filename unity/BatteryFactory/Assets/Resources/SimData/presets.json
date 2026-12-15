@@ -45,6 +45,13 @@
             "electrolyte_g_ah": 1.5
           }
         }
+      },
+      "material_conditions": {
+        "lfp": {
+          "filling": {
+            "electrolyte_g_ah": 2.2
+          }
+        }
       }
     },
     {
@@ -78,6 +85,16 @@
           },
           "filling": {
             "electrolyte_g_ah": 2.0
+          }
+        }
+      },
+      "material_conditions": {
+        "lfp": {
+          "cathode.mixing": {
+            "particle_d50_um": 0.08
+          },
+          "filling": {
+            "electrolyte_g_ah": 3.0
           }
         }
       }

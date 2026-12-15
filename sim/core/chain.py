@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .constants import CELL
+from .constants import CATHODES, CELL, DEFAULT_CATHODE
 from .electrochem import q_neg_total_ah_m2, q_pos_window_ah_m2
 from .state import CellDesign, CellState
 
@@ -20,7 +20,8 @@ class SimError(Exception):
 
 
 class ProcessChain:
-    def __init__(self, cell_type: str = "pouch", stacking_method: str = "lami_stack"):
+    def __init__(self, cell_type: str = "pouch", stacking_method: str = "lami_stack",
+                 cathode_material: str = DEFAULT_CATHODE):
         from sim.process.registry import CHAINS, all_step_ids, build_steps
         if cell_type not in CHAINS:
             raise SimError("not_implemented", f"'{cell_type}' 형식은 아직 준비 중입니다 (05_formats 단계)", "cell_type",
@@ -28,9 +29,12 @@ class ProcessChain:
         if stacking_method not in CHAINS[cell_type]:
             raise SimError("unknown_step", f"적층 방식 '{stacking_method}'을(를) 모릅니다", "stacking_method",
                            list(CHAINS[cell_type]))
+        if cathode_material not in CATHODES:
+            raise SimError("unknown_input", f"양극재 '{cathode_material}'을(를) 모릅니다", "cathode_material", list(CATHODES))
+        self.cathode_material = cathode_material
         self.cell_type = cell_type
         self.stacking_method = stacking_method
-        self.steps = build_steps(cell_type, stacking_method)
+        self.steps = build_steps(cell_type, stacking_method, cathode_material)
         self.known_ids = set(all_step_ids(cell_type))
 
     # ---------- 검증 ----------
@@ -78,7 +82,8 @@ class ProcessChain:
     # ---------- 실행 ----------
     def run(self, conditions: dict[str, dict[str, Any]] | None) -> CellState:
         resolved, warnings = self.resolve(conditions)
-        state = CellState(cell_type=self.cell_type, stacking_method=self.stacking_method)
+        state = CellState(cell_type=self.cell_type, stacking_method=self.stacking_method,
+                          cathode_material=self.cathode_material)
         state.warnings.extend(warnings)
         for step in self.steps:
             step.run(state, resolved[step.id])
@@ -91,7 +96,8 @@ class ProcessChain:
         s, act = state.assembly, state.activation
         pos_eps_act = (1 - c["porosity"]) * c["active_share"]
         neg_eps_act = (1 - a["porosity"]) * a["active_share"]
-        np_ratio = q_neg_total_ah_m2(a["thickness_um"], neg_eps_act) / q_pos_window_ah_m2(c["thickness_um"], pos_eps_act)
+        np_ratio = q_neg_total_ah_m2(a["thickness_um"], neg_eps_act) / q_pos_window_ah_m2(
+            c["thickness_um"], pos_eps_act, state.cathode_material)
         return CellDesign(
             pos_thickness_um=c["thickness_um"], pos_porosity=c["porosity"], pos_active_share=c["active_share"],
             pos_radius_um=c["radius_um"], neg_thickness_um=a["thickness_um"], neg_porosity=a["porosity"],
@@ -99,6 +105,7 @@ class ProcessChain:
             sheet_width_mm=s["sheet_width_mm"], sheet_height_mm=s["sheet_height_mm"], n_layers=s["n_layers"],
             ice_scale=act["ice_scale"], cell_mass_g=cell_mass_g(state), cell_volume_cm3=s["cell_volume_cm3"],
             cell_thickness_mm=s["cell_thickness_mm"], electrolyte_g=act["electrolyte_g"],
+            cathode_material=state.cathode_material,
         )
 
 

@@ -36,7 +36,7 @@ namespace BatteryFactory.App
         /// <summary>"제작 때 자세히 보기" 체크가 바뀌었을 때.</summary>
         public event Action DetailStepsChanged;
 
-        readonly VisualElement header, presets, inputs, effects;
+        readonly VisualElement header, material, presets, inputs, effects;
         readonly Dictionary<string, VisualElement> inputRows = new Dictionary<string, VisualElement>();
         SimulateRequest previewBase;
         string previewInput;
@@ -45,10 +45,12 @@ namespace BatteryFactory.App
         public ConditionPanel() : base("condition-panel")
         {
             header = UiKit.Box("cond-header");
+            material = UiKit.Box("material");
             presets = UiKit.Box("presets");
             inputs = UiKit.Box("inputs");
             effects = UiKit.Box("effects");
             Root.Add(header);
+            Root.Add(material);
             Root.Add(presets);
             Root.Add(inputs);
             Root.Add(effects);
@@ -69,10 +71,12 @@ namespace BatteryFactory.App
         public override void Refresh()
         {
             header.Clear();
+            material.Clear();
             presets.Clear();
             inputs.Clear();
             inputRows.Clear();
             var steps = GameSession.GetStepsSync();
+            if (StepId == "cathode.mixing" && steps != null) BuildMaterial();
             if (GameSession.Level == Levels.Beginner) BuildPresets();
 
             var step = steps?.Steps.FirstOrDefault(s => s.Id == StepId);
@@ -106,6 +110,63 @@ namespace BatteryFactory.App
             foreach (var spec in step.Inputs) inputs.Add(BuildInput(step.Id, spec));
             if (effects.childCount == 0)
                 effects.Add(UiKit.Label("조건을 바꾸면 어떤 결과가 오르내리는지 여기에 미리 보여줘요.", "muted"));
+        }
+
+        /// <summary>양극재 고르기 (R-44). 양극 믹싱 맨 위, 모든 난이도.</summary>
+        void BuildMaterial()
+        {
+            material.Add(UiKit.Section("양극재"));
+            var items = Consts.Cathodes.Select(kv => (kv.Key, kv.Value.Label, true)).ToList();
+            material.Add(UiKit.Segmented(items, GameSession.Cathode, OnMaterial));
+            material.Add(UiKit.Label(Consts.Cathode(GameSession.Cathode).Summary, "muted"));
+        }
+
+        /// <summary>양극재 변경: 바뀐 조건과 결과 ↑↓, 한 줄 이유를 보여준다 (R-46).</summary>
+        async void OnMaterial(string cathode)
+        {
+            if (cathode == GameSession.Cathode) return;
+            var before = GameSession.Clone(GameSession.Request);
+            pending?.Pause();
+            previewBase = null;
+            previewInput = null;
+            GameSession.SetCathodeMaterial(cathode); // Changed 이벤트로 패널이 새로 그려진다
+            Refresh();
+            PreviewUpdated?.Invoke(null, new List<PreviewEffect>());
+            CompareResponse cmp;
+            try { cmp = await GameSession.Backend.Compare(before, GameSession.Clone(GameSession.Request)); }
+            catch (SimError e)
+            {
+                effects.Clear();
+                effects.Add(UiKit.Label("양극재 비교 오류: " + e.Message, "error"));
+                return;
+            }
+            effects.Clear();
+            effects.Add(UiKit.Section($"양극재 {UiText.CathodeName(before.CathodeMaterial)} → {UiText.CathodeName(cathode)}"));
+            foreach (var t in Consts.Cathode(cathode).SwitchTrends)
+            {
+                var d = cmp.Diff.FirstOrDefault(x => x.Metric == t.Metric);
+                if (d == null) continue;
+                var row = UiKit.Box("effect-row");
+                row.Add(UiKit.Arrow(d.Direction));
+                var text = UiKit.Box("effect-text");
+                var title = UiKit.Box("effect-title");
+                title.Add(UiKit.Label(d.Label, "effect-label"));
+                title.Add(UiKit.Label(GameSession.Level == Levels.Beginner && d.DeltaPct.HasValue
+                    ? UiText.Signed(d.DeltaPct.Value, "%")
+                    : $"{UiText.Num(d.A)} → {UiText.Num(d.B)} {d.Unit}", "effect-values"));
+                title.Add(UiKit.Badge(d.Confidence));
+                text.Add(title);
+                text.Add(UiKit.Label(t.Reason, "effect-reason"));
+                row.Add(text);
+                effects.Add(row);
+            }
+            var adjusted = cmp.ChangedInputs.Where(c => c.Step != "cell").ToList();
+            if (adjusted.Count > 0)
+            {
+                effects.Add(UiKit.Label("재료에 맞춰 함께 바뀐 조건 (나머지는 그대로예요)", "muted"));
+                foreach (var c in adjusted) effects.Add(UiKit.Label("· " + UiText.ChangedInput(c), "muted"));
+            }
+            effects.Add(UiKit.Label("[제작]을 누르면 이 재료로 셀을 만들어요.", "muted"));
         }
 
         void BuildPresets()
@@ -260,20 +321,7 @@ namespace BatteryFactory.App
             return v.ToString(f, CultureInfo.InvariantCulture);
         }
 
-        static string ChoiceName(string c)
-        {
-            switch (c)
-            {
-                case "line_load": return "선압 지정";
-                case "density": return "목표 밀도";
-                case "laser": return "레이저";
-                case "die": return "금형";
-                case "S": return "소형";
-                case "M": return "중형";
-                case "L": return "대형";
-                default: return c;
-            }
-        }
+        static string ChoiceName(string c) => UiText.ChoiceName(c);
 
         void OnValue(string stepId, InputSpec spec, object value)
         {

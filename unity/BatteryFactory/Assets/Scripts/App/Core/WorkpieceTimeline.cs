@@ -129,7 +129,7 @@ namespace BatteryFactory.App
             string p = stepId != null && stepId.StartsWith("anode") ? "음극" : "양극";
             switch (DetailCatalog.KindOf(stepId) + "/" + tag)
             {
-                case "mixing/feed": return p + " 가루";
+                case "mixing/feed": return p == "양극" ? $"{UiText.CathodeName(GameSession.Cathode)} 양극 가루" : "음극 가루";
                 case "mixing/solvent": return p + " 가루 + 용매";
                 case "mixing/stir": return "섞이는 중인 " + p + " 슬러리";
                 case "mixing/degas":

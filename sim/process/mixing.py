@@ -43,7 +43,7 @@ class Mixing(ProcessStep):
         if c:
             specs.append(InputSpec("particle_d50_um", "활물질 입자 크기 D50", "µm", 10.4, 3.0, 20.0, 6.0, 15.0, ADV,
                                    description="양극 활물질 입자 지름 중앙값. 반지름 = D50/2"))
-        return specs
+        return self.for_material(specs)
 
     def trend_rows(self):
         pre = self.id
@@ -82,7 +82,7 @@ class Mixing(ProcessStep):
         ref = self.REF[pol]
         cond, binder = float(p["conductive_pct"]), float(p["binder_pct"])
         active = 100.0 - cond - binder
-        share, rho_s = active_share(pol, active, cond, binder)
+        share, rho_s = active_share(pol, active, cond, binder, state.cathode_material)
         solid = float(p["solid_content_pct"])
 
         def phi_of(solid_pct, rho):
@@ -90,7 +90,8 @@ class Mixing(ProcessStep):
             v_l = (100.0 - solid_pct) / SOLVENT_DENSITY[pol]
             return v_s / (v_s + v_l)
 
-        _, rho_ref = active_share(pol, 100 - ref["cond"] - ref["binder"], ref["cond"], ref["binder"])
+        _, rho_ref = active_share(pol, 100 - ref["cond"] - ref["binder"], ref["cond"], ref["binder"],
+                                  state.cathode_material)
         phi = phi_of(solid, rho_s)
         visc = kd_viscosity(phi) * math.exp(0.15 * (cond - ref["cond"]))
         visc_rel = visc / kd_viscosity(phi_of(ref["solid"], rho_ref))

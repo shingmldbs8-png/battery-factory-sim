@@ -17,7 +17,7 @@ namespace BatteryFactory.Sim
     public interface ISimBackend
     {
         Task<HealthResponse> Initialize();
-        Task<StepsResponse> GetSteps(string level, string cellType);
+        Task<StepsResponse> GetSteps(string level, string cellType, string cathodeMaterial = Consts.DefaultCathode);
         Task<PresetsResponse> GetPresets(string cellType);
         Task<SimulateResponse> Simulate(SimulateRequest req);
         Task<PreviewResponse> Preview(PreviewRequest req);
@@ -47,7 +47,17 @@ namespace BatteryFactory.Sim
             var table = Resources.Load<TextAsset>($"{ResourceRoot}/perf_table_v1");
             if (steps == null || meta == null || table == null)
                 throw new SimError("data_load_failed", "내장 데이터(Resources/SimData)가 없습니다. sync_unity_data를 실행하세요");
-            return SimDataSet.Load(steps.text, presets != null ? presets.text : null, meta.text, table.bytes);
+            var data = SimDataSet.Load(steps.text, presets != null ? presets.text : null, meta.text, table.bytes);
+            foreach (var kv in Consts.Cathodes)
+            {
+                if (data.Tables.ContainsKey(kv.Key)) continue;
+                var m = Resources.Load<TextAsset>($"{ResourceRoot}/{kv.Value.Table}.meta");
+                var t = Resources.Load<TextAsset>($"{ResourceRoot}/{kv.Value.Table}");
+                if (m == null || t == null)
+                    throw new SimError("data_load_failed", $"{kv.Value.Label} 계산표가 없습니다. sync_unity_data를 실행하세요");
+                data.AddTable(kv.Key, m.text, t.bytes);
+            }
+            return data;
         }
 
         SimEngine E => engine ?? (engine = new SimEngine(LoadFromResources()));
@@ -62,7 +72,8 @@ namespace BatteryFactory.Sim
             });
         }
 
-        public Task<StepsResponse> GetSteps(string level, string cellType) => Task.FromResult(E.Steps(level, cellType));
+        public Task<StepsResponse> GetSteps(string level, string cellType, string cathodeMaterial = Consts.DefaultCathode) =>
+            Task.FromResult(E.Steps(level, cellType, cathodeMaterial));
 
         public Task<PresetsResponse> GetPresets(string cellType)
         {
@@ -129,8 +140,8 @@ namespace BatteryFactory.Sim
 
         public Task<HealthResponse> Initialize() => Send<HealthResponse>("GET", "/health", null, 3);
 
-        public Task<StepsResponse> GetSteps(string level, string cellType) =>
-            Send<StepsResponse>("GET", $"/steps?level={level}&cell_type={cellType}", null, 3);
+        public Task<StepsResponse> GetSteps(string level, string cellType, string cathodeMaterial = Consts.DefaultCathode) =>
+            Send<StepsResponse>("GET", $"/steps?level={level}&cell_type={cellType}&cathode_material={cathodeMaterial}", null, 3);
 
         public Task<PresetsResponse> GetPresets(string cellType) =>
             Send<PresetsResponse>("GET", $"/presets?cell_type={cellType}", null, 3);

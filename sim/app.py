@@ -53,11 +53,15 @@ def health():
 
 
 @app.get("/steps", response_model=StepsResponse)
-def steps(level: Literal["beginner", "intermediate", "advanced"] = "advanced", cell_type: str = "pouch"):
+def steps(level: Literal["beginner", "intermediate", "advanced"] = "advanced", cell_type: str = "pouch",
+          cathode_material: str = "nmc811"):
+    from sim.core.constants import CATHODES
     from sim.process.registry import CHAINS
     if cell_type not in CHAINS:
         raise SimError("not_implemented", f"'{cell_type}' 형식은 아직 준비 중입니다", "cell_type", list(CHAINS))
-    return {"steps": engine.steps_info(level, cell_type)}
+    if cathode_material not in CATHODES:
+        raise SimError("unknown_input", f"양극재 '{cathode_material}'을(를) 모릅니다", "cathode_material", list(CATHODES))
+    return {"steps": engine.steps_info(level, cell_type, cathode_material)}
 
 
 @app.get("/presets", response_model=PresetsResponse)

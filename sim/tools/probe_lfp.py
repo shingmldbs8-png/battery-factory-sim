@@ -78,7 +78,7 @@ def sample_points() -> list[dict]:
                     "neg_porosity": rng.uniform(0.25, 0.38), "c_rates": C_RATES})
     for eps, share in SWEEP_SHAPES:
         for idx in SWEEP_INDEX:
-            pts.append({"kind": "sweep", "index": idx, "pos_um": thickness_from_index(idx / KAPPA, eps, share),
+            pts.append({"kind": "sweep", "index": idx, "pos_um": thickness_from_index(idx, eps, share, "lfp"),
                         "pos_porosity": eps, "pos_share": share, "pos_radius_um": 0.05, "np_ratio": 1.10,
                         "neg_porosity": 0.30, "c_rates": (2.0,)})
     return [{k: (float(v) if isinstance(v, np.floating) else v) for k, v in p.items()} for p in pts]
@@ -114,7 +114,7 @@ def solve(pt: dict) -> dict:
     rates = []
     for c in pt["c_rates"]:
         t0 = time.time()
-        q, v = solve_curve(ov, q_nom, c)
+        q, v = solve_curve(ov, q_nom, c, "lfp")
         # solve_curve는 실패하면 중간에 끊긴 곡선이나 용량 0을 준다 → 컷오프까지 갔는지로 수렴을 판정
         rates.append({"c_rate": c, "util": q / q_nom, "v_mean": float(np.mean(v)), "v_end": float(v[-1]),
                       "converged": bool(q > 0 and v[-1] <= CHEN["lower_cutoff_v"] + 0.05),

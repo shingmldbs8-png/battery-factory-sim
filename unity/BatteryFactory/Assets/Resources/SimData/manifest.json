@@ -1,11 +1,11 @@
 {
   "Assets\\Resources\\SimData\\steps.json": {
     "source": "sim\\data\\steps.json",
-    "sha256": "bf807d64c04ea87f21be53075b26e96f700085b4344931a33e59079235d07333"
+    "sha256": "6f60628091d2a0e0c9b2fbcd4ed3619197c3fcb0d2969b303325bfecd4f7a523"
   },
   "Assets\\Resources\\SimData\\presets.json": {
     "source": "sim\\data\\presets.json",
-    "sha256": "de129ebebb6bcd0e75b2ce0a05c8e929b353ce48ff046497491da4b33aed8f78"
+    "sha256": "727634f366f3e591505c6aba45309587ffd5736a048e5da978542c4214e82d9c"
   },
   "Assets\\Resources\\SimData\\perf_table_v1.meta.json": {
     "source": "sim\\data\\tables\\perf_table_v1.meta.json",
@@ -15,12 +15,20 @@
     "source": "sim\\data\\tables\\perf_table_v1.bin",
     "sha256": "cbb81090bb17abbca9f8bba95235ec7f925b2d196a48361cf35e2d0fbc574400"
   },
+  "Assets\\Resources\\SimData\\perf_table_lfp_v1.meta.json": {
+    "source": "sim\\data\\tables\\perf_table_lfp_v1.meta.json",
+    "sha256": "fc3af07071b66314b6a1ce510d9cf23c86a870662aab07246270d12938ba89c4"
+  },
+  "Assets\\Resources\\SimData\\perf_table_lfp_v1.bytes": {
+    "source": "sim\\data\\tables\\perf_table_lfp_v1.bin",
+    "sha256": "63f00e2bd43f2060131b98540c62c829007e19b9ee0da4e42321cb18783f02b9"
+  },
   "Assets\\Resources\\SimData\\content\\sources.json": {
     "source": "content\\sources.json",
-    "sha256": "c574c8973b4b94f94b5056906aec8306ee3f1f3280342c3e8cf8f25aea542802"
+    "sha256": "962f8ed5c9f22a5c2b3bd57f9dbeb71331fe1fb166bf46b100dd1cea4238b540"
   },
   "Assets\\Tests\\Data\\golden_vectors.json": {
     "source": "sim\\data\\golden\\golden_vectors.json",
-    "sha256": "fdad8cbee546d7bb9f99a303d652c4b77b7348f4b852bb267d9f73745a398ea4"
+    "sha256": "25eba89c2278ed084fb747ab97ee2e96d6c602dd764fd6cadc4dafd29ce6d3b5"
   }
 }

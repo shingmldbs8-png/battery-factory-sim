@@ -1,7 +1,7 @@
 """RS (롤프레스·슬리팅): 선압 또는 목표 밀도 → 두께·공극률·밀도, 입자 깨짐·버 리스크."""
 import math
 
-from sim.core.constants import MATERIALS
+from sim.core.constants import CATHODES, MATERIALS
 from sim.core.mathutil import clamp, sigmoid
 from sim.core.step import ProcessStep
 from sim.core.types import ADV, ALL_LEVELS, MID_UP, InputSpec, TrendRow
@@ -15,7 +15,7 @@ class RollSlit(ProcessStep):
 
     def input_specs(self):
         c = self.polarity == "cathode"
-        return [
+        return self.for_material([
             InputSpec("press_mode", "압연 입력 방식", "", "line_load", levels=ADV, kind="choice",
                       choices=["line_load", "density"], description="line_load: 선압 입력 / density: 목표 전극 밀도 입력"),
             InputSpec("line_load_n_mm", "압연 선압", "N/mm", 600.0 if c else 400.0, 0.0, 3000.0 if c else 2000.0,
@@ -25,7 +25,7 @@ class RollSlit(ProcessStep):
                       3.55 if c else 1.75, 2.9 if c else 1.4, 3.4 if c else 1.7, ADV,
                       description="press_mode가 density일 때만 사용"),
             InputSpec("slit_blade_wear_pct", "슬리터 칼날 마모", "%", 20.0, 0.0, 100.0, 0.0, 50.0, MID_UP),
-        ]
+        ])
 
     def trend_rows(self):
         pre = self.id
@@ -55,7 +55,8 @@ class RollSlit(ProcessStep):
         pol = self.polarity
         mat = MATERIALS[pol]
         e = state.electrodes[pol]
-        eps0, eps_min, gamma = e["coat_porosity"], mat["min_porosity"], mat["press_gamma_n_mm"]
+        eps0, gamma = e["coat_porosity"], mat["press_gamma_n_mm"]
+        eps_min = CATHODES[state.cathode_material]["min_porosity"] if pol == "cathode" else mat["min_porosity"]
         rho_s = e["solid_density"]
         if p["press_mode"] == "density" and p.get("target_density_g_cc") is not None:
             eps = clamp(1.0 - float(p["target_density_g_cc"]) / rho_s, eps_min + 0.005, eps0)

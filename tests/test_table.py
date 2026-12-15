@@ -27,9 +27,9 @@ def test_ut11_monotonic_thickness():
             "pos_radius_um": 5.0}
     caps, util2c = [], []
     for th in np.linspace(40, 110, 8):
-        out, _ = TABLE.interpolate(table_point(th, **phys))
+        out, _ = TABLE.interpolate(table_point(th, **phys, cathode="nmc811"))
         eps_act = (1 - phys["pos_porosity"]) * phys["pos_active_share"]
-        caps.append(out[0, 0] * cyclable_ah_m2(th, eps_act, phys["np_ratio"]))
+        caps.append(out[0, 0] * cyclable_ah_m2(th, eps_act, phys["np_ratio"], "nmc811"))
         util2c.append(out[2, 0])
     assert all(b > a for a, b in zip(caps, caps[1:]))
     assert all(b <= a + 1e-6 for a, b in zip(util2c, util2c[1:]))
@@ -57,10 +57,10 @@ def test_it8_live_spot_check():
     phys_pts = [(65.5, 0.30, 0.86, 1.09, 0.31, 5.2), (73.6, 0.24, 0.90, 1.06, 0.28, 5.2),
                 (53.7, 0.34, 0.83, 1.12, 0.34, 3.5)]
     for phys in phys_pts:
-        pt = table_point(*phys)
+        pt = table_point(*phys, "nmc811")
         values = tuple(pt[name] for name, _ in AXES)
-        _, q_nom = point_overrides(pt)
-        direct = solve_point(values)
+        _, q_nom = point_overrides(pt, "nmc811")
+        direct = solve_point(values, "nmc811")
         interp, _ = TABLE.interpolate(pt)
         for k in range(3):
             err = abs(interp[k, 0] - direct[k, 0]) / q_nom * 100

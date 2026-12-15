@@ -1,8 +1,10 @@
 """공정 모듈 공통 인터페이스 ProcessStep."""
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
+from .constants import CATHODES, DEFAULT_CATHODE
 from .state import CellState
 from .types import InputSpec, Metric, Risk, TrendRow
 
@@ -18,9 +20,10 @@ class ProcessStep:
     stage: str = ""  # electrode | assembly | activation
     title: str = ""
 
-    def __init__(self, step_id: str, polarity: str | None = None):
+    def __init__(self, step_id: str, polarity: str | None = None, cathode: str = DEFAULT_CATHODE):
         self.id = step_id
         self.polarity = polarity
+        self.cathode = cathode  # 양극재 id. 범위·기본값이 재료마다 다른 입력에 쓴다
 
     # --- 하위 클래스가 구현 ---
     def input_specs(self) -> list[InputSpec]:
@@ -34,6 +37,11 @@ class ProcessStep:
 
     def compute(self, state: CellState, p: dict[str, Any]) -> tuple[dict[str, Metric], list[Risk]]:
         raise NotImplementedError
+
+    def for_material(self, specs: list[InputSpec]) -> list[InputSpec]:
+        """재료마다 다른 입력의 범위·기본값을 바꿔 준다 (constants.CATHODES input_overrides)."""
+        over = CATHODES[self.cathode]["input_overrides"].get(self.id, {})
+        return [replace(s, **over[s.name]) if s.name in over else s for s in specs]
 
     # --- 공통 동작 ---
     @property

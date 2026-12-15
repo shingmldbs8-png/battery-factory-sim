@@ -9,15 +9,16 @@ import json
 import random
 from pathlib import Path
 
+from sim.core.constants import CATHODES, DEFAULT_CATHODE
 from sim.engine import run_full
 from sim.process.registry import CHAINS, build_steps
 
 OUT = Path(__file__).resolve().parents[1] / "data" / "golden" / "golden_vectors.json"
 
 
-def random_request(rng: random.Random, method: str) -> dict:
+def random_request(rng: random.Random, method: str, cathode: str = DEFAULT_CATHODE) -> dict:
     conds = {}
-    for step in build_steps("pouch", method):
+    for step in build_steps("pouch", method, cathode):
         p = {}
         for s in step.input_specs():
             if s.kind == "choice":
@@ -27,10 +28,13 @@ def random_request(rng: random.Random, method: str) -> dict:
             else:
                 p[s.name] = round(rng.uniform(s.rec_min, s.rec_max), 4)
         conds[step.id] = p
-    return {"cell_type": "pouch", "level": "advanced", "stacking_method": method, "conditions": conds}
+    req = {"cell_type": "pouch", "level": "advanced", "stacking_method": method, "conditions": conds}
+    if cathode != DEFAULT_CATHODE:
+        req["cathode_material"] = cathode
+    return req
 
 
-def build(n: int, seed: int = 20261214) -> dict:
+def build(n: int, seed: int = 20261214, n_material: int = 40) -> dict:
     rng = random.Random(seed)
     methods = list(CHAINS["pouch"])
     cases = [{"name": "defaults_lami_stack", "request": {"cell_type": "pouch", "stacking_method": "lami_stack",
@@ -38,6 +42,17 @@ def build(n: int, seed: int = 20261214) -> dict:
              {"name": "defaults_azs", "request": {"cell_type": "pouch", "stacking_method": "azs", "conditions": {}}}]
     for i in range(n):
         cases.append({"name": f"random_{i:03d}", "request": random_request(rng, methods[i % len(methods)])})
+    # 다른 양극재: 앞의 NMC811 사례가 바뀌지 않도록 난수를 따로 쓴다
+    for cathode in CATHODES:
+        if cathode == DEFAULT_CATHODE:
+            continue
+        crng = random.Random(seed + 1)
+        for m in methods:
+            cases.append({"name": f"{cathode}_defaults_{m}", "request": {
+                "cell_type": "pouch", "stacking_method": m, "cathode_material": cathode, "conditions": {}}})
+        for i in range(n_material):
+            cases.append({"name": f"{cathode}_random_{i:03d}",
+                          "request": random_request(crng, methods[i % len(methods)], cathode)})
     for c in cases:
         r = run_full(c["request"], "table")
         c["expected"] = {k: round(v, 8) for k, v in sorted(r["flat"].items())}

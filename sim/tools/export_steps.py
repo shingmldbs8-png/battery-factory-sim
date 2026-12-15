@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from sim.core.constants import CELL, CHEN, MATERIALS, SHEET_SIZES
+from sim.core.constants import CATHODES, CELL, CHEN, DEFAULT_CATHODE, MATERIALS, SHEET_SIZES
 from sim.core.labels import DESIGN_LABELS, OUTPUT_LABELS, PERF_LABELS
 from sim.core.types import RISK_LABELS
 from sim.process.registry import CHAINS, ELECTRODE_STEPS, all_steps
@@ -23,6 +23,7 @@ def build() -> dict:
         "version": "0.1",
         "generated_by": "sim/tools/export_steps.py (직접 수정 금지)",
         "constants": {"chen": CHEN, "materials": MATERIALS, "cell": CELL,
+                      "default_cathode": DEFAULT_CATHODE, "cathodes": CATHODES,
                       "sheet_sizes": {k: list(v) for k, v in SHEET_SIZES.items()}},
         "chains": chains,
         "steps": {ct: [s.to_spec() for s in all_steps(ct)] for ct in CHAINS},

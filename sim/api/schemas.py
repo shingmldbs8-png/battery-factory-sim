@@ -14,6 +14,7 @@ class SimulateRequest(BaseModel):
     cell_type: str = "pouch"
     level: Level = "intermediate"
     stacking_method: str = "lami_stack"
+    cathode_material: str = "nmc811"
     conditions: dict[str, dict[str, Any]] = Field(default_factory=dict)
 
 
@@ -60,6 +61,7 @@ class RateRow(BaseModel):
 class PerformanceOut(BaseModel):
     capacity_ah: MetricModel
     energy_wh: MetricModel
+    mean_voltage_v: MetricModel
     wh_per_kg: MetricModel
     wh_per_l: MetricModel
     ice_pct: MetricModel
@@ -188,6 +190,7 @@ class Preset(BaseModel):
     name: str
     description: str
     request: SimulateRequest
+    material_conditions: dict[str, dict[str, dict[str, Any]]] = Field(default_factory=dict)
 
 
 class PresetsResponse(BaseModel):

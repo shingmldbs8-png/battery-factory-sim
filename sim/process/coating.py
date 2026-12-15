@@ -1,7 +1,7 @@
 """코팅·건조: 목표 로딩·속도·건조 온도 → 두께, 편차, 바인더 마이그레이션·크랙·잔류 용매 리스크."""
 import math
 
-from sim.core.constants import MATERIALS
+from sim.core.constants import CATHODES, MATERIALS
 from sim.core.mathutil import sigmoid
 from sim.core.step import ProcessStep
 from sim.core.types import ALL_LEVELS, MID_UP, InputSpec, TrendRow
@@ -62,7 +62,7 @@ class Coating(ProcessStep):
             return {
                 "beginner": "음극 슬러리를 구리박에 바르고 말리는 공정이에요. 음극은 양극보다 리튬을 조금 더 받아들일 수 있게(N/P 비 1보다 크게) 넉넉히 발라요. 모자라면 리튬이 금속으로 쌓여 위험해요.",
                 "intermediate": "N/P 비를 올리면 리튬 석출 위험은 줄지만 음극 무게·두께가 늘어 에너지밀도가 떨어져요. 보통 1.05~1.2 사이로 설계해요. 건조 온도·속도의 영향은 양극과 같아요.",
-                "advanced": "음극 활물질 로딩 = N/P × Q_p / (F·c_max,n/ρ_흑연), Q_p = F·c_max,p·(x0−x100)·(양극 활물질 로딩/ρ_NMC). 단위 면적 용량은 공극률과 무관하게 활물질 양으로 정해집니다.",
+                "advanced": "음극 활물질 로딩 = N/P × Q_p / (F·c_max,n/ρ_흑연), Q_p = F·c_max,p·(x0−x100)·(양극 활물질 로딩/ρ_양극재). 단위 면적 용량은 공극률과 무관하게 활물질 양으로 정해집니다.",
             }
         return {
             "beginner": "슬러리를 얇은 금속박(양극 알루미늄, 음극 구리)에 고르게 바르고 오븐에서 말리는 공정이에요. 두껍게 바르면 용량은 늘지만 빨리 충방전하기 어려워져요.",
@@ -121,7 +121,8 @@ def anode_loading_for_np(state, np_ratio: float) -> float:
     from sim.core.electrochem import q_neg_total_ah_m2, q_pos_window_ah_m2
     c, a = state.electrodes["cathode"], state.electrodes["anode"]
     c_act = c["loading_mg_cm2"] * c["active_pct"] / 100.0
-    qp = q_pos_window_ah_m2(c_act * 10.0 / MATERIALS["cathode"]["active_density"], 1.0)
+    mat = state.cathode_material
+    qp = q_pos_window_ah_m2(c_act * 10.0 / CATHODES[mat]["active_density"], 1.0, mat)
     act_um = np_ratio * qp / q_neg_total_ah_m2(1.0, 1.0)  # ε_act·L [µm]
     a_act = act_um * MATERIALS["anode"]["active_density"] / 10.0
     return a_act / (a["active_pct"] / 100.0)

@@ -53,7 +53,31 @@ def _complete(v: np.ndarray, termination: str) -> bool:
     return len(v) > 2 and (v[-1] <= CHEN["lower_cutoff_v"] + 0.05 or "time" in termination.lower())
 
 
-def solve_curve(overrides: dict, q_nom: float, c_rate: float) -> tuple[float, np.ndarray]:
+# Chen2020에 덮어쓸 LFP 양극 항목 (PyBaMM Prada2013). 두께·공극률·입자 반경처럼 설계로 정하는 값은 뺀다.
+LFP_POSITIVE_KEYS = (
+    "Maximum concentration in positive electrode [mol.m-3]",
+    "Positive electrode conductivity [S.m-1]",
+    "Positive particle diffusivity [m2.s-1]",
+    "Positive electrode OCP [V]",
+    "Positive electrode exchange-current density [A.m-2]",
+    "Positive electrode Bruggeman coefficient (electrode)",
+    "Positive electrode Bruggeman coefficient (electrolyte)",
+    "Positive electrode charge transfer coefficient",
+)
+
+
+def material_parameters(cathode: str) -> dict:
+    """양극재 물성 덮어쓰기 값. 음극·전해액·분리막은 항상 Chen2020."""
+    if cathode == "nmc811":
+        return {}
+    if cathode == "lfp":
+        import pybamm
+        prada = pybamm.ParameterValues("Prada2013")
+        return {k: prada[k] for k in LFP_POSITIVE_KEYS}
+    raise ValueError(f"모르는 양극재: {cathode}")
+
+
+def solve_curve(overrides: dict, q_nom: float, c_rate: float, cathode: str) -> tuple[float, np.ndarray]:
     """한 C-rate 방전. 반환: (용량 Ah/m2, 전압 N_POINTS점).
 
     기본 솔버(IDAKLU)가 수렴 실패하면 허용오차를 조이거나(1e-7) 풀어서(1e-4) 다시 풀고,
@@ -64,6 +88,7 @@ def solve_curve(overrides: dict, q_nom: float, c_rate: float) -> tuple[float, np
     with _lock:
         model, base = _init()
         params = base.copy()
+        params.update(material_parameters(cathode))
         params.update(overrides)
         current = c_rate * q_nom
         hours = 1.5 / c_rate + 0.5

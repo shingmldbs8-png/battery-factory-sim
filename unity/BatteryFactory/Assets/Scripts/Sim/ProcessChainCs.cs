@@ -10,11 +10,15 @@ namespace BatteryFactory.Sim
     {
         public readonly string CellType;
         public readonly string StackingMethod;
+        public readonly string CathodeMaterial;
         public readonly List<ProcessStepCs> Steps = new List<ProcessStepCs>();
         readonly HashSet<string> knownIds = new HashSet<string>();
 
-        public ProcessChainCs(SimDataSet data, string cellType = "pouch", string stackingMethod = "lami_stack")
+        public ProcessChainCs(SimDataSet data, string cellType = "pouch", string stackingMethod = "lami_stack",
+            string cathodeMaterial = Consts.DefaultCathode)
         {
+            CathodeMaterial = cathodeMaterial ?? Consts.DefaultCathode;
+            Consts.Cathode(CathodeMaterial); // 모르는 재료면 여기서 오류
             cellType = cellType ?? "pouch";
             stackingMethod = stackingMethod ?? "lami_stack";
             if (!data.Chains.TryGetValue(cellType, out var methods))
@@ -27,7 +31,7 @@ namespace BatteryFactory.Sim
             StackingMethod = stackingMethod;
             foreach (var id in ids)
             {
-                var spec = data.FindStep(cellType, id);
+                var spec = data.FindStep(cellType, id, CathodeMaterial);
                 var step = ProcessStepCs.Create(spec.Module, spec.Id, spec.Polarity);
                 step.Spec = spec;
                 Steps.Add(step);
@@ -113,7 +117,7 @@ namespace BatteryFactory.Sim
 
         public CellState Run(Dictionary<string, Dictionary<string, object>> conditions)
         {
-            var state = new CellState { CellType = CellType, StackingMethod = StackingMethod };
+            var state = new CellState { CellType = CellType, StackingMethod = StackingMethod, CathodeMaterial = CathodeMaterial };
             var resolved = Resolve(conditions, state.Warnings);
             foreach (var step in Steps) step.Run(state, resolved[step.Id]);
             state.StepRisks["cell"] = CellRisks(state, ToDesign(state));
@@ -128,7 +132,8 @@ namespace BatteryFactory.Sim
             var act = state.Activation;
             double posEpsAct = (1 - c["porosity"]) * c["active_share"];
             double negEpsAct = (1 - a["porosity"]) * a["active_share"];
-            double np = Electrochem.QNegTotalAhM2(a["thickness_um"], negEpsAct) / Electrochem.QPosWindowAhM2(c["thickness_um"], posEpsAct);
+            double np = Electrochem.QNegTotalAhM2(a["thickness_um"], negEpsAct) /
+                        Electrochem.QPosWindowAhM2(c["thickness_um"], posEpsAct, state.CathodeMaterial);
             return new CellDesign
             {
                 PosThicknessUm = c["thickness_um"], PosPorosity = c["porosity"], PosActiveShare = c["active_share"],
@@ -137,6 +142,7 @@ namespace BatteryFactory.Sim
                 SheetWidthMm = s["sheet_width_mm"], SheetHeightMm = s["sheet_height_mm"], NLayers = (int)s["n_layers"],
                 IceScale = act["ice_scale"], CellMassG = CellMassG(state), CellVolumeCm3 = s["cell_volume_cm3"],
                 CellThicknessMm = s["cell_thickness_mm"], ElectrolyteG = act["electrolyte_g"],
+                CathodeMaterial = state.CathodeMaterial,
             };
         }
 

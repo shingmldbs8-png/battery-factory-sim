@@ -263,6 +263,47 @@ namespace BatteryFactory.App.Tests
             }
         }
 
+        // ── 양극재 선택: 조건 유지, 추천 세트를 눌러도 재료 유지, 저장 왕복 (R-49, UT-31) ──
+        [Test]
+        public void CathodeMaterial_KeptAcrossPresetLevelAndSave()
+        {
+            GameSession.Persist = false;
+            var level = GameSession.Level;
+            try
+            {
+                GameSession.Level = Levels.Advanced; // 충전 전압은 고급에서만 보인다
+                var presets = GameSession.Backend.GetPresets("pouch").Result.Presets;
+                GameSession.Request = new SimulateRequest { StackingMethod = "azs" }
+                    .With("cathode.coating", "target_loading_mg_cm2", 24.0).With("formation", "cutoff_v", 4.15);
+                GameSession.SetCathodeMaterial("lfp");
+                Assert.AreEqual("lfp", GameSession.Cathode);
+                Assert.AreEqual("azs", GameSession.Request.StackingMethod);
+                Assert.AreEqual(24.0, GameSession.Request.Conditions["cathode.coating"]["target_loading_mg_cm2"]);
+                Assert.IsFalse(GameSession.Request.Conditions.ContainsKey("formation"), "4.15 V는 LFP 범위 밖이라 기본값으로");
+                var cut = GameSession.GetStepsSync().Steps.First(s => s.Id == "formation").Inputs.First(i => i.Name == "cutoff_v");
+                Assert.AreEqual(3.6, cut.DefaultValue(), "조건 화면의 기본값도 LFP로");
+
+                foreach (var p in presets)
+                {
+                    GameSession.ApplyPreset(p);
+                    Assert.AreEqual("lfp", GameSession.Cathode, p.Id);
+                    Assert.IsNotNull(GameSession.Backend.Simulate(GameSession.Clone(GameSession.Request)).Result, p.Id);
+                }
+                // 세트를 쓰는 중에 재료를 되돌리면 같은 세트가 NMC811 값으로 다시 적용된다
+                var last = presets.Last();
+                GameSession.SetCathodeMaterial("nmc811");
+                Assert.AreEqual(last.Id, GameSession.PresetId);
+                Assert.IsNotNull(GameSession.Backend.Simulate(GameSession.Clone(GameSession.Request)).Result);
+            }
+            finally
+            {
+                GameSession.Level = level;
+                GameSession.Request = new SimulateRequest();
+                GameSession.PresetId = null;
+                GameSession.Persist = true;
+            }
+        }
+
         // ── 추천 세트를 눌러도 AZS가 라미·스택으로 돌아가지 않음 ──
         [Test]
         public void Preset_KeepsAzs_AndMovesSharedInputs()
@@ -310,6 +351,7 @@ namespace BatteryFactory.App.Tests
             Assert.IsFalse(ResultDashboard.HigherIsBetter("perf.dcir_mohm"));
             Assert.IsFalse(ResultDashboard.HigherIsBetter("risk.leak"));
             Assert.IsTrue(ResultDashboard.HigherIsBetter("perf.wh_per_kg"));
+            Assert.IsTrue(ResultDashboard.HigherIsBetter("perf.mean_voltage_v"));
         }
 
         [Test]
