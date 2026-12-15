@@ -168,6 +168,30 @@ namespace BatteryFactory.App.Tests
             var w = WorkpieceSpec.From(r, req);
             double ratio = pkg["cell_length_mm"].Value / pkg["cell_width_mm"].Value;
             Assert.AreEqual(ratio, w.CellL / w.CellW, ratio * 0.01, "가로세로 비율");
+            // 양방향 셀: 탭 공간이 양쪽 끝에 하나씩
+            float room = w.CellL - w.SheetH - 2f * (w.SealMm + w.OverhangMm);
+            Assert.GreaterOrEqual(room, 2f * w.TabSpaceMm, "양쪽 끝에 탭 공간");
+        }
+
+        // ── 양방향 셀: 완성품의 알루미늄·구리 탭이 서로 반대쪽 끝 ──
+        [Test]
+        public void IT21_TabsComeOutOfOppositeEnds()
+        {
+            var go = new GameObject("workpiece");
+            try
+            {
+                var view = go.AddComponent<WorkpieceView>();
+                view.Visible = true;
+                var req = new SimulateRequest();
+                var spec = WorkpieceSpec.From(GameSession.Backend.Simulate(req).Result, req);
+                view.ShowFinished(spec, 0f, 0f, 30f, 1f);
+                var plus = view.Labels.First(l => l.text == "양극 탭").pos;
+                var minus = view.Labels.First(l => l.text == "음극 탭").pos;
+                float half = spec.CellL * WorkpieceView.CellScale * 0.5f;
+                Assert.Less(plus.z, -half, "양극 탭은 한쪽 끝 바깥");
+                Assert.Greater(minus.z, half, "음극 탭은 반대쪽 끝 바깥");
+            }
+            finally { Object.DestroyImmediate(go); }
         }
 
         // ── 무대: 모든 단계와 완성품이 오류 없이 그려지고 모습이 실제로 달라짐 ──

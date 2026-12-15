@@ -57,6 +57,8 @@ namespace BatteryFactory.App
         string watchKey;
         /// <summary>건너뛴 공정이라도 막대 칸을 눌러 왔으면 자세히 보여준다.</summary>
         string forcedDetail;
+        /// <summary>마지막에 고른 배속. 다음 제작·작동 과정 보기에도 그대로 쓴다.</summary>
+        float playSpeed = 1f;
 
         public WorkpieceView Workpiece => workpiece;
         public WorkpiecePanel WorkPanel => workPanel;
@@ -224,7 +226,7 @@ namespace BatteryFactory.App
 
             hud = new ProductionHud();
             hud.PauseToggled += () => { if (director != null) director.Paused = !director.Paused; };
-            hud.SpeedChanged += sp => director?.SetSpeed(sp);
+            hud.SpeedChanged += sp => { playSpeed = sp; director?.SetSpeed(sp); };
             hud.SkipRequested += () => director?.Skip();
             hud.ModeChanged += SetViewMode;
             hud.JumpRequested += JumpTo;
@@ -327,6 +329,7 @@ namespace BatteryFactory.App
             workPanel.Show(true, watch || GameSession.ViewMode != ViewMode.Overview);
             workpiece.Visible = true;
             line.SetAllSpeed(EquipmentAnimator.IdleSpeed);
+            director.SetSpeed(playSpeed);
             director.Start();
             if (startStepIndex > 0)
             {
@@ -455,6 +458,9 @@ namespace BatteryFactory.App
             workpiece.Show(state, spec, seg.StepId, tag, t, vp, dt);
             workPanel.Tick(workpiece, WorkpieceTimeline.NameOf(seg.StepId, tag), WorkpieceTimeline.Readout(state, spec, seg.StepId, tag), hudHeight + 20f);
             line.SetPassing(seg.StepId, (stage + t) / stages.Length);
+            // 설비 움직임도 배속을 따라간다 (천천히 보면 설비도 천천히, 일시정지면 멈춤)
+            var anim = line.AnimatorOf(seg.StepId);
+            if (anim != null) anim.Speed = director.Paused ? 0f : EquipmentAnimator.WorkSpeed * Mathf.Min(2f, director.Speed);
         }
 
         void StopDirector()

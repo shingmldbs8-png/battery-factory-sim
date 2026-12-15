@@ -1,7 +1,7 @@
 {
   "Assets\\Resources\\SimData\\steps.json": {
     "source": "sim\\data\\steps.json",
-    "sha256": "89a38d4b79ab08f4e342549416a4b465b709d832c272a65a913e1f3db2229e5e"
+    "sha256": "bf807d64c04ea87f21be53075b26e96f700085b4344931a33e59079235d07333"
   },
   "Assets\\Resources\\SimData\\presets.json": {
     "source": "sim\\data\\presets.json",
@@ -21,6 +21,6 @@
   },
   "Assets\\Tests\\Data\\golden_vectors.json": {
     "source": "sim\\data\\golden\\golden_vectors.json",
-    "sha256": "585e9ea13bde7665a13d8a87dcce11c3f9a966ab4a6bb2542b486a6610fd5193"
+    "sha256": "fdad8cbee546d7bb9f99a303d652c4b77b7348f4b852bb267d9f73745a398ea4"
   }
 }

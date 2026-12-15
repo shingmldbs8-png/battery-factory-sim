@@ -318,13 +318,13 @@ namespace BatteryFactory.App
             float total = pw * NotchPieces;
             float slide = Mathf.Lerp(-5.2f, 0f, Ease(strip)) - 0.6f;
             float head = notch * (NotchPieces + 0.2f);
-            float frontZ = -ph * 0.5f - margin - 0.1f, backZ = 0.25f + ph * 0.5f;
+            float frontZ = -ph * 0.5f - 0.1f, backZ = 0.25f + ph * 0.5f;
             for (int row = 0; row < 2; row++)
             {
                 bool cat = row == 0;
                 float z0 = cat ? frontZ : backZ;
                 float big = cat ? 1f : 1.03f;   // 음극이 조금 큼 (오버행)
-                ndTrays[row].Put(new Vector3(trayX, 0.02f, z0 + 0.1f), new Vector3(pw + 0.25f, 0.04f, ph + 0.5f));
+                ndTrays[row].Put(new Vector3(trayX, 0.02f, z0 + 0.1f * TabSide(cat)), new Vector3(pw + 0.25f, 0.04f, ph + 0.5f));
                 for (int i = 0; i < NotchPieces; i++)
                 {
                     int k = row * NotchPieces + i;
@@ -338,20 +338,20 @@ namespace BatteryFactory.App
                     ndCoat[k].Put(pos, new Vector3(cw, th, ph * big)).Paint(CoatOf(cat), 0.4f);
                     ndFoil[k].Put(pos, new Vector3(cw + 0.006f, 0.016f, ph * big + 0.006f)).Paint(FoilOf(cat), 0.7f, 0.3f);
                     // 탭은 남고 양옆 조각은 떨어진다
-                    float tabW = pw * 0.26f, tabX = pw * (cat ? -0.2f : 0.2f);
-                    float edgeZ = ph * big * 0.5f + margin * 0.5f;
+                    float tabW = pw * TabWidth, tabX = 0f, side = TabSide(cat);   // 양방향 셀: 탭이 서로 반대쪽
+                    float edgeZ = side * (ph * big * 0.5f + margin * 0.5f);
                     ndTab[k].Put(pos + new Vector3(tabX, 0, edgeZ), new Vector3(tabW, 0.018f, margin)).Paint(FoilOf(cat), 0.7f, 0.3f);
                     float lw = pw * 0.5f + tabX - tabW * 0.5f, rw = pw * 0.5f - tabX - tabW * 0.5f;
                     float drop = Phase(head, i + 0.4f, i + 1.1f);
                     float keep = 1f - Phase(drop, 0.6f, 1f);
-                    var fall = new Vector3(0, 0.35f * Bell(drop), 0.5f * drop);
+                    var fall = new Vector3(0, 0.35f * Bell(drop), 0.5f * drop * side);
                     var b = new Vector3(x, 0.06f, z0 + edgeZ) + fall;
-                    ndScrapL[k].Put(b + Vector3.right * (-pw * 0.5f + lw * 0.5f), new Vector3(lw, 0.018f, margin) * keep).Rot(drop * 70f, 0, drop * -25f).Paint(FoilOf(cat), 0.7f, 0.3f);
-                    ndScrapR[k].Put(b + Vector3.right * (pw * 0.5f - rw * 0.5f), new Vector3(rw, 0.018f, margin) * keep).Rot(drop * 60f, 0, drop * 30f).Paint(FoilOf(cat), 0.7f, 0.3f);
+                    ndScrapL[k].Put(b + Vector3.right * (-pw * 0.5f + lw * 0.5f), new Vector3(lw, 0.018f, margin) * keep).Rot(drop * 70f * side, 0, drop * -25f).Paint(FoilOf(cat), 0.7f, 0.3f);
+                    ndScrapR[k].Put(b + Vector3.right * (pw * 0.5f - rw * 0.5f), new Vector3(rw, 0.018f, margin) * keep).Rot(drop * 60f * side, 0, drop * 30f).Paint(FoilOf(cat), 0.7f, 0.3f);
                 }
             }
             bool cutting = tag == "notch";
-            float cx = slide - total * 0.5f + notch * total, span = backZ - frontZ + ph + 0.8f, midZ = (frontZ + backZ) * 0.5f + 0.15f;
+            float cx = slide - total * 0.5f + notch * total, span = backZ - frontZ + ph + 0.8f, midZ = (frontZ + backZ) * 0.5f;
             float punch = Mathf.Abs(Mathf.Sin(Clock * 6f));
             ndBeam.Put(new Vector3(cx, 0.7f, midZ), If(cutting && v.Laser, new Vector3(0.035f, 1.3f, span)));
             ndBeam.Paint(new Color(1f, 0.25f, 0.2f, 0.28f + 0.2f * Mathf.Abs(Mathf.Sin(Clock * 30f))), 0.1f);
@@ -369,7 +369,7 @@ namespace BatteryFactory.App
             }
             if (tag == "feed" && strip > 0.7f || tag == "notch")
             {
-                Labels.Add(("양극 시트 (알루미늄)", new Vector3(slide, 0.12f, frontZ - ph * 0.5f)));
+                Labels.Add(("양극 시트 (알루미늄)", new Vector3(slide, 0.12f, frontZ - ph * 0.5f - 0.35f)));
                 Labels.Add(("음극 시트 (구리)", new Vector3(slide, 0.12f, backZ + ph * 0.5f + 0.35f)));
             }
             if (tag == "transfer" && sheets > 0.5f) Labels.Add(("탭이 달린 낱장", new Vector3(trayX, 0.5f, frontZ)));

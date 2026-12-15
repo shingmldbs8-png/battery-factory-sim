@@ -313,7 +313,7 @@ namespace BatteryFactory.App
                 case "lami_stack/lami": return new Pose(0, 0.5f, 0, -34, 26, 5.4f + sheet);
                 case "azs/press": return new Pose(0, 0.7f, 0, -30, 20, 5.8f + sheet);
                 case "lami_stack/tab":
-                case "azs/tab": return new Pose(0, 0.6f, 0.2f, -150, 30, 5.2f + sheet);
+                case "azs/tab": return new Pose(0, 0.45f, 0, -62, 34, 5.8f + sheet);   // 양쪽 끝의 탭이 다 보이게 옆에서
                 case "lami_stack/stack":
                 case "azs/fold":
                 case "azs/stack": return new Pose(0, 0.95f, 0, -30, 22, 6.6f + sheet);

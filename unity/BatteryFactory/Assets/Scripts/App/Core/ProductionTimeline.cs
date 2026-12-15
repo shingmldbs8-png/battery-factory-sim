@@ -114,14 +114,14 @@ namespace BatteryFactory.App
             {
                 new DetailStage("lami", "라미네이션", "분리막과 전극을 열과 압력으로 붙여요", new Vector3(-1.5f, 1.2f, 0), 1.8f, "stack"),
                 new DetailStage("stack", "쌓기", "양극 → 분리막 → 음극 순서로 한 장씩 쌓아요. 정렬이 흔들리면 층이 어긋나요", new Vector3(0, 1.4f, 0), 1.8f, "stack"),
-                new DetailStage("tab", "탭 정렬", "양극 탭끼리, 음극 탭끼리 모이도록 맞춰요", new Vector3(0, 1.2f, 0.8f), 1.6f, "stack"),
+                new DetailStage("tab", "탭 정렬", "양극 탭은 한쪽 끝, 음극 탭은 반대쪽 끝에 모이도록 맞춰요 (양방향 셀)", new Vector3(0, 1.2f, 0.8f), 1.6f, "stack"),
             },
             ["azs"] = new[]
             {
                 new DetailStage("fold", "Z 접기", "분리막을 Z자로 접으며 그 사이에 양극·음극을 번갈아 넣어요", new Vector3(0, 1.8f, 0), 2.0f, "stack"),
                 new DetailStage("stack", "쌓기", "접을 때마다 한 층씩 쌓여요. 분리막이 느슨하면 주름이 생겨요", new Vector3(0, 1.3f, 0), 1.8f, "stack"),
                 new DetailStage("press", "히트프레스", "쌓은 스택을 데우고 눌러 층을 붙여요", new Vector3(1.6f, 1.0f, 0), 1.8f, "stack"),
-                new DetailStage("tab", "탭 정렬", "양극 탭끼리, 음극 탭끼리 모이도록 맞춰요", new Vector3(0, 1.2f, 0.8f), 1.6f, "stack"),
+                new DetailStage("tab", "탭 정렬", "양극 탭은 한쪽 끝, 음극 탭은 반대쪽 끝에 모이도록 맞춰요 (양방향 셀)", new Vector3(0, 1.2f, 0.8f), 1.6f, "stack"),
             },
             ["pkg"] = new[]
             {
@@ -279,7 +279,10 @@ namespace BatteryFactory.App
             }
         }
 
-        public void SetSpeed(float s) => Speed = s == 2f || s == 4f ? s : 1f;
+        /// <summary>고를 수 있는 배속. 1보다 작으면 천천히 보기.</summary>
+        public static float[] Speeds => new[] { 0.25f, 0.5f, 1f, 2f, 4f };
+
+        public void SetSpeed(float s) => Speed = Array.IndexOf(Speeds, s) >= 0 ? s : 1f;
 
         public void Start()
         {

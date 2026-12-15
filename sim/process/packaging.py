@@ -39,7 +39,7 @@ class Packaging(ProcessStep):
         return {
             "beginner": "쌓은 전극 묶음을 알루미늄 파우치에 넣고 가장자리를 뜨겁게 눌러 붙여 밀봉하는 공정이에요. 덜 붙으면 전해액이 새요.",
             "intermediate": "실링 온도가 너무 낮으면 실란트가 덜 녹아 누액, 너무 높으면 실란트가 밀려나 알루미늄층이 드러나 절연 불량이 생길 수 있어요. 적정 구간이 있어요.",
-            "advanced": "실링 강도 = σ((T−165)/6)·(1−0.7·σ((T−215)/6))·(1−exp(−t/1.2)). 셀 두께 = Σ(전극·집전체·분리막) + 파우치 두 겹. (정성 경향, 확인 필요)",
+            "advanced": "실링 강도 = σ((T−165)/6)·(1−0.7·σ((T−215)/6))·(1−exp(−t/1.2)). 셀 두께 = Σ(전극·집전체·분리막) + 파우치 두 겹. 셀 길이 = 음극 세로 + 탭 공간 × 2(양방향 탭) + 실링 폭 × 2 + 여유. (정성 경향, 확인 필요)",
         }
 
     def compute(self, state, p):
@@ -51,7 +51,7 @@ class Packaging(ProcessStep):
         seal = CELL["seal_width_mm"]
         thickness = stack_thickness_mm(state) + 2 * CELL["pouch_foil_mm"]
         width = a["anode_width_mm"] + 2 * clear + 2 * seal
-        length = a["anode_height_mm"] + 2 * clear + CELL["tab_space_mm"] + 2 * seal
+        length = a["anode_height_mm"] + 2 * clear + CELL["tab_ends"] * CELL["tab_space_mm"] + 2 * seal
         volume = width * length * thickness / 1000.0
         a.update({"cell_thickness_mm": thickness, "cell_width_mm": width, "cell_length_mm": length,
                   "cell_volume_cm3": volume, "seal_strength": strength})

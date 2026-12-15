@@ -403,7 +403,7 @@ namespace BatteryFactory.Sim
             double clear = cell["pouch_clearance_mm"], seal = cell["seal_width_mm"];
             double thickness = StackThicknessMm(state) + 2 * cell["pouch_foil_mm"];
             double width = a["anode_width_mm"] + 2 * clear + 2 * seal;
-            double length = a["anode_height_mm"] + 2 * clear + cell["tab_space_mm"] + 2 * seal;
+            double length = a["anode_height_mm"] + 2 * clear + cell["tab_ends"] * cell["tab_space_mm"] + 2 * seal;
             double volume = width * length * thickness / 1000.0;
             a["cell_thickness_mm"] = thickness;
             a["cell_width_mm"] = width;

@@ -65,10 +65,11 @@ namespace BatteryFactory.App
             var controls = UiKit.Box("prod-controls");
             pauseBtn = UiKit.Button("일시정지", () => PauseToggled?.Invoke(), "btn");
             controls.Add(pauseBtn);
-            foreach (var s in new[] { 1f, 2f, 4f })
+            controls.Add(UiKit.Label("속도", "prod-time"));
+            foreach (var s in ProductionDirector.Speeds)
             {
                 float sp = s;
-                var b = UiKit.Button($"{s:0}×", () => SpeedChanged?.Invoke(sp), "btn", "speed-btn");
+                var b = UiKit.Button($"{s:0.##}×", () => SpeedChanged?.Invoke(sp), "btn", "speed-btn");
                 speedBtns[s] = b;
                 controls.Add(b);
             }

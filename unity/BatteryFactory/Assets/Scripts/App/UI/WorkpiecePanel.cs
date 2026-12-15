@@ -135,10 +135,10 @@ namespace BatteryFactory.App
             Root.Add(image);
 
             var card = UiKit.Box("finished-card");
-            card.Add(UiKit.Label("완성된 셀", "finished-title"));
+            card.Add(UiKit.Label("완성된 셀 · 양방향 탭", "finished-title"));
             table = UiKit.Box("finished-table");
             card.Add(table);
-            card.Add(UiKit.Label("가로·세로·두께는 실제 비율이에요. 분해하면 층을 줄여서 사이를 벌려 보여줘요.", "prod-note"));
+            card.Add(UiKit.Label("양극 탭과 음극 탭이 서로 반대쪽 끝으로 나와요. 가로·세로·두께는 실제 비율이에요. 분해하면 층을 줄여서 사이를 벌려 보여줘요.", "prod-note"));
             Root.Add(card);
 
             var bar = UiKit.Box("finished-bar");

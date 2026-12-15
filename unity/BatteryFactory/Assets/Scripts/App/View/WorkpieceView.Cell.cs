@@ -87,6 +87,11 @@ namespace BatteryFactory.App
         const float SheetScale = 0.0085f;
         static float SheetLen(WorkpieceSpec w) => w.SheetH * SheetScale;
 
+        /// <summary>양방향 셀: 양극 탭은 앞쪽(-z) 끝, 음극 탭은 뒤쪽(+z) 끝.</summary>
+        internal static float TabSide(bool cathode) => cathode ? -1f : 1f;
+        /// <summary>탭 폭 (전극 폭 대비). 한쪽 끝을 혼자 쓰므로 가운데에 넓게 둔다.</summary>
+        const float TabWidth = 0.42f;
+
         static Color LayerColor(CellLayers.Kind k) =>
             k == CellLayers.Kind.Cathode ? CathodeBlack : k == CellLayers.Kind.Anode ? new Color(0.30f, 0.29f, 0.30f) : Separator;
 
@@ -163,7 +168,7 @@ namespace BatteryFactory.App
                 stFoil[i].Put(pos, If(!sep, new Vector3(lw + 0.005f, h * 0.25f, ll + 0.005f))).Paint(FoilOf(cat), 0.7f, 0.3f);
                 // 탭: 정렬 전에는 들쭉날쭉
                 float jitter = (1f - tabs) * (Hash(i + 80) - 0.5f) * 0.12f;
-                stTab[i].Put(pos + new Vector3(sw * (cat ? -0.24f : 0.24f) + jitter, 0, ll * 0.5f + 0.12f), If(!sep, new Vector3(sw * 0.24f, 0.012f, 0.26f))).Paint(FoilOf(cat), 0.7f, 0.3f);
+                stTab[i].Put(pos + new Vector3(jitter, 0, TabSide(cat) * (ll * 0.5f + 0.12f)), If(!sep, new Vector3(sw * TabWidth, 0.012f, 0.26f))).Paint(FoilOf(cat), 0.7f, 0.3f);
                 // AZS: 분리막이 좌우로 번갈아 꺾여 Z자로 이어진다
                 bool fold = azs && sep && p >= 1f && i + 2 < n && placed > i + 1.5f;
                 float side = (i / 2) % 2 == 0 ? 1f : -1f;
@@ -193,7 +198,7 @@ namespace BatteryFactory.App
             for (int i = 0; i < 2; i++)
             {
                 bool cat = i == 0;
-                stLead[i].Put(new Vector3(sw * (cat ? -0.24f : 0.24f), baseY + (topY - baseY) * 0.5f, sh * 0.5f + 0.36f), new Vector3(sw * 0.24f, 0.05f, 0.4f) * Ease(Phase(tabs, 0.3f, 1f)))
+                stLead[i].Put(new Vector3(0, baseY + (topY - baseY) * 0.5f, TabSide(cat) * (sh * 0.5f + 0.36f)), new Vector3(sw * TabWidth, 0.05f, 0.4f) * Ease(Phase(tabs, 0.3f, 1f)))
                     .Paint(cat ? Alu : Copper, 0.7f, 0.4f);
             }
             bool shifted = (bad == "misalignment" || bad == "short_circuit" || bad == "lithium_plating") && placed > n * 0.4f;
@@ -208,8 +213,8 @@ namespace BatteryFactory.App
                 Labels.Add((order[falling] == CellLayers.Kind.Cathode ? "양극" : order[falling] == CellLayers.Kind.Anode ? "음극" : "분리막", fallPos + new Vector3(0, 0.12f, -sh * 0.4f)));
             if (tag == "tab" && tabs > 0.4f)
             {
-                Labels.Add(("양극 탭", new Vector3(-sw * 0.24f, topY * 0.5f, sh * 0.5f + 0.5f)));
-                Labels.Add(("음극 탭", new Vector3(sw * 0.24f, topY * 0.5f, sh * 0.5f + 0.5f)));
+                Labels.Add(("양극 탭", new Vector3(0, topY * 0.5f, TabSide(true) * (sh * 0.5f + 0.5f))));
+                Labels.Add(("음극 탭", new Vector3(0, topY * 0.5f, TabSide(false) * (sh * 0.5f + 0.5f))));
             }
         }
 
@@ -272,7 +277,7 @@ namespace BatteryFactory.App
         static void ShapeShell(FilmMesh m, WorkpieceSpec w, float half, float sign)
         {
             float W = w.CellW * CellScale, L = w.CellL * CellScale, seal = w.SealMm * CellScale;
-            float z0 = -L * 0.5f + seal, z1 = L * 0.5f - seal - w.TabSpaceMm * CellScale;
+            float z1 = L * 0.5f - seal - w.TabSpaceMm * CellScale, z0 = -z1;   // 탭 공간이 양쪽 끝에 있다
             m.Shape(new Vector4(W, L, half, sign), seal, -W * 0.5f, W * 0.5f, -L * 0.5f, L * 0.5f,
                 (x, z) => sign * CupHeight(x, z, W * 0.5f - seal, z0, z1, half));
         }
@@ -283,7 +288,7 @@ namespace BatteryFactory.App
             float T = CellThick(w), half = T * 0.5f;
             float cup = s[Ce.Cup], insert = s[Ce.Insert], lid = s[Ce.Lid], sealed_ = s[Ce.Seal];
             float vac = s[Ce.Vacuum], fill = s[Ce.Fill], wet = s[Ce.Wet], gas = s[Ce.Gas], trim = s[Ce.Trim];
-            float zMid = -w.TabSpaceMm * CellScale * 0.5f;
+            const float zMid = 0f;   // 양쪽 탭 공간이 같아 전극이 가운데 온다
             bool clear = kind == "filling";
             bool micro = tag == "charge" || tag == "discharge";
             microMix = micro ? 1f : 0f;
@@ -336,12 +341,12 @@ namespace BatteryFactory.App
             for (int i = 0; i < 2; i++)
             {
                 bool cat = i == 0;
-                float inner = w.SheetH * CellScale * 0.5f, outer = L * 0.5f + 0.3f - zMid;
-                leads[i].Put(new Vector3(W * (cat ? -0.2f : 0.2f), 0, (inner + outer) * 0.5f), If(insert > 0f, new Vector3(W * 0.2f, 0.022f, outer - inner)))
+                float inner = w.SheetH * CellScale * 0.5f, outer = L * 0.5f + 0.3f;
+                leads[i].Put(new Vector3(0, 0, TabSide(cat) * (inner + outer) * 0.5f), If(insert > 0f, new Vector3(W * TabWidth, 0.022f, outer - inner)))
                     .Paint(cat ? Alu : Copper, 0.7f, 0.4f);
             }
 
-            // 실링 변: 0 탭 쪽 · 1 아래쪽 · 2 왼쪽, 네 번째(오른쪽)는 재실링 때
+            // 실링 변: 0 음극 탭 쪽 · 1 양극 탭 쪽 · 2 왼쪽, 네 번째(오른쪽)는 재실링 때
             var sealC = Color.Lerp(Steel, Color.white, 0.15f);
             float e0 = Phase(sealed_ * 3f, 0.3f, 0.8f), e1 = Phase(sealed_ * 3f, 1.3f, 1.8f), e2 = Phase(sealed_ * 3f, 2.3f, 2.8f);
             const float sy = 0.026f;
@@ -431,11 +436,10 @@ namespace BatteryFactory.App
             bool micro = microMix > 0f;
             float k = cellRoot.localScale.x, ox = cellRoot.localPosition.x;
             float trayIn = s[Ce.Tray];
-            tray.Put(new Vector3(ox + W * 0.12f * k, 0.0f, 0), If(here, new Vector3((W * 1.6f + 0.3f) * k, 0.05f, (L + 0.9f) * k)));
+            tray.Put(new Vector3(ox + W * 0.12f * k, 0.0f, 0), If(here, new Vector3((W * 1.6f + 0.3f) * k, 0.05f, (L + 1.2f) * k)));
             for (int i = 0; i < 2; i++)
             {
-                float x = ox + W * (i == 0 ? -0.2f : 0.2f) * k;
-                clamps[i].Put(new Vector3(x, cellRoot.localPosition.y, (L * 0.5f + 0.38f) * k + 0.8f * (1f - Ease(trayIn))), If(here, new Vector3(W * 0.22f, 0.16f, 0.3f) * k))
+                clamps[i].Put(new Vector3(ox, cellRoot.localPosition.y, TabSide(i == 0) * ((L * 0.5f + 0.38f) * k + 0.8f * (1f - Ease(trayIn)))), If(here, new Vector3(W * 0.5f, 0.16f, 0.3f) * k))
                     .Paint(i == 0 ? new Color(0.85f, 0.2f, 0.18f) : new Color(0.12f, 0.13f, 0.15f), 0.4f);
             }
             for (int i = 0; i < lamps.Length; i++)
@@ -443,10 +447,14 @@ namespace BatteryFactory.App
                 bool on = here && trayIn > 0.5f;
                 bool lit = tag == "charge" ? s[Ce.Charge] * lamps.Length > i : tag == "discharge" && s[Ce.Charge] * lamps.Length > i;
                 var c = tag == "discharge" ? new Color(0.35f, 0.65f, 1f) : new Color(0.3f, 0.9f, 0.4f);
-                lamps[i].Put(new Vector3(ox + (i - 2.5f) * 0.2f * k * W, 0.06f, (-L * 0.5f - 0.25f) * k), If(on, new Vector3(0.15f * W, 0.06f, 0.12f) * k)).Paint(lit ? c : DarkSteel, 0.5f);
+                lamps[i].Put(new Vector3(ox - (W * 0.5f + 0.14f) * k, 0.06f, (i - 2.5f) * 0.2f * k * W), If(on, new Vector3(0.12f, 0.06f, 0.15f * W) * k)).Paint(lit ? c : DarkSteel, 0.5f);
             }
             DrawMicro(s, here && micro, v);
-            if (tag == "load") Labels.Add(("충방전 단자", new Vector3(0, mid + 0.15f, L * 0.5f + 0.4f)));
+            if (tag == "load")
+            {
+                Labels.Add(("＋ 단자 (양극 탭)", new Vector3(0, mid + 0.15f, TabSide(true) * (L * 0.5f + 0.4f))));
+                Labels.Add(("－ 단자 (음극 탭)", new Vector3(0, mid + 0.15f, TabSide(false) * (L * 0.5f + 0.4f))));
+            }
         }
 
         void DrawAging(WorkpieceState s, WorkpieceSpec w, string tag, float t, float W, float L, float B, float T, float mid, Color hot, VisualParams v)
@@ -578,7 +586,7 @@ namespace BatteryFactory.App
             fLow.T.localPosition = new Vector3(0, -spread * explode, 0);
             fUp.Paint(Film, PouchSilver, 0);
             fLow.Paint(Film, PouchSilver, 0);
-            float zMid = -w.TabSpaceMm * CellScale * 0.5f;
+            const float zMid = 0f;   // 양쪽 탭 공간이 같아 전극이 가운데 온다
             string mis = w.Defect(w.Azs ? "azs" : "lami_stack");
             for (int i = 0; i < fLayer.Length; i++)
             {
@@ -590,12 +598,12 @@ namespace BatteryFactory.App
                 var size = new Vector3(w.SheetW * CellScale + grow, Mathf.Max(0.006f, pitchClosed * (sep ? 0.35f : 0.9f)), w.SheetH * CellScale + grow);
                 fLayer[i].Put(pos, size).Paint(LayerColor(order[i]), sep ? 0.1f : 0.4f);
                 fFoil[i].Put(pos, If(!sep, new Vector3(size.x + 0.006f, size.y * 0.3f, size.z + 0.006f))).Paint(FoilOf(cat), 0.7f, 0.3f);
-                fTabs[i].Put(pos + new Vector3(W * (cat ? -0.2f : 0.2f), 0, size.z * 0.5f + 0.06f), If(!sep, new Vector3(W * 0.2f, size.y * 0.3f, 0.13f))).Paint(FoilOf(cat), 0.7f, 0.3f);
+                fTabs[i].Put(pos + new Vector3(0, 0, TabSide(cat) * (size.z * 0.5f + 0.06f)), If(!sep, new Vector3(W * TabWidth, size.y * 0.3f, 0.13f))).Paint(FoilOf(cat), 0.7f, 0.3f);
             }
             for (int i = 0; i < 2; i++)
             {
                 bool cat = i == 0;
-                fLead[i].Put(new Vector3(W * (cat ? -0.2f : 0.2f), 0, L * 0.5f + 0.1f + 0.15f * explode), new Vector3(W * 0.2f, 0.012f, 0.36f)).Paint(cat ? Alu : Copper, 0.7f, 0.4f);
+                fLead[i].Put(new Vector3(0, 0, TabSide(cat) * (L * 0.5f + 0.1f + 0.15f * explode)), new Vector3(W * TabWidth, 0.012f, 0.36f)).Paint(cat ? Alu : Copper, 0.7f, 0.4f);
             }
             bool leak = w.Defect("pkg") == "leak";
             var sc = Color.Lerp(Steel, Color.white, 0.15f);
@@ -625,8 +633,8 @@ namespace BatteryFactory.App
             }
             else if (explode < 0.1f)
             {
-                Labels.Add(("양극 탭", finRoot.localRotation * new Vector3(-W * 0.2f, 0.02f, L * 0.5f + 0.25f)));
-                Labels.Add(("음극 탭", finRoot.localRotation * new Vector3(W * 0.2f, 0.02f, L * 0.5f + 0.25f)));
+                Labels.Add(("양극 탭", finRoot.localRotation * new Vector3(0, 0.02f, TabSide(true) * (L * 0.5f + 0.25f))));
+                Labels.Add(("음극 탭", finRoot.localRotation * new Vector3(0, 0.02f, TabSide(false) * (L * 0.5f + 0.25f))));
                 if (leak) Labels.Add(("누액 위험 (경향)", finRoot.localRotation * new Vector3(-W * 0.5f, 0.02f, 0)));
                 if (bloated) Labels.Add(("가스로 부풂 (경향)", new Vector3(0, h, 0)));
             }

@@ -40,8 +40,15 @@ namespace BatteryFactory.App.Tests
             Assert.AreEqual(1, d.Index, "일시정지 중엔 멈춤");
             d.Paused = false;
 
-            d.SetSpeed(3f);                     // 1·2·4 외 값은 1배속
+            d.SetSpeed(3f);                     // 목록에 없는 값은 1배속
             Assert.AreEqual(1f, d.Speed);
+            float left = d.Remaining;
+            d.SetSpeed(0.25f);                  // 천천히 보기
+            Assert.AreEqual(left * 4f, d.Remaining, 1e-3, "0.25배속이면 4배 오래");
+            float before = d.Elapsed;
+            d.Tick(0.4f);
+            Assert.AreEqual(before + 0.1f, d.Elapsed, 1e-4);
+            d.SetSpeed(1f);
             d.Skip();
             Assert.IsTrue(d.Done);
             Assert.AreEqual(1, finished);

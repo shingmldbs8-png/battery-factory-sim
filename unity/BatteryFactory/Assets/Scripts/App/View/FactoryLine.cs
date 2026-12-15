@@ -461,9 +461,9 @@ namespace BatteryFactory.App
             for (int i = 0; i < VisualParams.MaxVisibleLayers; i++)
                 sheets.Add(Part(n, PrimitiveType.Cube, new Vector3(0, 0.86f + i * 0.07f, 0), new Vector3(1.2f, 0.04f, 1.4f),
                     i % 2 == 0 ? CathodeFoil : AnodeFoil));
-            // 탭 (양극·음극)
-            var tabA = Part(n, PrimitiveType.Cube, new Vector3(-0.3f, 1.2f, 0.8f), new Vector3(0.2f, 0.04f, 0.3f), Steel);
-            var tabB = Part(n, PrimitiveType.Cube, new Vector3(0.3f, 1.2f, 0.8f), new Vector3(0.2f, 0.04f, 0.3f), AnodeFoil);
+            // 탭 (양방향 셀: 양극·음극이 서로 반대쪽 끝)
+            var tabA = Part(n, PrimitiveType.Cube, new Vector3(0, 1.2f, -0.8f), new Vector3(0.5f, 0.04f, 0.3f), Steel);
+            var tabB = Part(n, PrimitiveType.Cube, new Vector3(0, 1.2f, 0.8f), new Vector3(0.5f, 0.04f, 0.3f), AnodeFoil);
             a.AddBlink(tabA, Steel, Green, 0.5f, "tab");
             a.AddBlink(tabB, AnodeFoil, Green, 0.5f, "tab");
             Renderer heatPart;
@@ -496,8 +496,8 @@ namespace BatteryFactory.App
                 stackP = p;
                 for (int i = 0; i < sheets.Count; i++) sheets[i].gameObject.SetActive(i < Shown());
                 float top = 0.86f + Shown() * 0.07f;
-                tabA.localPosition = new Vector3(-0.3f, top, 0.8f);
-                tabB.localPosition = new Vector3(0.3f, top, 0.8f);
+                tabA.localPosition = new Vector3(0, top, -0.8f);
+                tabB.localPosition = new Vector3(0, top, 0.8f);
             });
             Hook(n, v =>
             {
@@ -509,8 +509,8 @@ namespace BatteryFactory.App
                     sheets[i].localPosition = new Vector3(off, 0.86f + i * 0.07f, 0);
                 }
                 float top = 0.86f + Shown() * 0.07f;
-                tabA.localPosition = new Vector3(-0.3f, top, 0.8f);
-                tabB.localPosition = new Vector3(0.3f, top, 0.8f);
+                tabA.localPosition = new Vector3(0, top, -0.8f);
+                tabB.localPosition = new Vector3(0, top, 0.8f);
                 n.SetPartColor(heatPart, HeatColor(v.Heat));
             });
         }
