@@ -90,8 +90,8 @@ namespace BatteryFactory.App
             set { PlayerPrefs.SetInt("bf.viewmode", (int)value); PlayerPrefs.Save(); }
         }
 
-        /// <summary>공정 상세 보기로 볼 공정 (조건 패널의 체크).</summary>
-        public static readonly HashSet<string> DetailSteps = new HashSet<string>();
+        /// <summary>공정 상세 보기에서 짧게 지나갈 공정 (조건 패널의 체크를 끈 것). 기본은 비어 있음 = 모든 공정을 자세히.</summary>
+        public static readonly HashSet<string> BriefSteps = new HashSet<string>();
 
         /// <summary>마지막으로 적용한 추천 세트 (값을 직접 바꾸면 비움).</summary>
         public static string PresetId;

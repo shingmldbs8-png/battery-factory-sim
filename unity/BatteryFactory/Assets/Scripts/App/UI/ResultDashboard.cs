@@ -12,6 +12,9 @@ namespace BatteryFactory.App
     {
         public ResultDashboard() : base("result-panel") { }
 
+        /// <summary>[완성품 보기]를 눌렀을 때.</summary>
+        public event Action FinishedRequested;
+
         /// <summary>올라가면 좋은 지표인지 (색 표시용).</summary>
         public static bool HigherIsBetter(string key) =>
             !(key.EndsWith("dcir_mohm") || key.StartsWith("risk.") || key.EndsWith("cell_mass_g"));
@@ -23,7 +26,7 @@ namespace BatteryFactory.App
             if (GameSession.RevealPending)
             {
                 Root.Add(UiKit.Label("결과", "panel-title"));
-                Root.Add(UiKit.Label("셀을 만드는 중이에요. 제작 과정이 끝나면 결과가 열려요. (아래 [건너뛰기]로 바로 볼 수 있어요)", "muted"));
+                Root.Add(UiKit.Label("셀을 만드는 중이에요. 제작 과정이 끝나고 완성품 화면에서 [결과 보기]를 누르면 열려요.", "muted"));
                 return;
             }
             if (r == null)
@@ -39,6 +42,7 @@ namespace BatteryFactory.App
             head.Add(UiKit.Label("결과", "panel-title"));
             head.Add(UiKit.Label($"계산 {r.ElapsedMs:F0} ms · 내장 엔진(오프라인)", "muted"));
             Root.Add(head);
+            Root.Add(UiKit.Button("완성품 보기 (돌리기 · 분해)", () => FinishedRequested?.Invoke(), "btn-finished"));
 
             // 방전 곡선
             Root.Add(UiKit.Section("방전 곡선"));

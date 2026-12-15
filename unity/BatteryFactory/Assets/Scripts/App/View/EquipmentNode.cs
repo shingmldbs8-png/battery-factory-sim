@@ -57,6 +57,36 @@ namespace BatteryFactory.App
 
         public bool Dimmed { get; private set; }
 
+        // ── 속 보기 (08_cell_build_view R-39): 덮개를 반투명하게 ──
+
+        readonly Dictionary<Renderer, Material> covers = new Dictionary<Renderer, Material>();
+        const float CoverAlpha = 0.22f;
+
+        /// <summary>속을 볼 때 반투명해질 덮개 부품.</summary>
+        public void AddCover(Transform t)
+        {
+            var r = t.GetComponent<Renderer>();
+            covers[r] = r.sharedMaterial;
+        }
+
+        public int CoverCount => covers.Count;
+        public bool Opened { get; private set; }
+
+        /// <summary>제작 연출 중인 설비: 덮개를 반투명하게, 선택 노란색은 끄고 원래 색으로.</summary>
+        public void SetOpened(bool on)
+        {
+            if (Opened == on) return;
+            Opened = on;
+            foreach (var kv in covers)
+            {
+                if (kv.Key == null) continue;
+                var glass = WorkpieceView.Glass;
+                kv.Key.sharedMaterial = on && glass != null ? glass : kv.Value;
+                kv.Key.shadowCastingMode = on ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
+            }
+            Repaint();
+        }
+
         public void SetSelected(bool on)
         {
             Selected = on;
@@ -76,22 +106,29 @@ namespace BatteryFactory.App
         {
             for (int i = 0; i < parts.Count; i++)
                 if (parts[i].r == r) parts[i] = (r, c);
-            Paint(r, Shade(c));
+            Paint(r, Tone(r, c));
         }
 
         static readonly Color DimColor = new Color(0.45f, 0.47f, 0.5f);
 
         Color Shade(Color c)
         {
-            if (Selected) c = Color.Lerp(c, new Color(1f, 0.85f, 0.3f), 0.55f);
+            if (Selected && !Opened) c = Color.Lerp(c, new Color(1f, 0.85f, 0.3f), 0.55f);
             if (Dimmed) c = Color.Lerp(c, DimColor, 0.7f);
+            return c;
+        }
+
+        Color Tone(Renderer r, Color c)
+        {
+            c = Shade(c);
+            if (Opened && covers.ContainsKey(r)) c.a = CoverAlpha;
             return c;
         }
 
         void Repaint()
         {
             foreach (var (r, c) in parts)
-                if (r != null) Paint(r, Shade(c));
+                if (r != null) Paint(r, Tone(r, c));
         }
 
         /// <summary>클릭 영역 상자 (설비 로컬). 카메라 확대 크기 계산에 쓴다.</summary>

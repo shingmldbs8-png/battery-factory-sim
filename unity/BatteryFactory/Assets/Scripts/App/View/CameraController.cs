@@ -39,11 +39,14 @@ namespace BatteryFactory.App
             ResetView();
         }
 
+        /// <summary>완성품 보기처럼 다른 화면이 드래그·확대를 쓸 때 끈다.</summary>
+        public bool InputEnabled = true;
+
         public void Bind(InputRouter router)
         {
-            router.OnDrag += Pan;
-            router.OnZoom += Zoom;
-            router.OnResetView += ResetView;
+            router.OnDrag += d => { if (InputEnabled) Pan(d); };
+            router.OnZoom += (f, p) => { if (InputEnabled) Zoom(f, p); };
+            router.OnResetView += () => { if (InputEnabled) ResetView(); };
         }
 
         /// <summary>처음 시점에서 화면(패널 뺀 영역)에 다 들어와야 하는 라인 폭 (월드 단위). 0이면 DefaultSize 그대로.</summary>

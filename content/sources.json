@@ -46,6 +46,9 @@
      "doi": "10.3390/batteries5040064", "url": "https://doi.org/10.3390/batteries5040064", "used_for": "셀 질량 구성, 에너지형·출력형 설계 차이", "verified": false},
     {"id": "ploehn2004", "type": "paper", "authors": "Ploehn, H. J.; Ramadass, P.; White, R. E.", "year": 2004,
      "title": "Solvent Diffusion Model for Aging of Lithium-Ion Battery Cells", "venue": "Journal of The Electrochemical Society 151(3), A456-A462",
-     "doi": "10.1149/1.1644601", "url": "https://doi.org/10.1149/1.1644601", "used_for": "SEI 성장 √t 경향 (수명 경험식)", "verified": false}
+     "doi": "10.1149/1.1644601", "url": "https://doi.org/10.1149/1.1644601", "used_for": "SEI 성장 √t 경향 (수명 경험식)", "verified": false},
+    {"id": "lodico2017", "type": "paper", "authors": "Lodico, J. J.; Woodall, M.; Chan, H. L.; Hubbard, W. A.; Regan, B. C.", "year": 2017,
+     "title": "In Situ Optical Microscopy of the Electrochemical Intercalation of Lithium into Single Crystal Graphite", "venue": "Microscopy and Microanalysis 23(S1), 1982-1983",
+     "doi": "10.1017/S1431927617010571", "url": "https://doi.org/10.1017/S1431927617010571", "used_for": "충전된 흑연 색 변화(회색 → 금색) 화면 표현. 서지는 확인, 본문은 검색 발췌로만 봄", "verified": false}
   ]
 }

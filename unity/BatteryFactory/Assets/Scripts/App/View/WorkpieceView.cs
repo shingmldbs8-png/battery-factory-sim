@@ -1,0 +1,351 @@
+// 지금 만들어지는 물건(작업물)을 3D로 크게 보여주는 무대 (docs/design/08_cell_build_view.md R-37·R-38).
+// 라인에서 멀리 떨어진 곳에 두고 전용 카메라로 RenderTexture에 그린다. 모습은 WorkpieceState 값으로 정해진다.
+// 이 파일: 공통 부품·카메라. 전극 장면은 WorkpieceView.Electrode.cs, 조립·활성화·완성품은 WorkpieceView.Cell.cs
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+
+namespace BatteryFactory.App
+{
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    public sealed partial class WorkpieceView : MonoBehaviour
+    {
+        public static readonly Vector3 StagePosition = new Vector3(-500f, 0f, -500f);
+
+        // ── 부품 도우미 ──────────────────────────────────
+
+        /// <summary>모양·색을 매 프레임 바꿀 수 있는 부품 하나.</summary>
+        [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+        internal sealed class P
+        {
+            public Transform T;
+            public Renderer R;
+            static MaterialPropertyBlock mpb;
+
+            public bool On
+            {
+                get => T.gameObject.activeSelf;
+                set { if (T.gameObject.activeSelf != value) T.gameObject.SetActive(value); }
+            }
+
+            /// <summary>가운데 위치와 크기. 크기가 0에 가까우면 숨긴다.</summary>
+            public P Put(Vector3 center, Vector3 size)
+            {
+                bool show = Mathf.Min(size.x, Mathf.Min(size.y, size.z)) > 0.0005f;
+                On = show;
+                if (!show) return this;
+                T.localPosition = center;
+                T.localScale = size;
+                return this;
+            }
+
+            /// <summary>x0 ~ x1 구간에 바닥 높이 y, 두께 h, 폭 d인 판.</summary>
+            public P Span(float x0, float x1, float y, float h, float z, float d) =>
+                Put(new Vector3((x0 + x1) * 0.5f, y + h * 0.5f, z), new Vector3(x1 - x0, h, d));
+
+            public P Rot(float x, float y, float z) { T.localRotation = Quaternion.Euler(x, y, z); return this; }
+
+            public P Paint(Color c, float smooth = 0.25f, float metal = 0f)
+            {
+                if (mpb == null) mpb = new MaterialPropertyBlock();
+                R.GetPropertyBlock(mpb);
+                mpb.SetColor("_BaseColor", c);
+                mpb.SetColor("_Color", c);
+                mpb.SetFloat("_Smoothness", smooth);
+                mpb.SetFloat("_Metallic", metal);
+                R.SetPropertyBlock(mpb);
+                return this;
+            }
+
+            public void Hide() => On = false;
+        }
+
+        static Material solid, glass, film, filmGlass;
+
+        /// <summary>Resources/Materials의 재질 (ProjectSetup이 만든다). 빌드에서 반투명 셰이더가 빠지지 않게 에셋으로 둔다.</summary>
+        public static Material Glass => glass != null ? glass : (glass = Resources.Load<Material>("Materials/WorkGlass"));
+        static Material Solid => solid != null ? solid : (solid = Resources.Load<Material>("Materials/WorkSolid"));
+        static Material Film => film != null ? film : (film = Resources.Load<Material>("Materials/WorkFilm"));
+        static Material FilmGlass => filmGlass != null ? filmGlass : (filmGlass = Resources.Load<Material>("Materials/WorkFilmGlass"));
+
+        static P Make(Transform parent, PrimitiveType type, Color c, float smooth = 0.25f, float metal = 0f, bool transparent = false, int order = 0)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            FactoryLine.Kill(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, false);
+            var p = new P { T = go.transform, R = go.GetComponent<Renderer>() };
+            var mat = transparent ? Glass : Solid;
+            if (mat != null) p.R.sharedMaterial = mat;
+            p.R.sortingOrder = order;
+            if (transparent) p.R.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            p.Paint(c, smooth, metal);
+            return p;
+        }
+
+        static P Box(Transform t, Color c, float smooth = 0.25f, float metal = 0f) => Make(t, PrimitiveType.Cube, c, smooth, metal);
+        static P Cyl(Transform t, Color c, float smooth = 0.25f, float metal = 0f) => Make(t, PrimitiveType.Cylinder, c, smooth, metal);
+        static P Ball(Transform t, Color c, float smooth = 0.25f) => Make(t, PrimitiveType.Sphere, c, smooth);
+        static P GlassBox(Transform t, Color c, int order = 10) => Make(t, PrimitiveType.Cube, c, 0.8f, 0f, true, order);
+        static P GlassCyl(Transform t, Color c, int order = 10) => Make(t, PrimitiveType.Cylinder, c, 0.8f, 0f, true, order);
+
+        static P[] Many(int n, System.Func<P> make)
+        {
+            var a = new P[n];
+            for (int i = 0; i < n; i++) a[i] = make();
+            return a;
+        }
+
+        static float Hash(float i) => Mathf.Repeat(Mathf.Sin(i * 12.9898f + 4.1f) * 43758.5453f, 1f);
+        static float Ease(float t) => CameraController.Ease(t);
+        static float Phase(float t, float a, float b) => WorkpieceTimeline.Phase(t, a, b);
+        /// <summary>0 → 1 → 0 (단계가 끝나면 도구가 물러난다).</summary>
+        static float Bell(float t) => Mathf.Sin(Mathf.PI * Mathf.Clamp01(t));
+        /// <summary>조건이 참일 때만 크기를 살린다.</summary>
+        static Vector3 If(bool on, Vector3 size) => on ? size : Vector3.zero;
+
+        // ── 색 ───────────────────────────────────────────
+
+        static readonly Color Steel = new Color(0.62f, 0.66f, 0.70f);
+        static readonly Color DarkSteel = new Color(0.26f, 0.29f, 0.33f);
+        static readonly Color Table = new Color(0.36f, 0.40f, 0.46f);
+        static readonly Color Alu = new Color(0.82f, 0.84f, 0.88f);
+        static readonly Color Copper = new Color(0.86f, 0.52f, 0.30f);
+        static readonly Color CathodeBlack = new Color(0.13f, 0.14f, 0.18f);
+        static readonly Color AnodeGray = new Color(0.25f, 0.25f, 0.27f);
+        static readonly Color CarbonBlack = new Color(0.03f, 0.03f, 0.04f);
+        static readonly Color Binder = new Color(0.93f, 0.88f, 0.70f);
+        static readonly Color Solvent = new Color(0.55f, 0.78f, 0.95f);
+        static readonly Color Liquid = new Color(0.25f, 0.60f, 1.00f);
+        static readonly Color Separator = new Color(0.95f, 0.95f, 0.97f);
+        static readonly Color Gold = new Color(0.90f, 0.68f, 0.22f);
+        static readonly Color PouchSilver = new Color(0.74f, 0.76f, 0.80f);
+        static readonly Color Warn = new Color(1f, 0.75f, 0.15f);
+        static readonly Color GlassTint = new Color(0.75f, 0.88f, 1f, 0.16f);
+        static readonly Color ToolBlue = new Color(0.20f, 0.50f, 0.85f);
+
+        static Color FoilOf(bool cat) => cat ? Alu : Copper;
+        static Color CoatOf(bool cat) => cat ? CathodeBlack : AnodeGray;
+        static Color WithAlpha(Color c, float a) => new Color(c.r, c.g, c.b, a);
+
+        // ── 무대 ─────────────────────────────────────────
+
+        Camera cam;
+        RenderTexture target;
+        Transform root;
+        readonly Dictionary<string, Transform> groups = new Dictionary<string, Transform>();
+        string shownGroup, lastStep;
+        bool built;
+
+        /// <summary>작업물 시계 (일시정지하면 멈추고 배속을 따른다). 소용돌이·김처럼 반복되는 움직임에 쓴다.</summary>
+        public float Clock { get; private set; }
+
+        public Camera Cam => cam;
+        public RenderTexture Target => target;
+        public WorkpieceState State { get; private set; }
+
+        /// <summary>화면에 붙일 이름표 (무대 로컬 좌표).</summary>
+        public readonly List<(string text, Vector3 pos)> Labels = new List<(string, Vector3)>();
+
+        public bool Visible
+        {
+            get => root != null && root.gameObject.activeSelf;
+            set
+            {
+                Ensure();
+                root.gameObject.SetActive(value);
+                cam.enabled = value && target != null;
+            }
+        }
+
+        Transform Group(string name)
+        {
+            var g = new GameObject(name).transform;
+            g.SetParent(root, false);
+            groups[name] = g;
+            g.gameObject.SetActive(false);
+            return g;
+        }
+
+        public void Ensure()
+        {
+            if (built) return;
+            built = true;
+            transform.position = StagePosition;
+            root = new GameObject("작업물 무대").transform;
+            root.SetParent(transform, false);
+            var camGo = new GameObject("작업물 카메라");
+            camGo.transform.SetParent(transform, false);
+            cam = camGo.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.17f, 0.20f, 0.25f);
+            cam.fieldOfView = 30f;
+            cam.nearClipPlane = 0.1f;
+            cam.farClipPlane = 60f;
+            cam.enabled = false;
+            camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = false;
+
+            BuildMixing(Group("mixing"));
+            BuildCoating(Group("coating"));
+            BuildPress(Group("rs"));
+            BuildNotch(Group("nd"));
+            BuildStack(Group("stack"));
+            BuildCell(Group("cell"));
+            BuildFinished(Group("finished"));
+            root.gameObject.SetActive(false);
+        }
+
+        /// <summary>화면 칸 크기에 맞춘 그림 (픽셀).</summary>
+        public void Resize(int w, int h)
+        {
+            Ensure();
+            w = Mathf.Clamp(w, 64, 2048);
+            h = Mathf.Clamp(h, 64, 2048);
+            if (target != null && target.width == w && target.height == h) return;
+            ReleaseTarget();
+            target = new RenderTexture(w, h, 24) { antiAliasing = QualitySettings.GetQualityLevel() == 0 ? 4 : 1, name = "작업물" };
+            cam.targetTexture = target;
+            cam.aspect = (float)w / h;
+            cam.enabled = root.gameObject.activeSelf;
+        }
+
+        void ReleaseTarget()
+        {
+            if (target == null) return;
+            if (cam != null) cam.targetTexture = null;
+            target.Release();
+            FactoryLine.Kill(target);
+            target = null;
+        }
+
+        void OnDestroy()
+        {
+            ReleaseTarget();
+            foreach (var m in new[] { upper, lower, bagUp, bagLow, fUp, fLow }) m?.Dispose();
+        }
+
+        static string GroupOf(string stepId)
+        {
+            switch (DetailCatalog.KindOf(stepId))
+            {
+                case "lami_stack":
+                case "azs": return "stack";
+                case "pkg":
+                case "filling":
+                case "formation":
+                case "aging_degassing": return "cell";
+                default: return DetailCatalog.KindOf(stepId);
+            }
+        }
+
+        bool Switch(string group)
+        {
+            if (shownGroup == group) return false;
+            foreach (var kv in groups) kv.Value.gameObject.SetActive(kv.Key == group);
+            shownGroup = group;
+            return true;
+        }
+
+        /// <summary>장면을 그린다. dt는 배속·일시정지가 반영된 시간.</summary>
+        public void Show(WorkpieceState s, WorkpieceSpec w, string stepId, string tag, float t, VisualParams v, float dt)
+        {
+            LabelsOnRight = false;
+            Ensure();
+            State = s;
+            Clock += dt;
+            Labels.Clear();
+            bool cut = Switch(GroupOf(stepId));
+            if (lastStep != stepId) { cut = true; lastStep = stepId; }
+            bool cat = !stepId.StartsWith("anode");
+            switch (DetailCatalog.KindOf(stepId))
+            {
+                case "mixing": DrawMixing(s.Electrode(cat), cat, tag, t, v); break;
+                case "coating": DrawCoating(s.Electrode(cat), w, cat, tag, v); break;
+                case "rs": DrawPress(s.Electrode(cat), w, cat, tag, v); break;
+                case "nd": DrawNotch(s, w, tag, t, v); break;
+                case "lami_stack":
+                case "azs": DrawStack(s, w, stepId == "azs", tag, t, v); break;
+                default: DrawCell(s, w, DetailCatalog.KindOf(stepId), tag, t, v); break;
+            }
+            Aim(PoseOf(stepId, tag, w), cut, Time.unscaledDeltaTime);
+        }
+
+        // ── 카메라 ───────────────────────────────────────
+
+        internal struct Pose
+        {
+            public Vector3 Target;
+            public float Yaw, Pitch, Dist;
+            public Pose(float x, float y, float z, float yaw, float pitch, float dist)
+            {
+                Target = new Vector3(x, y, z);
+                Yaw = yaw;
+                Pitch = pitch;
+                Dist = dist;
+            }
+        }
+
+        Pose pose;
+
+        static Pose PoseOf(string stepId, string tag, WorkpieceSpec w)
+        {
+            float len = w.CellL * CellScale;
+            float sheet = SheetLen(w) * 0.6f;
+            switch (DetailCatalog.KindOf(stepId) + "/" + tag)
+            {
+                case "mixing/feed": return new Pose(0.1f, 1.45f, 0, -18, 24, 8.4f);
+                case "mixing/solvent":
+                case "mixing/stir": return new Pose(0, 1.2f, 0, -18, 24, 7.0f);
+                case "mixing/degas": return new Pose(0, 1.2f, 0, -18, 30, 6.4f);
+                case "mixing/discharge": return new Pose(0.7f, 0.9f, 0, -12, 20, 8.0f);
+                case "coating/unwind": return new Pose(0, 0.9f, 0, -22, 26, 11.5f);
+                case "coating/die": return new Pose(-1.5f, 1.2f, 0, -28, 24, 6.0f);
+                case "coating/dry": return new Pose(0.1f, 1.1f, 0, -20, 24, 6.8f);
+                case "coating/gauge": return new Pose(1.5f, 1.0f, 0, -14, 28, 5.6f);
+                case "coating/rewind": return new Pose(0.2f, 0.9f, 0, -12, 26, 11.5f);
+                case "rs/feed": return new Pose(-0.6f, 1.0f, 0, -18, 24, 9.2f);
+                case "rs/press": return new Pose(-0.4f, 1.0f, 0, -14, 14, 6.0f);
+                case "rs/slit": return new Pose(1.2f, 0.9f, 0, -20, 38, 6.4f);
+                case "rs/rewind": return new Pose(0.4f, 0.9f, 0, 14, 30, 10.2f);
+                case "nd/feed": return new Pose(0, 0.2f, 0.1f, -14, 44, 9.0f);
+                case "nd/notch": return new Pose(-0.4f, 0.2f, 0.2f, -14, 44, 7.0f);
+                case "nd/transfer": return new Pose(0.6f, 0.3f, 0.1f, -14, 40, 9.2f);
+                case "nd/dry": return new Pose(2.0f, 0.5f, 0.1f, -14, 34, 7.6f);
+                case "lami_stack/lami": return new Pose(0, 0.5f, 0, -34, 26, 5.4f + sheet);
+                case "azs/press": return new Pose(0, 0.7f, 0, -30, 20, 5.8f + sheet);
+                case "lami_stack/tab":
+                case "azs/tab": return new Pose(0, 0.6f, 0.2f, -150, 30, 5.2f + sheet);
+                case "lami_stack/stack":
+                case "azs/fold":
+                case "azs/stack": return new Pose(0, 0.95f, 0, -30, 22, 6.6f + sheet);
+                case "pkg/form": return new Pose(0.2f, 0.3f, 0, -30, 36, 4.4f + len);
+                case "pkg/insert": return new Pose(0.2f, 0.7f, 0, -30, 28, 5.0f + len);
+                case "pkg/seal": return new Pose(0.2f, 0.3f, 0, -30, 38, 4.6f + len);
+                case "filling/vacuum":
+                case "filling/inject": return new Pose(0.3f, 0.3f, 0, 24, 40, 4.4f + len);
+                case "filling/wet": return new Pose(0.2f, 0.2f, 0, 14, 52, 4.2f + len);
+                case "formation/load": return new Pose(0.2f, 0.4f, 0, -24, 34, 4.8f + len);
+                case "formation/charge":
+                case "formation/discharge": return new Pose(0.3f, 0.75f, 0, -10, 20, 8.6f);
+                case "aging_degassing/age": return new Pose(0.2f, 0.5f, 0, -28, 28, 5.4f + len);
+                default: return new Pose(0.35f, 0.3f, 0, 20, 36, 4.6f + len);
+            }
+        }
+
+        void Aim(Pose p, bool snap, float dt)
+        {
+            float k = snap ? 1f : 1f - Mathf.Exp(-3.5f * Mathf.Min(dt, 0.1f));
+            pose.Target = Vector3.Lerp(pose.Target, p.Target, k);
+            pose.Yaw = Mathf.LerpAngle(pose.Yaw, p.Yaw, k);
+            pose.Pitch = Mathf.Lerp(pose.Pitch, p.Pitch, k);
+            pose.Dist = Mathf.Lerp(pose.Dist, p.Dist, k);
+            // 칸이 세로로 길면 좌우가 잘리지 않게 물러난다
+            float dist = pose.Dist * Mathf.Max(1f, 1.2f / Mathf.Max(0.3f, cam.aspect));
+            var rot = Quaternion.Euler(pose.Pitch, pose.Yaw + Mathf.Sin(Clock * 0.35f) * 3f, 0f);
+            cam.transform.localRotation = rot;
+            cam.transform.localPosition = pose.Target - rot * Vector3.forward * dist;
+        }
+
+        /// <summary>이름표 자리 (그림 안 0~1 좌표, 왼쪽 아래 원점).</summary>
+        public Vector3 LabelViewport(Vector3 localPos) => cam.WorldToViewportPoint(transform.TransformPoint(localPos));
+    }
+}

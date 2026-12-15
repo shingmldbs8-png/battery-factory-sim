@@ -48,6 +48,20 @@ namespace BatteryFactory.App
         VisualElement viewBar;
         float visualsTimer;
 
+        // 셀이 만들어지는 과정 보기 (08_cell_build_view)
+        WorkpieceView workpiece;
+        WorkpiecePanel workPanel;
+        FinishedCellPanel finished;
+        WorkpieceSpec spec = new WorkpieceSpec();
+        SimulateResponse watchResult;
+        string watchKey;
+        /// <summary>건너뛴 공정이라도 막대 칸을 눌러 왔으면 자세히 보여준다.</summary>
+        string forcedDetail;
+
+        public WorkpieceView Workpiece => workpiece;
+        public WorkpiecePanel WorkPanel => workPanel;
+        public FinishedCellPanel Finished => finished;
+
         public ProductionDirector Director => director;
         public ProductionHud Hud => hud;
         public bool Producing => director != null && !director.Done;
@@ -94,6 +108,7 @@ namespace BatteryFactory.App
 
             line = new GameObject("FactoryLine").AddComponent<FactoryLine>();
             router = gameObject.AddComponent<InputRouter>();
+            workpiece = new GameObject("Workpiece").AddComponent<WorkpieceView>();
         }
 
         void Start()
@@ -104,7 +119,9 @@ namespace BatteryFactory.App
             cam.Bind(router);
             router.IsOverUi = p => UiKit.IsOverUi(doc.rootVisualElement?.panel, p);
             router.OnTap += TapWorld;
-            router.OnResetView += () => { if (!Producing) ExitFocus(false); };
+            router.OnResetView += () => { if (!Producing && !finished.Open) ExitFocus(false); };
+            router.OnDrag += d => { if (finished.Open) finished.Drag(d); };
+            router.OnZoom += (f, _) => { if (finished.Open) finished.Zoom(f); };
             GameSession.Changed += OnSessionChanged;
             SelectStep(GameSession.ChainIds()[0], false);
             ShowTab("condition");
@@ -116,6 +133,7 @@ namespace BatteryFactory.App
 
         void OnSessionChanged()
         {
+            if (finished.Open) CloseFinished(false);
             if (Producing)
             {
                 StopDirector();
@@ -186,6 +204,7 @@ namespace BatteryFactory.App
             learn = new LearnPanel();
             condition.PreviewUpdated += ShowPreviewOnLine;
             condition.WatchRequested += WatchStep;
+            result.FinishedRequested += () => OpenFinished(false);
             AddTab("condition", "조건", condition);
             AddTab("result", "결과", result);
             AddTab("compare", "비교", compare);
@@ -208,7 +227,14 @@ namespace BatteryFactory.App
             hud.SpeedChanged += sp => director?.SetSpeed(sp);
             hud.SkipRequested += () => director?.Skip();
             hud.ModeChanged += SetViewMode;
+            hud.JumpRequested += JumpTo;
+            workPanel = new WorkpiecePanel();
+            lineView.Add(workPanel.Root);
             lineView.Add(hud.Root);
+            finished = new FinishedCellPanel();
+            finished.CloseRequested += () => CloseFinished(true);
+            finished.ReplayRequested += Replay;
+            lineView.Add(finished.Root);
 
             hint.text = GameSession.Level == Levels.Beginner
                 ? "설비를 눌러 조건을 바꾸고, [제작]으로 셀을 만들어 보세요 · 휠: 확대 · 드래그: 이동 · 빈 곳 더블클릭: 처음 시점"
@@ -246,6 +272,7 @@ namespace BatteryFactory.App
         public async void Build()
         {
             if (Producing) StopDirector();
+            if (finished.Open) CloseFinished(false);
             buildButton.SetEnabled(false);
             status.text = "제작 중…";
             try
@@ -266,11 +293,11 @@ namespace BatteryFactory.App
 
         // ── 제작 과정 보기 ────────────────────────────────
 
-        /// <summary>상세 보기로 볼 공정: 체크한 공정, 없으면 지금 고른 공정.</summary>
+        /// <summary>공정 상세로 볼 공정: 기본은 전부, 조건 패널에서 체크를 끈 공정만 짧게 (R-40).</summary>
         HashSet<string> DetailSet()
         {
-            var set = new HashSet<string>(GameSession.DetailSteps);
-            if (set.Count == 0 && selected != null) set.Add(selected.StepId);
+            var set = new HashSet<string>(GameSession.ChainIds());
+            set.RemoveWhere(id => GameSession.BriefSteps.Contains(id) && id != forcedDetail);
             return set;
         }
 
@@ -288,7 +315,17 @@ namespace BatteryFactory.App
             showAllBtn.style.display = DisplayStyle.None;
             hint.style.display = DisplayStyle.None;
             viewBar.style.display = watch ? DisplayStyle.Flex : DisplayStyle.None;
-            hud.Show(watch, watch ? segs.Count : chain.Count);
+            hud.Show(watch, watch
+                ? segs.Select(x => x.Stage.Title).ToList()
+                : chain.Select(DetailCatalog.ShortName).ToList());
+            if (watch)
+            {
+                watchKey = null;
+                RefreshWatchSpec();
+            }
+            else spec = WorkpieceSpec.From(GameSession.LastResult, GameSession.LastResultRequest);
+            workPanel.Show(true, watch || GameSession.ViewMode != ViewMode.Overview);
+            workpiece.Visible = true;
             line.SetAllSpeed(EquipmentAnimator.IdleSpeed);
             director.Start();
             if (startStepIndex > 0)
@@ -302,6 +339,7 @@ namespace BatteryFactory.App
         /// <summary>[작동 과정 보기]: 공정 하나의 세부 단계를 반복 재생 (조건을 바꾸면 바로 반영).</summary>
         public void WatchStep(string stepId)
         {
+            if (finished.Open) CloseFinished(false);
             if (Producing && !watchMode) return;
             if (Producing) StopDirector();
             if (DetailCatalog.For(stepId).Length == 0) return;
@@ -313,7 +351,7 @@ namespace BatteryFactory.App
             GameSession.ViewMode = m;
             UiKit.SelectSegment(viewBar, ProductionHud.ModeId(m));
             // 연출 중에 바꾸면 지금 공정부터 새 방식으로 이어서
-            if (Producing && !watchMode)
+            if (Producing && !watchMode && director.Current != null)
             {
                 int stepIdx = director.Current?.StepIndex ?? 0;
                 float sp = director.Speed;
@@ -324,12 +362,113 @@ namespace BatteryFactory.App
             }
         }
 
+        /// <summary>진행 막대 칸: 그 공정의 상세 첫 단계로 (R-41). 작동 과정 보기에선 그 단계로.</summary>
+        public void JumpTo(int index)
+        {
+            if (!Producing) return;
+            if (watchMode) { director.Jump(index); return; }
+            var chain = GameSession.ChainIds();
+            if (index < 0 || index >= chain.Count) return;
+            int k = director.Segments.FindIndex(x => x.StepIndex == index);
+            if (GameSession.ViewMode == ViewMode.Detail && k >= 0 && director.Segments[k].Stage != null)
+            {
+                director.Jump(k);
+                return;
+            }
+            float sp = director.Speed;
+            GameSession.ViewMode = ViewMode.Detail;
+            UiKit.SelectSegment(viewBar, ProductionHud.ModeId(ViewMode.Detail));
+            forcedDetail = chain[index];
+            director.SegmentChanged -= OnScene;
+            director.Finished -= OnProductionFinished;
+            StartProduction(false, null, index);
+            director.SetSpeed(sp);
+        }
+
+        /// <summary>작동 과정 보기: 조건을 바꾸면 작업물 크기·두께·결함도 바로 바뀌도록 다시 계산 (내장 엔진 수십 ms).</summary>
+        async void RefreshWatchSpec()
+        {
+            var key = Newtonsoft.Json.JsonConvert.SerializeObject(GameSession.Request);
+            if (key == watchKey) return;
+            watchKey = key;
+            try
+            {
+                var req = GameSession.Clone(GameSession.Request);
+                var r = await GameSession.Backend.Simulate(req);
+                if (!watchMode || watchKey != key) return;
+                watchResult = r;
+                spec = WorkpieceSpec.From(r, req);
+            }
+            catch (SimError) { }
+        }
+
+        // ── 완성품 보기 (R-42) ──────────────────────────
+
+        public void OpenFinished(bool afterBuild)
+        {
+            if (GameSession.LastResult == null || Producing) return;
+            if (focused != null) ExitFocus(false);
+            spec = WorkpieceSpec.From(GameSession.LastResult, GameSession.LastResultRequest);
+            workpiece.Visible = true;
+            cam.InputEnabled = false;
+            viewBar.style.display = DisplayStyle.None;
+            hint.style.display = DisplayStyle.None;
+            finished.Show(GameSession.LastResult, spec, afterBuild);
+            status.text = afterBuild ? "셀 완성!" : "완성품 보기";
+        }
+
+        /// <param name="showResult">결과 탭을 연다 (제작 직후 [결과 보기]).</param>
+        public void CloseFinished(bool showResult)
+        {
+            if (!finished.Open) return;
+            finished.Hide();
+            workpiece.Visible = false;
+            cam.InputEnabled = true;
+            viewBar.style.display = DisplayStyle.Flex;
+            hint.style.display = DisplayStyle.Flex;
+            bool pending = GameSession.RevealPending;
+            GameSession.RevealPending = false;
+            buildButton.SetEnabled(true);
+            var r = GameSession.LastResult;
+            status.text = r != null ? $"제작 완료 · 계산 {r.ElapsedMs:F0} ms · 오프라인" : "내장 엔진 · 오프라인";
+            if (showResult && (pending || activeTab != "result")) ShowTab("result");
+            else if (pending && (activeTab == "result" || activeTab == "compare")) ShowTab(activeTab);
+            RefreshNodeWarnings();
+        }
+
+        void Replay()
+        {
+            CloseFinished(false);
+            GameSession.RevealPending = true;
+            buildButton.SetEnabled(false);
+            if (activeTab == "result" || activeTab == "compare") ShowTab(activeTab);
+            StartProduction(false, null);
+        }
+
+        void DrawWorkpiece(Segment seg, VisualParams vp, float hudHeight)
+        {
+            var (stage, t) = WorkpieceTimeline.Locate(seg.StepId, seg.StageIndex, director.SegmentProgress);
+            var stages = DetailCatalog.For(seg.StepId);
+            string tag = stages[stage].Tag;
+            var state = WorkpieceTimeline.At(GameSession.ChainIds(), seg.StepIndex, stage, t);
+            float dt = director.Paused ? 0f : Time.deltaTime * director.Speed;
+            workpiece.Show(state, spec, seg.StepId, tag, t, vp, dt);
+            workPanel.Tick(workpiece, WorkpieceTimeline.NameOf(seg.StepId, tag), WorkpieceTimeline.Readout(state, spec, seg.StepId, tag), hudHeight + 20f);
+            line.SetPassing(seg.StepId, (stage + t) / stages.Length);
+        }
+
         void StopDirector()
         {
             if (director == null) return;
             director.SegmentChanged -= OnScene;
             director.Finished -= OnProductionFinished;
             director = null;
+            watchMode = false;
+            watchResult = null;
+            forcedDetail = null;
+            line.SetPassing(null, 0f);
+            workPanel.Show(false, true);
+            workpiece.Visible = false;
             hud.Hide();
             hint.style.display = DisplayStyle.Flex;
             viewBar.style.display = DisplayStyle.Flex;
@@ -403,12 +542,8 @@ namespace BatteryFactory.App
                 status.text = "내장 엔진 · 오프라인";
                 return;
             }
-            GameSession.RevealPending = false;
-            buildButton.SetEnabled(true);
-            var r = GameSession.LastResult;
-            status.text = r != null ? $"제작 완료 · 계산 {r.ElapsedMs:F0} ms · 오프라인" : "제작 완료";
-            ShowTab("result");
-            RefreshNodeWarnings();
+            // 결과는 완성품 화면의 [결과 보기]를 눌러야 열린다 (IT-22)
+            OpenFinished(true);
         }
 
         /// <summary>리스크가 보통 이상인 공정 이름표를 노랗게 (결과 공개 뒤).</summary>
@@ -459,7 +594,7 @@ namespace BatteryFactory.App
 
         void TapWorld(Vector2 screen)
         {
-            if (Producing && !watchMode) return;
+            if (Producing && !watchMode || finished.Open) return;
             var ray = camComp.ScreenPointToRay(screen);
             if (Physics.Raycast(ray, out var hit, 500f))
             {
@@ -527,6 +662,7 @@ namespace BatteryFactory.App
             float w = root.resolvedStyle.width;
             float sw = side.resolvedStyle.width;
             float inset = layout.Current == ScreenLayout.Landscape && w > 0 && !float.IsNaN(sw) ? Mathf.Clamp01(sw / w) : 0f;
+            if (workPanel.Visible) inset += (1f - inset) * workPanel.Fraction;   // 작업물 화면이 가리는 폭
             float aspect = camComp.aspect;
             if (Mathf.Abs(inset - cam.RightInsetFraction) > 0.01f || Mathf.Abs(aspect - fittedAspect) > 0.01f)
             {
@@ -558,17 +694,21 @@ namespace BatteryFactory.App
                         : null;
                     hud.Tick(director.Progress, director.Remaining, director.Paused, director.Speed,
                         watchMode ? seg.StageIndex : seg.StepIndex, seg.Stage?.Cross, vp, director.SegmentProgress, seg.Stage?.Tag, warning);
+                    DrawWorkpiece(seg, vp, float.IsNaN(hudH) ? 0f : hudH);
                 }
             }
+            finished.Tick(workpiece, Time.deltaTime);
             visualsTimer -= Time.deltaTime;
             if (visualsTimer <= 0f)
             {
                 visualsTimer = 0.25f;
+                if (Producing && watchMode) RefreshWatchSpec();
                 ApplyVisuals();
             }
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 if (Producing) director.Skip();
+                else if (finished.Open) CloseFinished(true);
                 else if (focused != null) ExitFocus(true);
                 else SceneManager.LoadScene(MainMenuController.SceneName);
             }
@@ -599,6 +739,7 @@ namespace BatteryFactory.App
         VisualParams VisualFor(string stepId)
         {
             StepResult sr = null;
+            if (watchMode && watchResult != null) return VisualParams.Current(stepId, watchResult.Steps.FirstOrDefault(x => x.StepId == stepId));
             if (!GameSession.RevealPending) sr = ResultOf(stepId);
             else if (Producing && director.Current != null)
             {

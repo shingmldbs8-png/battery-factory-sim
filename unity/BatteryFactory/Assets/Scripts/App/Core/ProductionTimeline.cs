@@ -43,10 +43,40 @@ namespace BatteryFactory.App
     public static class DetailCatalog
     {
         public const float StageSeconds = 2.5f;
+        /// <summary>변화가 핵심인 단계(혼련·건조·압착·쌓기·함침·충전)는 더 길게.</summary>
+        public const float KeyStageSeconds = 4f;
+
+        static readonly HashSet<string> keyStages = new HashSet<string>
+        {
+            "mixing/stir", "coating/dry", "rs/press", "lami_stack/stack", "azs/stack", "filling/wet", "formation/charge",
+        };
+
+        public static float SecondsOf(string stepId, string tag) =>
+            keyStages.Contains(KindOf(stepId) + "/" + tag) ? KeyStageSeconds : StageSeconds;
 
         /// <summary>공정 id에서 양극/음극 접두어를 뗀 종류 (mixing, coating …).</summary>
         public static string KindOf(string stepId) =>
             stepId != null && stepId.Contains(".") ? stepId.Substring(stepId.IndexOf('.') + 1) : stepId;
+
+        /// <summary>진행 막대 칸에 넣을 짧은 이름.</summary>
+        public static string ShortName(string stepId)
+        {
+            string p = stepId.StartsWith("cathode") ? "양극 " : stepId.StartsWith("anode") ? "음극 " : "";
+            switch (KindOf(stepId))
+            {
+                case "mixing": return p + "믹싱";
+                case "coating": return p + "코팅";
+                case "rs": return p + "압착";
+                case "nd": return "노칭";
+                case "lami_stack": return "적층";
+                case "azs": return "AZS";
+                case "pkg": return "실링";
+                case "filling": return "주액";
+                case "formation": return "충방전";
+                case "aging_degassing": return "에이징";
+            }
+            return stepId;
+        }
 
         static readonly Dictionary<string, DetailStage[]> stages = new Dictionary<string, DetailStage[]>
         {
@@ -149,20 +179,21 @@ namespace BatteryFactory.App
         /// <summary>전체 흐름: 라인 전체 1배속 초.</summary>
         public const float OverviewSeconds = 20f;
 
-        public static List<Segment> Build(IList<string> chain, ViewMode mode, ICollection<string> detailSteps)
+        /// <param name="detailSteps">공정 상세에서 세부 단계로 볼 공정. null이면 전부 (R-40).</param>
+        public static List<Segment> Build(IList<string> chain, ViewMode mode, ICollection<string> detailSteps = null)
         {
             var list = new List<Segment>();
             for (int i = 0; i < chain.Count; i++)
             {
                 var id = chain[i];
                 var stages = DetailCatalog.For(id);
-                if (mode == ViewMode.Detail && detailSteps != null && detailSteps.Contains(id) && stages.Length > 0)
+                if (mode == ViewMode.Detail && (detailSteps == null || detailSteps.Contains(id)) && stages.Length > 0)
                 {
                     for (int k = 0; k < stages.Length; k++)
                         list.Add(new Segment
                         {
                             StepId = id, StepIndex = i, Stage = stages[k], StageIndex = k, StageCount = stages.Length,
-                            Duration = DetailCatalog.StageSeconds,
+                            Duration = DetailCatalog.SecondsOf(id, stages[k].Tag),
                         });
                     continue;
                 }
@@ -184,7 +215,7 @@ namespace BatteryFactory.App
                 list.Add(new Segment
                 {
                     StepId = stepId, StepIndex = stepIndex, Stage = stages[k], StageIndex = k, StageCount = stages.Length,
-                    Duration = DetailCatalog.StageSeconds,
+                    Duration = DetailCatalog.SecondsOf(stepId, stages[k].Tag),
                 });
             return list;
         }

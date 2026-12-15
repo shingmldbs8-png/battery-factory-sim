@@ -24,6 +24,9 @@ namespace BatteryFactory.App
         string builtStacking;
         readonly Dictionary<string, System.Action<VisualParams>> hooks = new Dictionary<string, System.Action<VisualParams>>();
         readonly List<ItemMover> movers = new List<ItemMover>();
+        /// <summary>공정 진행률(0~1)에 맞춰 설비 속 소재를 움직이는 함수. 음수면 평소 모습.</summary>
+        readonly Dictionary<string, System.Action<float>> passes = new Dictionary<string, System.Action<float>>();
+        string passing;
 
         static readonly Color Floor = new Color(0.80f, 0.82f, 0.85f);
         static readonly Color CathodeZone = new Color(0.93f, 0.84f, 0.80f);
@@ -54,6 +57,8 @@ namespace BatteryFactory.App
             Nodes.Clear();
             ZoneLabels.Clear();
             hooks.Clear();
+            passes.Clear();
+            passing = null;
             movers.Clear();
             builtStacking = stackingMethod;
 
@@ -140,6 +145,24 @@ namespace BatteryFactory.App
                 if (a != null) a.Rate = v.Rate;
                 if (hooks.TryGetValue(n.StepId, out var h)) h(v);
             }
+        }
+
+        void Pass(EquipmentNode n, System.Action<float> apply)
+        {
+            passes[n.StepId] = apply;
+            apply(-1f);
+        }
+
+        /// <summary>제작 연출: 이 설비만 속을 열고 소재를 진행률만큼 통과시킨다 (R-39). null이면 모두 평소대로.</summary>
+        public void SetPassing(string stepId, float progress)
+        {
+            if (passing != stepId)
+            {
+                if (passing != null && passes.TryGetValue(passing, out var old)) old(-1f);
+                foreach (var n in Nodes) n.SetOpened(n.StepId == stepId);
+                passing = stepId;
+            }
+            if (stepId != null && passes.TryGetValue(stepId, out var f)) f(Mathf.Clamp01(progress));
         }
 
         public EquipmentAnimator AnimatorOf(string stepId)
@@ -231,7 +254,7 @@ namespace BatteryFactory.App
             var n = Node(id, title, p);
             var a = Anim(n);
             Part(n, PrimitiveType.Cube, new Vector3(0, 0.25f, 0), new Vector3(2.4f, 0.5f, 2.4f), Dark);
-            Part(n, PrimitiveType.Cylinder, new Vector3(0, 1.3f, 0), new Vector3(1.6f, 0.8f, 1.6f), Steel);
+            n.AddCover(Part(n, PrimitiveType.Cylinder, new Vector3(0, 1.3f, 0), new Vector3(1.6f, 0.8f, 1.6f), Steel));
             var slurry = Part(n, PrimitiveType.Cylinder, new Vector3(0, 2.12f, 0), new Vector3(1.45f, 0.02f, 1.45f), Slurry);
             Part(n, PrimitiveType.Cylinder, new Vector3(0, 2.3f, 0), new Vector3(0.6f, 0.25f, 0.6f), Accent);
             a.Add(Part(n, PrimitiveType.Cube, new Vector3(0, 2.7f, 0), new Vector3(1.4f, 0.08f, 0.12f), Dark), MotionKind.Spin, Vector3.up, 360f, 1f, "stir");
@@ -246,7 +269,29 @@ namespace BatteryFactory.App
             // 배출 밸브
             a.Add(Part(n, PrimitiveType.Cube, new Vector3(1.05f, 0.65f, 0), new Vector3(0.3f, 0.3f, 0.3f), Accent), MotionKind.Stroke, Vector3.right, 0.15f, 0.8f, "discharge");
             var sr = slurry.GetComponent<Renderer>();
-            Hook(n, v => n.SetPartColor(sr, Color.Lerp(new Color(0.42f, 0.42f, 0.45f), new Color(0.08f, 0.08f, 0.09f), v.Thickness)));
+            var slurryColor = Slurry;
+            // 속 보기: 가루가 차고 → 슬러리로 바뀌고 → 빠져나감
+            var fill = Part(n, PrimitiveType.Cylinder, new Vector3(0, 0.8f, 0), new Vector3(1.45f, 0.3f, 1.45f), Slurry);
+            var innerBlade = Part(n, PrimitiveType.Cube, new Vector3(0, 1.0f, 0), new Vector3(1.2f, 0.1f, 0.14f), Steel);
+            a.Add(innerBlade, MotionKind.Spin, Vector3.up, 360f, 1f, "stir");
+            var fr = fill.GetComponent<Renderer>();
+            Pass(n, p =>
+            {
+                bool on = p >= 0f;
+                fill.gameObject.SetActive(on);
+                innerBlade.gameObject.SetActive(on);
+                slurry.gameObject.SetActive(!on);
+                if (!on) return;
+                float level = Mathf.Lerp(0.05f, 0.6f, WorkpieceTimeline.Phase(p, 0f, 0.4f)) * (1f - 0.9f * WorkpieceTimeline.Phase(p, 0.8f, 1f));
+                fill.localScale = new Vector3(1.45f, level, 1.45f);
+                fill.localPosition = new Vector3(0, 0.55f + level, 0);
+                n.SetPartColor(fr, Color.Lerp(new Color(0.55f, 0.56f, 0.6f), slurryColor, WorkpieceTimeline.Phase(p, 0.2f, 0.6f)));
+            });
+            Hook(n, v =>
+            {
+                slurryColor = Color.Lerp(new Color(0.42f, 0.42f, 0.45f), new Color(0.08f, 0.08f, 0.09f), v.Thickness);
+                n.SetPartColor(sr, slurryColor);
+            });
         }
 
         void Coater(string id, string title, Vector3 p, Color foil)
@@ -268,7 +313,29 @@ namespace BatteryFactory.App
             }
             // 건조로 (구역 3개 히터)
             var oven = Part(n, PrimitiveType.Cube, new Vector3(0.6f, 0.75f, 0), new Vector3(4.0f, 1.5f, 1.8f), Warm);
-            Part(n, PrimitiveType.Cube, new Vector3(0.6f, 1.6f, 0), new Vector3(4.0f, 0.2f, 1.2f), Dark);
+            n.AddCover(oven);
+            n.AddCover(Part(n, PrimitiveType.Cube, new Vector3(0.6f, 1.6f, 0), new Vector3(4.0f, 0.2f, 1.2f), Dark));
+            // 속 보기: 젖은 코팅이 오븐을 지나며 얇고 밝은 마른 코팅으로
+            var wetCoat = Part(n, PrimitiveType.Cube, new Vector3(-1.2f, 1.1f, 0), new Vector3(1f, 0.1f, 1.1f), Slurry);
+            var dryCoat = Part(n, PrimitiveType.Cube, new Vector3(1.5f, 1.08f, 0), new Vector3(1f, 0.06f, 1.1f), new Color(0.38f, 0.39f, 0.42f));
+            float coatH = 0.06f, coatP = -1f;
+            void LayCoat()
+            {
+                bool on = coatP >= 0f;
+                coat.gameObject.SetActive(!on);
+                float lead = Mathf.Lerp(-1.75f, 3.5f, WorkpieceTimeline.Phase(coatP, 0.15f, 0.9f));
+                void Lay(Transform t, float x0, float x1, float h)
+                {
+                    bool show = on && x1 - x0 > 0.01f;
+                    t.gameObject.SetActive(show);
+                    if (!show) return;
+                    t.localScale = new Vector3(x1 - x0, h, 1.1f);
+                    t.localPosition = new Vector3((x0 + x1) * 0.5f, 1.035f + h * 0.5f, 0);
+                }
+                Lay(wetCoat, -1.75f, Mathf.Min(lead, 1.0f), coatH * 1.9f);
+                Lay(dryCoat, 1.0f, lead, coatH);
+            }
+            Pass(n, p => { coatP = p; LayCoat(); });
             var heaters = new List<Motion>();
             for (int z = 0; z < 3; z++)
             {
@@ -288,6 +355,8 @@ namespace BatteryFactory.App
                 coat.localScale = new Vector3(5.5f, Mathf.Lerp(0.02f, 0.16f, v.Thickness), 1.1f);
                 coat.localPosition = new Vector3(0.85f, 1.035f + coat.localScale.y * 0.5f, 0);
                 foreach (var h in heaters) h.On = HeatColor(v.Heat);
+                coatH = coat.localScale.y;
+                LayCoat();
                 n.SetPartColor(or, Color.Lerp(new Color(0.95f, 0.70f, 0.40f), new Color(0.90f, 0.40f, 0.25f), v.Heat));
                 // 갈라짐 리스크가 보통 이상이면 코팅층을 얼룩지게
                 n.SetPartColor(coat.GetComponent<Renderer>(), v.ShowDefect && v.RiskId == "coating_crack" ? new Color(0.45f, 0.2f, 0.15f) : Slurry);
@@ -307,6 +376,18 @@ namespace BatteryFactory.App
             // 압착 전(두꺼움)·후(얇음) 전극
             Part(n, PrimitiveType.Cube, new Vector3(-1.5f, 1.6f, 0), new Vector3(1.2f, 0.09f, 1.4f), foil);
             var after = Part(n, PrimitiveType.Cube, new Vector3(0.25f, 1.6f, 0), new Vector3(1.0f, 0.05f, 1.4f), foil);
+            // 속 보기: 두꺼운 조각이 롤을 지나며 얇아짐
+            var patch = Part(n, PrimitiveType.Cube, new Vector3(-1.5f, 1.7f, 0), new Vector3(0.6f, 0.2f, 1.3f), Slurry);
+            float pressed = 0.06f;
+            Pass(n, p =>
+            {
+                patch.gameObject.SetActive(p >= 0f && p < 0.98f);
+                if (p < 0f) return;
+                float x = Mathf.Lerp(-2.0f, 2.1f, p);
+                float h = Mathf.Lerp(0.24f, pressed, WorkpieceTimeline.Phase(x, -0.9f, -0.4f));
+                patch.localScale = new Vector3(Mathf.Lerp(0.6f, 0.85f, WorkpieceTimeline.Phase(x, -0.9f, -0.4f)), h, 1.3f);
+                patch.localPosition = new Vector3(x, Mathf.Lerp(1.62f, 1.2f, WorkpieceTimeline.Phase(x, 0.4f, 1.6f)) + h * 0.5f, 0);
+            });
             // 슬리터 (칼날 원판)
             Part(n, PrimitiveType.Cube, new Vector3(1.3f, 0.4f, 0), new Vector3(1.2f, 0.8f, 1.6f), Dark);
             var blades = new List<Renderer>();
@@ -324,6 +405,7 @@ namespace BatteryFactory.App
                 um.BasePos = upper.localPosition;
                 frame.localPosition = new Vector3(-0.6f, 2.6f + gap, 0);
                 after.localScale = new Vector3(1.0f, Mathf.Lerp(0.035f, 0.08f, v.Gap), 1.4f);
+                pressed = after.localScale.y + 0.03f;
                 foreach (var r in blades) n.SetPartColor(r, Color.Lerp(Steel, new Color(0.55f, 0.35f, 0.2f), v.Wear));
             });
         }
@@ -345,7 +427,21 @@ namespace BatteryFactory.App
             // 낱장 이송 그리퍼
             a.Add(Part(n, PrimitiveType.Cube, new Vector3(0.5f, 1.35f, 0), new Vector3(0.3f, 0.15f, 0.5f), Warm), MotionKind.Stroke, Vector3.right, 0.6f, 1.0f, "transfer");
             // 진공건조기
-            Part(n, PrimitiveType.Cylinder, new Vector3(0, 0.6f, -2.2f), new Vector3(1.0f, 0.6f, 1.0f), Steel);
+            n.AddCover(Part(n, PrimitiveType.Cylinder, new Vector3(0, 0.6f, -2.2f), new Vector3(1.0f, 0.6f, 1.0f), Steel));
+            // 속 보기: 시트 → 탭 달린 낱장 → 진공건조기
+            var sheet = Part(n, PrimitiveType.Cube, new Vector3(0, 1.07f, 0), new Vector3(0.6f, 0.05f, 0.6f), Slurry);
+            var tab = Part(n, PrimitiveType.Cube, new Vector3(0, 1.07f, 0.35f), new Vector3(0.15f, 0.02f, 0.2f), CathodeFoil);
+            Pass(n, p =>
+            {
+                sheet.gameObject.SetActive(p >= 0f);
+                tab.gameObject.SetActive(p > 0.45f);
+                if (p < 0f) return;
+                var pos = p < 0.7f
+                    ? new Vector3(Mathf.Lerp(-0.6f, 0.6f, p / 0.7f), 1.07f, 0)
+                    : Vector3.Lerp(new Vector3(0.6f, 1.07f, 0), new Vector3(0, 0.75f, -2.2f), WorkpieceTimeline.Phase(p, 0.7f, 0.85f));
+                sheet.localPosition = pos;
+                tab.localPosition = pos + new Vector3(0, 0, 0.35f);
+            });
             var lamp = a.AddBlink(Part(n, PrimitiveType.Cube, new Vector3(0, 1.25f, -2.2f), new Vector3(0.3f, 0.1f, 0.3f), LampOff), LampOff, HeatColor(0.5f), 0.7f, "dry");
             Hook(n, v =>
             {
@@ -391,15 +487,28 @@ namespace BatteryFactory.App
                 a.Add(Part(n, PrimitiveType.Cube, new Vector3(0, 2.2f, 0), new Vector3(0.3f, 0.3f, 1.8f), Accent), MotionKind.Stroke, Vector3.down, 0.7f, 0.9f, "stack");
                 heatPart = r1.GetComponent<Renderer>();
             }
+            // 속 보기: 진행률만큼만 쌓여 있음
+            int layers = VisualParams.MaxVisibleLayers;
+            float stackP = -1f;
+            int Shown() => stackP < 0f ? layers : Mathf.Max(1, Mathf.CeilToInt(layers * WorkpieceTimeline.Phase(stackP, 0.1f, 0.75f)));
+            Pass(n, p =>
+            {
+                stackP = p;
+                for (int i = 0; i < sheets.Count; i++) sheets[i].gameObject.SetActive(i < Shown());
+                float top = 0.86f + Shown() * 0.07f;
+                tabA.localPosition = new Vector3(-0.3f, top, 0.8f);
+                tabB.localPosition = new Vector3(0.3f, top, 0.8f);
+            });
             Hook(n, v =>
             {
+                layers = v.Layers;
                 for (int i = 0; i < sheets.Count; i++)
                 {
-                    sheets[i].gameObject.SetActive(i < v.Layers);
+                    sheets[i].gameObject.SetActive(i < Shown());
                     float off = i % 2 == 1 ? (i % 4 == 1 ? 1f : -1f) * v.Misalign * 0.18f : 0f;
                     sheets[i].localPosition = new Vector3(off, 0.86f + i * 0.07f, 0);
                 }
-                float top = 0.86f + v.Layers * 0.07f;
+                float top = 0.86f + Shown() * 0.07f;
                 tabA.localPosition = new Vector3(-0.3f, top, 0.8f);
                 tabB.localPosition = new Vector3(0.3f, top, 0.8f);
                 n.SetPartColor(heatPart, HeatColor(v.Heat));
@@ -411,7 +520,14 @@ namespace BatteryFactory.App
             var n = Node(id, title, p);
             var a = Anim(n);
             Part(n, PrimitiveType.Cube, new Vector3(0, 0.45f, 0), new Vector3(2.0f, 0.9f, 2.2f), Dark);
-            Part(n, PrimitiveType.Cube, new Vector3(0, 1.0f, 0), new Vector3(1.2f, 0.1f, 1.5f), PouchColor);
+            var pouch = Part(n, PrimitiveType.Cube, new Vector3(0, 1.0f, 0), new Vector3(1.2f, 0.1f, 1.5f), PouchColor);
+            // 속 보기: 얇은 필름 → 스택이 들어가 두꺼워짐
+            Pass(n, p =>
+            {
+                float h = p < 0f ? 0.1f : Mathf.Lerp(0.03f, 0.17f, WorkpieceTimeline.Phase(p, 0.35f, 0.65f));
+                pouch.localScale = new Vector3(1.2f, h, 1.5f);
+                pouch.localPosition = new Vector3(0, 0.95f + h * 0.5f, 0);
+            });
             // 컵 성형 펀치, 스택 넣기, 실링 바
             a.Add(Part(n, PrimitiveType.Cube, new Vector3(-0.3f, 1.35f, 0), new Vector3(0.5f, 0.2f, 0.7f), Steel), MotionKind.Stroke, Vector3.down, 0.25f, 0.8f, "form");
             a.Add(Part(n, PrimitiveType.Cube, new Vector3(0, 1.12f, -1.2f), new Vector3(0.6f, 0.12f, 0.7f), Dark), MotionKind.Stroke, Vector3.forward, 1.1f, 1.2f, "insert");
@@ -440,12 +556,20 @@ namespace BatteryFactory.App
             // 주액량 게이지
             Part(n, PrimitiveType.Cube, new Vector3(1.05f, 1.2f, -0.6f), new Vector3(0.1f, 0.8f, 0.2f), LampOff);
             var gauge = Part(n, PrimitiveType.Cube, new Vector3(1.08f, 0.85f, -0.6f), new Vector3(0.1f, 0.4f, 0.16f), Blue);
+            // 속 보기: 넣는 만큼 게이지가 줄어듦
+            float full = 0.4f, fillP = -1f;
+            void LayGauge()
+            {
+                float h = Mathf.Max(0.02f, full * (1f - 0.9f * WorkpieceTimeline.Phase(fillP, 0.33f, 0.66f)));
+                gauge.localScale = new Vector3(0.1f, h, 0.16f);
+                gauge.localPosition = new Vector3(1.08f, 0.81f + h * 0.5f, -0.6f);
+            }
+            Pass(n, p => { fillP = p; LayGauge(); });
             Hook(n, v =>
             {
                 a.Rate = v.Rate;
-                float h = Mathf.Lerp(0.1f, 0.78f, v.Fill);
-                gauge.localScale = new Vector3(0.1f, h, 0.16f);
-                gauge.localPosition = new Vector3(1.08f, 0.81f + h * 0.5f, -0.6f);
+                full = Mathf.Lerp(0.1f, 0.78f, v.Fill);
+                LayGauge();
             });
         }
 
@@ -454,6 +578,21 @@ namespace BatteryFactory.App
             var n = Node(id, title, p);
             var a = Anim(n);
             var cab = Part(n, PrimitiveType.Cube, new Vector3(0, 1.3f, 0), new Vector3(2.2f, 2.6f, 1.6f), Dark);
+            n.AddCover(cab);
+            // 속 보기: 선반에 꽂힌 셀이 충전되며 색이 바뀜
+            var cells = new List<Transform>();
+            for (int r = 0; r < 3; r++)
+            for (int c = 0; c < 3; c++)
+                cells.Add(Part(n, PrimitiveType.Cube, new Vector3(-0.6f + c * 0.6f, 0.4f + r * 0.75f, 0), new Vector3(0.12f, 0.5f, 0.9f), PouchColor));
+            Pass(n, p =>
+            {
+                for (int i = 0; i < cells.Count; i++)
+                {
+                    cells[i].gameObject.SetActive(p >= 0f && p * 3.2f > (float)i / cells.Count);
+                    float charged = WorkpieceTimeline.Phase(p, 0.3f, 0.6f) - 0.8f * WorkpieceTimeline.Phase(p, 0.7f, 1f);
+                    if (p >= 0f) n.SetPartColor(cells[i].GetComponent<Renderer>(), Color.Lerp(PouchColor, Green, 0.6f * charged));
+                }
+            });
             // 충전(초록) 두 줄 · 방전(파랑) 한 줄 표시등
             for (int r = 0; r < 3; r++)
             for (int c = 0; c < 3; c++)
@@ -482,8 +621,26 @@ namespace BatteryFactory.App
         {
             var n = Node(id, title, p);
             var a = Anim(n);
-            Part(n, PrimitiveType.Cube, new Vector3(0, 1.1f, 0), new Vector3(2.4f, 2.2f, 2.0f), new Color(0.55f, 0.50f, 0.70f));
-            Part(n, PrimitiveType.Cube, new Vector3(0, 1.1f, -1.02f), new Vector3(1.6f, 1.6f, 0.05f), new Color(0.75f, 0.85f, 0.95f));
+            n.AddCover(Part(n, PrimitiveType.Cube, new Vector3(0, 1.1f, 0), new Vector3(2.4f, 2.2f, 2.0f), new Color(0.55f, 0.50f, 0.70f)));
+            n.AddCover(Part(n, PrimitiveType.Cube, new Vector3(0, 1.1f, -1.02f), new Vector3(1.6f, 1.6f, 0.05f), new Color(0.75f, 0.85f, 0.95f)));
+            // 속 보기: 선반의 셀들, 그중 하나가 나와 디개싱으로
+            var rack = new List<Transform>();
+            for (int r = 0; r < 3; r++)
+            {
+                rack.Add(Part(n, PrimitiveType.Cube, new Vector3(0, 0.4f + r * 0.6f, 0), new Vector3(2.0f, 0.04f, 1.6f), Steel));
+                for (int c = 0; c < 3; c++)
+                    rack.Add(Part(n, PrimitiveType.Cube, new Vector3(-0.65f + c * 0.65f, 0.49f + r * 0.6f, 0), new Vector3(0.5f, 0.12f, 0.8f), PouchColor));
+            }
+            var moving = rack[7];   // 가운데 선반 오른쪽 셀
+            var home = moving.localPosition;
+            Pass(n, p =>
+            {
+                foreach (var r in rack) r.gameObject.SetActive(p >= 0f);
+                float q = WorkpieceTimeline.Phase(p, 0.33f, 0.5f);
+                moving.localPosition = Vector3.Lerp(home, new Vector3(1.5f, 1.15f, 0.2f), q);
+                float flat = WorkpieceTimeline.Phase(p, 0.45f, 0.66f);
+                moving.localScale = new Vector3(0.5f, p < 0f ? 0.12f : Mathf.Lerp(0.16f, 0.09f, flat), 0.8f);
+            });
             var lamps = new List<Motion>();
             for (int i = 0; i < 4; i++)
             {

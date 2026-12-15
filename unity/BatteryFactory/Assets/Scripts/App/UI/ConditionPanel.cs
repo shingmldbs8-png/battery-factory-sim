@@ -90,11 +90,11 @@ namespace BatteryFactory.App
                 var row = UiKit.Box("row", "watch-row");
                 var id = step.Id;
                 row.Add(UiKit.Button("▶ 작동 과정 보기", () => WatchRequested?.Invoke(id), "btn-watch"));
-                var toggle = new Toggle("제작 때 이 공정 자세히 보기") { value = GameSession.DetailSteps.Contains(id) };
+                var toggle = new Toggle("제작 때 이 공정 자세히 보기") { value = !GameSession.BriefSteps.Contains(id) };
                 toggle.AddToClassList("detail-toggle");
                 toggle.RegisterValueChangedCallback(e =>
                 {
-                    if (e.newValue) GameSession.DetailSteps.Add(id); else GameSession.DetailSteps.Remove(id);
+                    if (e.newValue) GameSession.BriefSteps.Remove(id); else GameSession.BriefSteps.Add(id);
                     DetailStepsChanged?.Invoke();
                 });
                 row.Add(toggle);

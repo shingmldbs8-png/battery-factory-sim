@@ -14,12 +14,14 @@ namespace BatteryFactory.App
         readonly CrossSectionView cross;
         readonly Button pauseBtn, skipBtn;
         readonly Dictionary<float, Button> speedBtns = new Dictionary<float, Button>();
-        int tickCount = -1;
+        string tickKey;
 
         public event Action PauseToggled;
         public event Action<float> SpeedChanged;
         public event Action SkipRequested;
         public event Action<ViewMode> ModeChanged;
+        /// <summary>진행 막대 칸을 눌렀을 때 (공정 번호, 작동 과정 보기에선 단계 번호).</summary>
+        public event Action<int> JumpRequested;
 
         public ProductionHud()
         {
@@ -55,11 +57,10 @@ namespace BatteryFactory.App
 
             var bar = UiKit.Box("prod-bar");
             fill = UiKit.Box("prod-fill");
-            ticks = UiKit.Box("prod-ticks");
-            ticks.pickingMode = PickingMode.Ignore;
             bar.Add(fill);
-            bar.Add(ticks);
             Root.Add(bar);
+            ticks = UiKit.Box("prod-ticks");
+            Root.Add(ticks);
 
             var controls = UiKit.Box("prod-controls");
             pauseBtn = UiKit.Button("일시정지", () => PauseToggled?.Invoke(), "btn");
@@ -74,7 +75,7 @@ namespace BatteryFactory.App
             timeLeft = UiKit.Label("", "prod-time");
             controls.Add(timeLeft);
             controls.Add(UiKit.Box("spacer"));
-            skipBtn = UiKit.Button("건너뛰고 결과 보기 »", () => SkipRequested?.Invoke(), "btn", "btn-primary");
+            skipBtn = UiKit.Button("건너뛰고 완성품 보기 »", () => SkipRequested?.Invoke(), "btn", "btn-primary");
             controls.Add(skipBtn);
             Root.Add(controls);
         }
@@ -109,29 +110,30 @@ namespace BatteryFactory.App
             }, ModeId(GameSession.ViewMode), onSelect);
 
         /// <param name="watch">작동 과정 보기(반복 재생)면 true: 건너뛰기 대신 닫기.</param>
-        public void Show(bool watch, int stepCount)
+        /// <param name="names">진행 막대 칸 이름 (공정 또는 세부 단계).</param>
+        public void Show(bool watch, IList<string> names)
         {
             Root.style.display = DisplayStyle.Flex;
-            skipBtn.text = watch ? "닫기" : "건너뛰고 결과 보기 »";
+            skipBtn.text = watch ? "닫기" : "건너뛰고 완성품 보기 »";
             modeHost.style.display = watch ? DisplayStyle.None : DisplayStyle.Flex;
             UiKit.SelectSegment(modeHost, ModeId(GameSession.ViewMode));
-            BuildTicks(stepCount);
+            BuildTicks(names);
         }
 
         public void Hide() => Root.style.display = DisplayStyle.None;
 
         public bool Visible => Root.style.display == DisplayStyle.Flex;
 
-        void BuildTicks(int n)
+        void BuildTicks(IList<string> names)
         {
-            if (n == tickCount) return;
-            tickCount = n;
+            var key = string.Join("|", names);
+            if (key == tickKey) return;
+            tickKey = key;
             ticks.Clear();
-            for (int i = 0; i < n; i++)
+            for (int i = 0; i < names.Count; i++)
             {
-                var t = UiKit.Box("prod-tick");
-                t.pickingMode = PickingMode.Ignore;
-                ticks.Add(t);
+                int index = i;
+                ticks.Add(UiKit.Button(names[i], () => JumpRequested?.Invoke(index), "prod-tick"));
             }
         }
 

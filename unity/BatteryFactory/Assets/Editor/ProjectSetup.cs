@@ -24,6 +24,7 @@ public static class ProjectSetup
         SetupQuality(pc, mobile);
         var panel = SetupPanelSettings();
         var bloom = SetupVolumeProfile();
+        SetupWorkpieceMaterials();
         CreateMainMenuScene(panel);
         CreateFactoryScene(panel, bloom);
         SetupBuildAndPlayer();
@@ -151,6 +152,44 @@ public static class ProjectSetup
         ps.match = 0.5f;
         EditorUtility.SetDirty(ps);
         return ps;
+    }
+
+    // ── 작업물 재질 (08_cell_build_view): 반투명·양면 변형이 빌드에 남도록 에셋으로 만든다 ──
+
+    [MenuItem("BatteryFactory/작업물 재질 만들기")]
+    public static void SetupWorkpieceMaterials()
+    {
+        MakeLit("WorkSolid", transparent: false, twoSided: false);
+        MakeLit("WorkGlass", transparent: true, twoSided: false);
+        MakeLit("WorkFilm", transparent: false, twoSided: true);
+        MakeLit("WorkFilmGlass", transparent: true, twoSided: true);
+        AssetDatabase.SaveAssets();
+    }
+
+    static void MakeLit(string name, bool transparent, bool twoSided)
+    {
+        const string dir = "Assets/Resources/Materials";
+        Directory.CreateDirectory(dir);
+        var path = $"{dir}/{name}.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (m == null)
+        {
+            m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            AssetDatabase.CreateAsset(m, path);
+        }
+        m.SetFloat("_Cull", twoSided ? 0f : 2f);
+        m.doubleSidedGI = twoSided;
+        m.SetFloat("_Surface", transparent ? 1f : 0f);
+        m.SetFloat("_Blend", 0f);
+        m.SetFloat("_SrcBlend", (float)(transparent ? BlendMode.SrcAlpha : BlendMode.One));
+        m.SetFloat("_DstBlend", (float)(transparent ? BlendMode.OneMinusSrcAlpha : BlendMode.Zero));
+        m.SetFloat("_SrcBlendAlpha", 1f);
+        m.SetFloat("_DstBlendAlpha", (float)(transparent ? BlendMode.OneMinusSrcAlpha : BlendMode.Zero));
+        m.SetFloat("_ZWrite", transparent ? 0f : 1f);
+        if (transparent) m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); else m.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        m.SetOverrideTag("RenderType", transparent ? "Transparent" : "Opaque");
+        m.renderQueue = (int)(transparent ? RenderQueue.Transparent : RenderQueue.Geometry);
+        EditorUtility.SetDirty(m);
     }
 
     static VolumeProfile SetupVolumeProfile()

@@ -165,7 +165,7 @@ namespace BatteryFactory.App.Tests
             Assert.AreEqual(11 + stages.Length, detail.Count);
             var coat = detail.Where(x => x.StepId == "cathode.coating").ToList();
             CollectionAssert.AreEqual(stages.Select(x => x.Tag).ToList(), coat.Select(x => x.Stage.Tag).ToList());
-            Assert.IsTrue(coat.All(x => x.StageCount == stages.Length && Mathf.Approximately(x.Duration, DetailCatalog.StageSeconds)));
+            Assert.IsTrue(coat.All(x => x.StageCount == stages.Length && Mathf.Approximately(x.Duration, DetailCatalog.SecondsOf(x.StepId, x.Stage.Tag))));
 
             foreach (var id in chain.Concat(new[] { "azs" }))
             {
