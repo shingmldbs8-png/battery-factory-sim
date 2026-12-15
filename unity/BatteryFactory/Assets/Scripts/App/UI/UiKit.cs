@@ -86,15 +86,16 @@ namespace BatteryFactory.App
         // ── 한글 글꼴 ──────────────────────────────────
 
         static FontAsset korean;
-        static bool fontTried;
+        static bool fontMissing;
 
         /// <summary>OS에 설치된 한글 글꼴로 동적 FontAsset을 만든다 (글꼴 파일을 배포하지 않음).
         /// WebGL은 시스템 글꼴이 없어 3단계에서 오픈 라이선스 글꼴을 넣어야 함 (확인 필요).</summary>
         public static void ApplyKoreanFont(VisualElement root)
         {
-            if (!fontTried)
+            // 에디터에서 플레이를 껐다 켜면 static은 남고 실행 중 만든 글꼴만 파괴된다.
+            // 그래서 "만들었음" 표시가 아니라 글꼴이 살아 있는지로 판단한다 (안 그러면 영문·숫자가 사라짐)
+            if (korean == null && !fontMissing)
             {
-                fontTried = true;
                 foreach (var family in new[] { "Malgun Gothic", "맑은 고딕", "Noto Sans CJK KR", "Noto Sans KR", "Apple SD Gothic Neo", "NanumGothic" })
                 {
                     try
@@ -104,7 +105,8 @@ namespace BatteryFactory.App
                     }
                     catch (Exception) { korean = null; }
                 }
-                if (korean == null) Debug.LogWarning("한글 시스템 글꼴을 찾지 못했습니다. 기본 글꼴로 표시합니다");
+                fontMissing = korean == null;
+                if (fontMissing) Debug.LogWarning("한글 시스템 글꼴을 찾지 못했습니다. 기본 글꼴로 표시합니다");
             }
             if (korean != null) root.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromSDFFont(korean));
         }
