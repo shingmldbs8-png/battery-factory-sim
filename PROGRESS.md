@@ -75,7 +75,7 @@
   - 테스트: EditMode 49개 통과, pytest 190개 통과 (PyBaMM이 필요한 `test_health` 1개와 slow 6개는 이 PC에 PyBaMM이 없어 못 돌림 → 클라우드에서 확인)
   - 골든 벡터는 PC에서 `uv run --no-project --with numpy==2.5.5 python -m sim.tools.export_golden`으로 만들 수 있음 (변경 전 재생성 결과가 기존 파일과 오차 0)
 
-- 2026-12-15 **양극재 선택(NMC811 ↔ LFP) 설계안** `docs/design/09_cathode_material.md` 작성 (**승인 대기**): PyBaMM Prada2013의 양극 값만 사용, LFP 전용 계산표 추가, 성능 신뢰도 최대 medium. 구현 첫 단계는 클라우드에서 LFP DFN 60점 시험(G0)
+- 2026-12-15 **양극재 선택(NMC811 ↔ LFP) 설계** `docs/design/09_cathode_material.md` (**승인됨**, G0 실행 전): PyBaMM Prada2013의 양극 값만 사용, LFP 전용 계산표 추가, 성능 신뢰도 최대 medium. 구현 첫 단계는 클라우드에서 LFP DFN 60점 시험(G0)
 
 ### 07 제작 과정 보기 테스트 결과 (EditMode 38개 통과)
 
@@ -129,7 +129,7 @@
 1. (선택) 계산표 2C 오차 개선: 입자 반경 축을 5 → 8점으로 늘려 재생성 (약 1.5시간, 클라우드). 남은 오차는 반경 축 사이 과소평가가 원인
 2. `prompts/03_content.md` (학습 콘텐츠, 클라우드) — `/content/{process}`는 지금 404 `content_not_ready`
 3. `prompts/05_formats.md` (각형 → 원통형)
-4. 양극재 선택: `docs/design/09_cathode_material.md` 승인 후 G0부터 (05_formats와 같은 파일을 고치므로 동시에 하지 않음)
+4. 양극재 선택: G0 시험 `python -m sim.tools.probe_lfp` (PyBaMM 필요, 스크립트 준비 완료) → 통과하면 09 설계 9.6 순서대로 (05_formats와 같은 파일을 고치므로 동시에 하지 않음)
 
 ## 막힌 것·확인 필요
 - TS-10(포메이션 C-rate↑ → ICE↓)은 논문마다 결론이 달라 trend + "확인 필요"
@@ -163,6 +163,6 @@
 ## 다음 세션 시작 명령
 - 클라우드: "prompts/03_content.md 진행해줘"
 - 05_formats: `docs/design/06_formats.md` 승인 후 구현 시작 ("06_formats 설계 승인, 구현 진행해줘"). PC에서 하려면 Python 3.12 + numpy 환경 필요
-- 양극재 선택(클라우드): "09_cathode_material 설계 승인, G0부터 진행해줘"
+- 양극재 선택(클라우드): "09_cathode_material G0 시험 돌리고 이어서 진행해줘"
 - 집 PC: 화면 확인 뒤 고칠 점을 말해주면 이어서 수정
 - 엔진 확인(PC 선택): `python -m venv .venv` → `pip install -r sim/requirements.txt` → `pytest -q -m "not slow"` / 개발 서버 `uvicorn sim.app:app --reload`
