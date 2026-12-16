@@ -99,10 +99,10 @@ namespace BatteryFactory.App
             Save();
         }
 
-        /// <summary>라미·스택과 AZS가 같이 가진 입력 (sim/process/stacking.py StackBase.common_specs).</summary>
+        /// <summary>적층 세 방식이 같이 가진 입력 (sim/process/stacking.py StackBase.common_specs).</summary>
         static readonly HashSet<string> SharedStackInputs = new HashSet<string> { "n_layers", "align_tol_mm" };
 
-        static bool IsStackStep(string id) => id == "lami_stack" || id == "azs";
+        static bool IsStackStep(string id) => Array.IndexOf(ProcessCatalog.Methods, id) >= 0;
 
         /// <summary>제작 연출 중: 결과는 계산됐지만 아직 보여주지 않음 (IT-16).</summary>
         public static bool RevealPending;
@@ -172,16 +172,8 @@ namespace BatteryFactory.App
             return stepsCache;
         }
 
-        /// <summary>현재 적층 방식의 공정 순서 (steps.json chains).</summary>
-        public static List<string> ChainIds()
-        {
-            var assembly = Request.StackingMethod == "azs" ? "azs" : "lami_stack";
-            return new List<string>
-            {
-                "cathode.mixing", "cathode.coating", "cathode.rs", "anode.mixing", "anode.coating", "anode.rs",
-                "nd", assembly, "pkg", "filling", "formation", "aging_degassing",
-            };
-        }
+        /// <summary>현재 적층 방식의 엔진 공정 순서 (화면 공정은 ProcessCatalog).</summary>
+        public static List<string> ChainIds() => ProcessCatalog.Steps().Select(x => x.EngineId).Distinct().ToList();
 
         public static async Task<SimulateResponse> Simulate()
         {

@@ -60,7 +60,7 @@ namespace BatteryFactory.App
                 : v is string t ? ChoiceName(t)
                 : Convert.ToDouble(v, CultureInfo.InvariantCulture).ToString("0.###", CultureInfo.InvariantCulture);
             string unit = string.IsNullOrEmpty(spec?.Unit) ? "" : " " + spec.Unit;
-            return $"{DetailCatalog.ShortName(c.Step)} · {spec?.Label ?? c.Input}: {V(c.A)} → {V(c.B)}{unit}";
+            return $"{ProcessCatalog.NameOf(c.Step, c.Input)} · {spec?.Label ?? c.Input}: {V(c.A)} → {V(c.B)}{unit}";
         }
 
         public static string Arrow(string direction)
@@ -100,6 +100,18 @@ namespace BatteryFactory.App
             string fmt = a >= 1000 ? "N0" : a >= 100 ? "F1" : a >= 10 ? "F2" : a >= 1 ? "F2" : "F3";
             return v.ToString(fmt, CultureInfo.InvariantCulture);
         }
+
+        /// <summary>결과값 하나를 화면 글로: 등급은 A·B·C, 세는 단위(장·개)는 정수로, 나머지는 유효숫자에 맞춰.</summary>
+        public static string Value(BatteryFactory.Sim.Metric m, string output = null)
+        {
+            if (output == "grade") return m.Value >= 2.5 ? "A" : m.Value >= 1.5 ? "B" : "C";
+            string n = m.Unit == "장" || m.Unit == "개" ? m.Value.ToString("F0", CultureInfo.InvariantCulture) : Num(m.Value);
+            return $"{n} {m.Unit}".Trim();
+        }
+
+        /// <summary>결과 이름. 등급은 글자로 보여주므로 숫자 풀이를 뺀다.</summary>
+        public static string OutputLabel(string engineId, string output) =>
+            output == "grade" ? "등급" : BatteryFactory.Sim.SimLabels.Metric(engineId + "." + output);
 
         public static string Signed(double v, string suffix = "")
         {

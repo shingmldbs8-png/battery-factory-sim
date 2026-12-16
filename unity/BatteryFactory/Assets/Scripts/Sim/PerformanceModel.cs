@@ -117,6 +117,9 @@ namespace BatteryFactory.Sim
             double iUnit = qNomM2 * scaleArea; // 1C 전류 [A]
             double dcir = iUnit > 0 ? (arr[0, 2] - arr[1, 2]) / (0.8 * iUnit) * 1000.0 : 0.0;
 
+            double weld = CellState.Get(state.Assembly, "weld_factor", 1.0); // 탭 용접 저항 배율 (trend)
+            dcir *= weld;
+
             double plating = state.MergedRisks().Where(r => r.Id == "lithium_plating").Select(r => r.Score).DefaultIfEmpty(0.0).Max();
             double kLife = LifeK(state, plating);
             double cycles80 = Math.Pow(20.0 / kLife, 2);
@@ -131,7 +134,8 @@ namespace BatteryFactory.Sim
             perf.WhPerL = Mt(energy02 / (design.CellVolumeCm3 / 1000.0), 2, "Wh/L", "medium", sPerfDesign, "실링부 포함 외형 부피 기준");
             perf.IcePct = Mt(ice * 100.0, 2, "%", "trend", SSei);
             perf.Retention2CPct = Mt(retention, 3, "%", conf, sPerf, "2C 용량 / 0.2C 용량");
-            perf.DcirMohm = Mt(dcir, 4, "mΩ", "medium", sPerf, "0.2C·1C 초기 전압 차로 추정");
+            perf.DcirMohm = Mt(dcir, 4, "mΩ", weld == 1.0 ? "medium" : "trend", sPerf,
+                "0.2C·1C 초기 전압 차로 추정" + (weld == 1.0 ? "" : ", 탭 용접 경향식 반영"));
             perf.CycleLife80 = Mt(cycles80, 0, "cycles", "trend", sLife, "SEI √t 성장 경험식");
             perf.CycleTrend = new Curve
             {

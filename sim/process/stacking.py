@@ -1,4 +1,4 @@
-"""라미·스택과 AZS(Z-스태킹 + 히트프레스) 공통 계산."""
+"""라미·스택, 라미·폴딩, AZS(Z-스태킹 + 히트프레스) 공통 계산."""
 from sim.core.constants import CELL
 from sim.core.mathutil import sigmoid
 from sim.core.step import ProcessStep
@@ -88,6 +88,19 @@ class LamiStack(StackBase):
 
     def compute(self, state, p):
         return self.stack_compute(state, p, float(p["lami_temp_c"]), float(p["lami_pressure_mpa"]))
+
+
+class StackFold(LamiStack):
+    """폴딩: 라미·스택과 같은 식을 쓴다. 두 방식의 성능 차이를 정한 공개 근거가 없어 차이를 지어내지 않는다."""
+    module = "stack_fold"
+    title = "라미·폴딩"
+
+    def explain_texts(self):
+        return {
+            "beginner": "열로 붙인 작은 묶음(단위 셀)을 긴 분리막 띠 위에 나란히 놓고, 띠째로 말아 접어 한 덩어리로 만드는 방식이에요.",
+            "intermediate": "단위 셀을 긴 분리막 위에 올려 접기 때문에 분리막이 층 사이를 감싸요. 접는 간격이 어긋나면 층이 틀어져요. 이 게임에서는 성능 계산식을 라미·스택과 같게 둬요.",
+            "advanced": "정렬·접착·단락 식은 라미·스택과 같습니다. 폴딩과 스택의 성능 차이를 정량화한 공개 자료를 찾지 못해 차이를 두지 않았습니다 (확인 필요).",
+        }
 
 
 class Azs(StackBase):

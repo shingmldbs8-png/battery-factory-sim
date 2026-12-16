@@ -5,26 +5,34 @@ from .aging_degassing import AgingDegassing
 from .coating import Coating
 from .filling import Filling
 from .formation import Formation
+from .grading import Grading
 from .mixing import Mixing
 from .notching_drying import NotchingDrying
 from .packaging import Packaging
 from .roll_slit import RollSlit
-from .stacking import Azs, LamiStack
+from .stacking import Azs, LamiStack, StackFold
+from .tab_weld import TabWeld
 
 ELECTRODE_STEPS = [
     ("cathode.mixing", Mixing, "cathode"), ("cathode.coating", Coating, "cathode"), ("cathode.rs", RollSlit, "cathode"),
     ("anode.mixing", Mixing, "anode"), ("anode.coating", Coating, "anode"), ("anode.rs", RollSlit, "anode"),
 ]
 
+
+
+def _pouch(stack_id, stack_cls):
+    """파우치 조립·활성화. 적층 방식만 다르고 나머지는 같다."""
+    return [("nd", NotchingDrying, None), (stack_id, stack_cls, None), ("tab_weld", TabWeld, None),
+            ("pkg", Packaging, None), ("filling", Filling, None), ("formation", Formation, None),
+            ("aging_degassing", AgingDegassing, None), ("grading", Grading, None)]
+
+
 # 셀 형식 → 적층 방식 → 조립·활성화 단계
 CHAINS = {
     "pouch": {
-        "lami_stack": [("nd", NotchingDrying, None), ("lami_stack", LamiStack, None), ("pkg", Packaging, None),
-                       ("filling", Filling, None), ("formation", Formation, None),
-                       ("aging_degassing", AgingDegassing, None)],
-        "azs": [("nd", NotchingDrying, None), ("azs", Azs, None), ("pkg", Packaging, None),
-                ("filling", Filling, None), ("formation", Formation, None),
-                ("aging_degassing", AgingDegassing, None)],
+        "lami_stack": _pouch("lami_stack", LamiStack),
+        "stack_fold": _pouch("stack_fold", StackFold),
+        "azs": _pouch("azs", Azs),
     },
     # 각형·원통형은 05_formats 단계에서 추가
 }
@@ -47,7 +55,7 @@ def all_step_ids(cell_type: str = "pouch") -> list[str]:
 
 
 def all_steps(cell_type: str = "pouch", cathode: str = DEFAULT_CATHODE):
-    """적층 방식 둘 다 포함한 전체 공정 목록 (중복 제거)."""
+    """모든 적층 방식을 포함한 전체 공정 목록 (중복 제거)."""
     seen, out = set(), []
     for method in CHAINS[cell_type]:
         for s in build_steps(cell_type, method, cathode):

@@ -237,6 +237,14 @@ SPMe는 전해액 농도를 선형화해 고율·두꺼운 전극에서 농도�
 | 라미네이션 온도 | 분리막 기공 막힘·수축 리스크 (`risk.separator_damage`) | ↑ | 분리막 기공이 막히거나 수축 | korthauer2018 |
 | 라미네이션 압력 | 전극-분리막 접착력 지수 (`lami_stack.adhesion_idx`) | ↑ | 눌러 붙이는 힘이 커짐 | kwade2018, heimes2018 |
 
+#### 탭 용접 (`tab_weld`)
+
+| 조건 ↑ | 지표 | 방향 | 근거 | 출처 |
+|---|---|---|---|---|
+| 용접 에너지 | 용접 면적 지수 (`tab_weld.weld_area_idx`) | ↑ | 에너지가 클수록 붙는 면적이 넓어짐 | brand2015, shin2021 |
+| 용접 에너지 | 직류 내부저항 (경향) (`perf.dcir_mohm`) | ↓ | 붙은 면적이 넓어 전류가 잘 지나감 (100%를 넘으면 호일이 상해 다시 조금 커짐) | brand2015, shin2021 |
+| 용접 에너지 | 탭 용접 손상 리스크 (`risk.weld_damage`) | ↑ | 에너지가 지나치면 얇은 호일이 찢어지거나 갈라짐 | brand2015, shin2021 |
+
 #### PKG (파우치 실링) (`pkg`)
 
 | 조건 ↑ | 지표 | 방향 | 근거 | 출처 |
@@ -269,10 +277,31 @@ SPMe는 전해액 농도를 선형화해 고율·두꺼운 전극에서 농도�
 
 | 조건 ↑ | 지표 | 방향 | 근거 | 출처 |
 |---|---|---|---|---|
-| 에이징 기간 | 최종 함침도 (`aging_degassing.wetting_final_idx`) | ↑ | 시간이 지나며 남은 기공까지 전해액이 스며듦 | wood2015, kwade2018 |
-| 에이징 기간 | OCV 불량 선별 신뢰도 (`aging_degassing.ocv_screen_idx`) | ↑ | 오래 둘수록 자가방전 불량 셀을 전압 변화로 가려내기 쉬움 | wood2015, kwade2018 |
-| 에이징 온도 | 최종 함침도 (`aging_degassing.wetting_final_idx`) | ↑ | 전해액 점도가 낮아져 함침이 빨라짐 | wood2015, kwade2018 |
-| 에이징 온도 | 용량 (0.2C) (`perf.capacity_ah`) | ↓ | 고온에서 SEI가 더 자라 리튬이 조금 더 소모됨 | korthauer2018 |
+| 고온 에이징 기간 | 최종 함침도 (`aging_degassing.wetting_final_idx`) | ↑ | 따뜻하면 전해액이 묽어져 더 빨리 스며듦 | kampker2023, wood2015 |
+| 고온 에이징 기간 | 용량 (0.2C) (`perf.capacity_ah`) | ↓ | 고온에서 SEI가 더 자라 리튬이 조금 더 소모됨 | korthauer2018 |
+| 고온 에이징 온도 | 최종 함침도 (`aging_degassing.wetting_final_idx`) | ↑ | 온도가 높을수록 전해액이 묽어짐 | kampker2023, wood2015 |
+| 고온 에이징 온도 | 용량 (0.2C) (`perf.capacity_ah`) | ↓ | 온도가 높을수록 SEI가 빨리 자람 | korthauer2018 |
+| 상온 에이징 기간 | 최종 함침도 (`aging_degassing.wetting_final_idx`) | ↑ | 시간이 지나며 남은 기공까지 전해액이 스며듦 | wood2015, kwade2018 |
+| 상온 에이징 기간 | OCV 불량 선별 신뢰도 (`aging_degassing.ocv_screen_idx`) | ↑ | 오래 둘수록 자가방전 불량 셀을 전압 변화로 가려내기 쉬움 | wood2015, kwade2018 |
+| 상온 에이징 온도 | 최종 함침도 (`aging_degassing.wetting_final_idx`) | ↑ | 전해액 점도가 낮아져 함침이 빨라짐 | wood2015, kwade2018 |
+| 상온 에이징 온도 | 용량 (0.2C) (`perf.capacity_ah`) | ↓ | 고온에서 SEI가 더 자라 리튬이 조금 더 소모됨 | korthauer2018 |
+
+#### 충방전·그레이딩·품질검사 (`grading`)
+
+| 조건 ↑ | 지표 | 방향 | 근거 | 출처 |
+|---|---|---|---|---|
+
+#### 라미·폴딩 (`stack_fold`)
+
+| 조건 ↑ | 지표 | 방향 | 근거 | 출처 |
+|---|---|---|---|---|
+| 양극 적층 수 | 용량 (0.2C) (`perf.capacity_ah`) | ↑ | 전극 면적이 병렬로 늘어남 | korthauer2018 |
+| 양극 적층 수 | 셀 두께 (`pkg.cell_thickness_mm`) | ↑ | 쌓은 만큼 두꺼워짐 | korthauer2018 |
+| 정렬 공차 | 오버행 마진 (`stack_fold.overhang_margin_mm`) | ↓ | 흔들림만큼 설계 여유가 줄어듦 | korthauer2018 |
+| 정렬 공차 | 내부 단락 리스크 (`risk.short_circuit`) | ↑ | 음극이 양극을 덮지 못하면 가장자리 접촉·리튬 석출 | kwade2018, heimes2018 |
+| 라미네이션 온도 | 전극-분리막 접착력 지수 (`stack_fold.adhesion_idx`) | ↑ | 분리막 코팅 바인더가 녹아 전극에 붙음 | kwade2018, heimes2018 |
+| 라미네이션 온도 | 분리막 기공 막힘·수축 리스크 (`risk.separator_damage`) | ↑ | 분리막 기공이 막히거나 수축 | korthauer2018 |
+| 라미네이션 압력 | 전극-분리막 접착력 지수 (`stack_fold.adhesion_idx`) | ↑ | 눌러 붙이는 힘이 커짐 | kwade2018, heimes2018 |
 
 #### AZS (Z-스태킹 + 히트프레스) (`azs`)
 

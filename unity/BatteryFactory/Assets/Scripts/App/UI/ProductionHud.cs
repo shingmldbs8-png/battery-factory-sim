@@ -10,7 +10,8 @@ namespace BatteryFactory.App
     {
         public readonly VisualElement Root;
         readonly Label counter, title, caption, note, timeLeft, warn;
-        readonly VisualElement values, fill, ticks, modeHost;
+        readonly VisualElement values, fill, ticks, zones, modeHost;
+        readonly List<int> tickIndex = new List<int>();
         readonly CrossSectionView cross;
         readonly Button pauseBtn, skipBtn;
         readonly Dictionary<float, Button> speedBtns = new Dictionary<float, Button>();
@@ -20,6 +21,8 @@ namespace BatteryFactory.App
         public event Action<float> SpeedChanged;
         public event Action SkipRequested;
         public event Action<ViewMode> ModeChanged;
+        /// <summary>구간 이름을 눌렀을 때 (전체 제작 중).</summary>
+        public event Action<string> ZoneRequested;
         /// <summary>진행 막대 칸을 눌렀을 때 (공정 번호, 작동 과정 보기에선 단계 번호).</summary>
         public event Action<int> JumpRequested;
 
@@ -59,6 +62,15 @@ namespace BatteryFactory.App
             fill = UiKit.Box("prod-fill");
             bar.Add(fill);
             Root.Add(bar);
+            zones = UiKit.Box("prod-zones");
+            foreach (var z in ProcessCatalog.Zones)
+            {
+                string id = z.Id;
+                var b = UiKit.Button(z.Name, () => ZoneRequested?.Invoke(id), "prod-zone");
+                b.name = "zone-" + id;
+                zones.Add(b);
+            }
+            Root.Add(zones);
             ticks = UiKit.Box("prod-ticks");
             Root.Add(ticks);
 
@@ -82,7 +94,8 @@ namespace BatteryFactory.App
         }
 
         /// <summary>장면 값 카드: 그 공정 결과의 대표값 그대로 (IT-17).</summary>
-        public static List<(string label, string value, string confidence)> CardsFor(BatteryFactory.Sim.StepResult sr, string stepId)
+        /// <param name="key">화면 공정 이름표. 대표값은 공정마다, 라벨은 엔진 결과 이름에서.</param>
+        public static List<(string label, string value, string confidence)> CardsFor(BatteryFactory.Sim.StepResult sr, string key)
         {
             var list = new List<(string, string, string)>();
             if (sr == null)
@@ -90,9 +103,9 @@ namespace BatteryFactory.App
                 list.Add(("값", "[제작] 후에 나와요", "trend"));
                 return list;
             }
-            foreach (var key in DetailCatalog.KeyOutputs(stepId))
-                if (sr.Outputs.TryGetValue(key, out var m))
-                    list.Add((BatteryFactory.Sim.SimLabels.Metric(stepId + "." + key), $"{UiText.Num(m.Value)} {m.Unit}".Trim(), m.Confidence));
+            foreach (var output in DetailCatalog.KeyOutputs(key))
+                if (sr.Outputs.TryGetValue(output, out var m))
+                    list.Add((UiText.OutputLabel(sr.StepId, output), UiText.Value(m, output), m.Confidence));
             return list;
         }
 
@@ -111,30 +124,34 @@ namespace BatteryFactory.App
             }, ModeId(GameSession.ViewMode), onSelect);
 
         /// <param name="watch">작동 과정 보기(반복 재생)면 true: 건너뛰기 대신 닫기.</param>
-        /// <param name="names">진행 막대 칸 이름 (공정 또는 세부 단계).</param>
-        public void Show(bool watch, IList<string> names)
+        /// <param name="zoneOnly">한 구간만 재생 중이면 true: 구간 줄을 감춘다.</param>
+        public void Show(bool watch, bool zoneOnly)
         {
             Root.style.display = DisplayStyle.Flex;
-            skipBtn.text = watch ? "닫기" : "건너뛰고 완성품 보기 »";
+            skipBtn.text = watch ? "닫기" : zoneOnly ? "구간 재생 끝내기" : "건너뛰고 완성품 보기 »";
             modeHost.style.display = watch ? DisplayStyle.None : DisplayStyle.Flex;
+            zones.style.display = watch || zoneOnly ? DisplayStyle.None : DisplayStyle.Flex;
             UiKit.SelectSegment(modeHost, ModeId(GameSession.ViewMode));
-            BuildTicks(names);
         }
 
         public void Hide() => Root.style.display = DisplayStyle.None;
 
         public bool Visible => Root.style.display == DisplayStyle.Flex;
 
-        void BuildTicks(IList<string> names)
+        /// <summary>진행 막대 칸: 지금 구간의 공정들 (작동 과정 보기에선 세부 단계들). index = 눌렀을 때 넘겨줄 번호.</summary>
+        public void SetTicks(IList<(string name, int index)> items, string zoneId)
         {
-            var key = string.Join("|", names);
+            foreach (var z in zones.Children()) z.EnableInClassList("now", z.name == "zone-" + zoneId);
+            var key = string.Join("|", items);
             if (key == tickKey) return;
             tickKey = key;
             ticks.Clear();
-            for (int i = 0; i < names.Count; i++)
+            tickIndex.Clear();
+            foreach (var (name, i) in items)
             {
                 int index = i;
-                ticks.Add(UiKit.Button(names[i], () => JumpRequested?.Invoke(index), "prod-tick"));
+                tickIndex.Add(i);
+                ticks.Add(UiKit.Button(name.Replace(" (", "\n("), () => JumpRequested?.Invoke(index), "prod-tick"));
             }
         }
 
@@ -171,8 +188,8 @@ namespace BatteryFactory.App
             int i = 0;
             foreach (var t in ticks.Children())
             {
-                t.EnableInClassList("done", i < currentStep);
-                t.EnableInClassList("now", i == currentStep);
+                t.EnableInClassList("done", tickIndex[i] < currentStep);
+                t.EnableInClassList("now", tickIndex[i] == currentStep);
                 i++;
             }
             warn.text = warning ?? "";

@@ -16,11 +16,24 @@ from sim.process.registry import CHAINS, build_steps
 OUT = Path(__file__).resolve().parents[1] / "data" / "golden" / "golden_vectors.json"
 
 
-def random_request(rng: random.Random, method: str, cathode: str = DEFAULT_CATHODE) -> dict:
+LEGACY_METHODS = ("lami_stack", "azs")
+# 10_process_map에서 더한 조건의 중립값. 이 값이면 그전 엔진과 결과가 같다 (IT-27)
+NEUTRAL = {"tab_weld": {"weld_energy_pct": 100.0}, "aging_degassing": {"hot_days": 0.0, "hot_temp_c": 45.0}}
+
+
+def neutral_conditions() -> dict:
+    return {k: dict(v) for k, v in NEUTRAL.items()}
+
+
+def random_request(rng: random.Random, method: str, cathode: str = DEFAULT_CATHODE, extended: bool = False) -> dict:
+    """추천 범위 안 무작위 조건. extended가 아니면 새 조건은 중립값으로 두고 난수를 쓰지 않는다."""
     conds = {}
     for step in build_steps("pouch", method, cathode):
         p = {}
         for s in step.input_specs():
+            if not extended and s.name in NEUTRAL.get(step.id, {}):
+                p[s.name] = NEUTRAL[step.id][s.name]
+                continue
             if s.kind == "choice":
                 p[s.name] = rng.choice(s.choices)
             elif s.kind == "int":
@@ -34,12 +47,13 @@ def random_request(rng: random.Random, method: str, cathode: str = DEFAULT_CATHO
     return req
 
 
-def build(n: int, seed: int = 20261214, n_material: int = 40) -> dict:
+def build(n: int, seed: int = 20261214, n_material: int = 40, n_new: int = 36) -> dict:
     rng = random.Random(seed)
-    methods = list(CHAINS["pouch"])
+    methods = LEGACY_METHODS
     cases = [{"name": "defaults_lami_stack", "request": {"cell_type": "pouch", "stacking_method": "lami_stack",
-                                                          "conditions": {}}},
-             {"name": "defaults_azs", "request": {"cell_type": "pouch", "stacking_method": "azs", "conditions": {}}}]
+                                                          "conditions": neutral_conditions()}},
+             {"name": "defaults_azs", "request": {"cell_type": "pouch", "stacking_method": "azs",
+                                                    "conditions": neutral_conditions()}}]
     for i in range(n):
         cases.append({"name": f"random_{i:03d}", "request": random_request(rng, methods[i % len(methods)])})
     # 다른 양극재: 앞의 NMC811 사례가 바뀌지 않도록 난수를 따로 쓴다
@@ -49,10 +63,22 @@ def build(n: int, seed: int = 20261214, n_material: int = 40) -> dict:
         crng = random.Random(seed + 1)
         for m in methods:
             cases.append({"name": f"{cathode}_defaults_{m}", "request": {
-                "cell_type": "pouch", "stacking_method": m, "cathode_material": cathode, "conditions": {}}})
+                "cell_type": "pouch", "stacking_method": m, "cathode_material": cathode, "conditions": neutral_conditions()}})
         for i in range(n_material):
             cases.append({"name": f"{cathode}_random_{i:03d}",
                           "request": random_request(crng, methods[i % len(methods)], cathode)})
+    # 새 조건 (폴딩·탭 용접·고온 에이징): 앞의 사례를 건드리지 않게 뒤에 따로 붙인다 (IT-28)
+    nrng = random.Random(seed + 2)
+    for m in CHAINS["pouch"]:
+        cases.append({"name": f"new_defaults_{m}", "request": {"cell_type": "pouch", "stacking_method": m, "conditions": {}}})
+    all_methods, mats = list(CHAINS["pouch"]), list(CATHODES)
+    for i in range(n_new):
+        req = random_request(nrng, all_methods[i % 3], mats[i // 3 % len(mats)], extended=True)
+        if i % 2:  # 절반은 추천 범위 밖까지
+            req["conditions"]["tab_weld"]["weld_energy_pct"] = round(nrng.uniform(50, 150), 3)
+            req["conditions"]["aging_degassing"]["hot_days"] = round(nrng.uniform(0, 3), 3)
+            req["conditions"]["aging_degassing"]["hot_temp_c"] = round(nrng.uniform(30, 60), 3)
+        cases.append({"name": f"new_random_{i:03d}", "request": req})
     for c in cases:
         r = run_full(c["request"], "table")
         c["expected"] = {k: round(v, 8) for k, v in sorted(r["flat"].items())}

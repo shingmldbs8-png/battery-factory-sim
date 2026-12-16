@@ -17,12 +17,12 @@ from sim.api.schemas import (CompareRequest, CompareResponse, HealthResponse, Pr
                              PreviewResponse, SimulateRequest, SimulateResponse, StepsResponse)
 from sim.core.chain import SimError
 
-API_VERSION = "0.2"
+API_VERSION = "0.3"
 ROOT = Path(__file__).resolve().parents[1]
 PRESETS_PATH = ROOT / "sim" / "data" / "presets.json"
 CONTENT_DIR = ROOT / "content"
-CONTENT_PROCESSES = ["materials", "mixing", "coating", "rs", "nd", "lami_stack", "azs", "pkg", "filling",
-                     "formation_aging", "evaluation"]
+CONTENT_PROCESSES = ["materials", "mixing", "coating", "rs", "nd", "lami_stack", "stack_fold", "azs", "tab_weld", "pkg", "filling",
+                     "formation_aging", "grading", "evaluation"]
 
 app = FastAPI(title="배터리 공정 시뮬레이션 (개발 서버)", version=API_VERSION)
 

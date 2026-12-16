@@ -1,4 +1,4 @@
-// 파우치 공정 모듈 12단계 (양극·음극 믹싱·코팅·RS, N·D, 라미·스택/AZS, PKG, 주액, 포메이션, 에이징·디개싱).
+// 파우치 공정 모듈 14단계 (양극·음극 믹싱·코팅·RS, N·D, 라미·스택/폴딩/AZS, 탭 용접, PKG, 주액, 포메이션, 에이징·디개싱, 그레이딩).
 // 경험식은 Python sim/process/*.py와 같다. 입력 사양·방향표·설명은 steps.json에서 읽는다.
 using System;
 using System.Collections.Generic;
@@ -17,6 +17,7 @@ namespace BatteryFactory.Sim
         public static readonly string[] Moist = { "stich2018", "wood2015" };
         public static readonly string[] Laser = { "lutey2015" };
         public static readonly string[] Text = { "korthauer2018" };
+        public static readonly string[] Weld = { "brand2015", "shin2021" };
         public static readonly string[] SeiMoist = { "an2016", "stich2018", "wood2015" };
     }
 
@@ -80,11 +81,14 @@ namespace BatteryFactory.Sim
                 case "roll_slit": return new RollSlitStep(id, polarity);
                 case "notching_drying": return new NotchingDryingStep(id, polarity);
                 case "lami_stack": return new LamiStackStep(id, polarity);
+                case "stack_fold": return new LamiStackStep(id, polarity); // 폴딩은 라미·스택과 같은 식
                 case "azs": return new AzsStep(id, polarity);
+                case "tab_weld": return new TabWeldStep(id, polarity);
                 case "packaging": return new PackagingStep(id, polarity);
                 case "filling": return new FillingStep(id, polarity);
                 case "formation": return new FormationStep(id, polarity);
                 case "aging_degassing": return new AgingDegassingStep(id, polarity);
+                case "grading": return new GradingStep(id, polarity);
             }
             throw new SimError("not_implemented", $"공정 모듈 '{module}'은(는) 아직 C#에 없습니다");
         }
@@ -377,6 +381,81 @@ namespace BatteryFactory.Sim
         }
     }
 
+    /// <summary>탭 용접: 에너지 → 접합 저항 배율, 용접 손상 리스크 (경향용, sim/process/tab_weld.py).</summary>
+    public sealed class TabWeldStep : ProcessStepCs
+    {
+        const double UnderGain = 0.6, OverGain = 0.2;
+
+        public TabWeldStep(string id, string pol) : base(id, pol) { }
+
+        /// <summary>DCIR에 곱하는 배율. 100%에서 정확히 1.</summary>
+        public static double ResistanceFactor(double energyPct)
+        {
+            double under = Math.Max(0.0, 100.0 - energyPct) / 100.0;
+            double over = Math.Max(0.0, energyPct - 100.0) / 100.0;
+            return 1.0 + UnderGain * under * under + OverGain * over * over;
+        }
+
+        protected override void Compute(CellState state, Dictionary<string, object> p, Dictionary<string, Metric> o,
+            List<Risk> r)
+        {
+            double energy = Num(p, "weld_energy_pct");
+            double factor = ResistanceFactor(energy);
+            state.Assembly["weld_factor"] = factor;
+            o["weld_area_idx"] = M(SimMath.Clamp(SimMath.Sigmoid((energy - 70.0) / 12.0), 0.0, 1.0), "", "trend", Src.Weld, "1에 가까울수록 고르게 붙음");
+            o["weld_resistance_rel"] = M(factor, "배", "trend", Src.Weld, "1 = 추천 에너지로 용접한 셀");
+            r.Add(R("weld_damage", SimMath.Sigmoid((energy - 125.0) / 6.0), "용접 에너지가 지나쳐 탭 호일이 상함", Src.Weld));
+        }
+    }
+
+    /// <summary>충방전·그레이딩·품질검사: 성능 계산 뒤에 결과를 정리한다 (학습용 기준, sim/process/grading.py).</summary>
+    public sealed class GradingStep : ProcessStepCs
+    {
+        const double QcLimit = 0.33;
+        const string Note = "학습용 기준 (업체 기준 아님)";
+
+        public GradingStep(string id, string pol) : base(id, pol) { }
+
+        /// <summary>3 = A, 2 = B, 1 = C.</summary>
+        public static int GradeOf(double capacityRatioPct, double weldFactor)
+        {
+            if (capacityRatioPct >= 96.0 && weldFactor <= 1.05) return 3;
+            if (capacityRatioPct >= 90.0 && weldFactor <= 1.15) return 2;
+            return 1;
+        }
+
+        protected override void Compute(CellState state, Dictionary<string, object> p, Dictionary<string, Metric> o,
+            List<Risk> r) { } // 성능 계산 뒤에 Finish가 채운다
+
+        public void Finish(CellState state, CellDesign design, Metric capacity)
+        {
+            var o = state.Outputs[Id];
+            double ratio = design.IceScale * 100.0;
+            double weld = CellState.Get(state.Assembly, "weld_factor", 1.0);
+            var scores = new Dictionary<string, double>();
+            foreach (var x in state.MergedRisks()) scores[x.Id] = x.Score;
+            o["measured_capacity_ah"] = M(capacity.Value, "Ah", capacity.Confidence, capacity.Sources.ToArray(), capacity.Note);
+            o["capacity_ratio_pct"] = M(ratio, "%", "trend", Src.Text, "손실이 없는 기준 설계 대비");
+            o["grade"] = M(GradeOf(ratio, weld), "", "trend", Src.Text, "3 = A, 2 = B, 1 = C. " + Note);
+            int passed = 0;
+            void Check(string key, params string[] ids)
+            {
+                bool ok = true;
+                foreach (var id in ids)
+                    if (scores.TryGetValue(id, out var v) && v >= QcLimit) ok = false;
+                if (key == "qc_resistance" && weld > 1.05) ok = false; // 용접이 덜 붙어 저항이 커진 셀
+                if (ok) passed++;
+                o[key] = M(ok ? 1.0 : 0.0, "", "trend", Src.Text, "1 = 통과, 0 = 주의. " + Note);
+            }
+            Check("qc_voltage", "short_circuit");
+            Check("qc_resistance", "weld_damage", "poor_wetting");
+            Check("qc_thickness", "gas");
+            Check("qc_visual", "seal_insulation");
+            Check("qc_leak", "leak");
+            o["qc_pass_count"] = M(passed, "개", "trend", Src.Text, Note);
+        }
+    }
+
     public sealed class PackagingStep : ProcessStepCs
     {
         public PackagingStep(string id, string pol) : base(id, pol) { }
@@ -521,16 +600,27 @@ namespace BatteryFactory.Sim
     {
         public AgingDegassingStep(string id, string pol) : base(id, pol) { }
 
+        /// <summary>기간·온도만큼 더 스며든 함침도.</summary>
+        static double WetMore(double w, double days, double temp)
+        {
+            double tau = 3.0 * Math.Exp(-(temp - 25.0) / 20.0);
+            return w + (1.0 - w) * (1.0 - Math.Exp(-days / tau));
+        }
+
+        /// <summary>보관 중 SEI가 자라 줄어드는 용량 비율.</summary>
+        static double SeiLoss(double days, double temp) => 0.0015 * days * Math.Exp((temp - 25.0) / 15.0);
+
         protected override void Compute(CellState state, Dictionary<string, object> p, Dictionary<string, Metric> o,
             List<Risk> r)
         {
             double days = Num(p, "aging_days"), temp = Num(p, "aging_temp_c");
             var act = state.Activation;
             double w = CellState.Get(act, "wetting", 1.0);
-            double tau = 3.0 * Math.Exp(-(temp - 25.0) / 20.0);
-            double wFinal = w + (1.0 - w) * (1.0 - Math.Exp(-days / tau));
+            double hotDays = Num(p, "hot_days"), hotTemp = Num(p, "hot_temp_c");
+            double wHot = WetMore(w, hotDays, hotTemp); // 고온 → 상온 순서
+            double wFinal = WetMore(wHot, days, temp);
             double screen = 1.0 - Math.Exp(-days / 5.0);
-            double loss = 0.0015 * days * Math.Exp((temp - 25.0) / 15.0);
+            double loss = SeiLoss(days, temp) + SeiLoss(hotDays, hotTemp);
             double wetFactor = 1.0 - 0.5 * Math.Max(0.0, 0.97 - wFinal);
             double capFactor = (1.0 - loss) * wetFactor;
             double residualGas = CellState.Get(act, "gas", 0.5) * 0.15;

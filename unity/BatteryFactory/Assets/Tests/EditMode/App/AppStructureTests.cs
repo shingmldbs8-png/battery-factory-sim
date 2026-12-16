@@ -195,12 +195,12 @@ namespace BatteryFactory.App.Tests
             try
             {
                 var line = lineGo.AddComponent<FactoryLine>();
-                foreach (var method in new[] { "lami_stack", "azs" })
+                foreach (var method in ProcessCatalog.Methods)
                 {
                     line.Build(method);
-                    Assert.AreEqual(12, line.Nodes.Count, method);
+                    Assert.AreEqual(15, line.Nodes.Count, method);
                     GameSession.Request = new SimulateRequest { StackingMethod = method };
-                    CollectionAssert.AreEquivalent(GameSession.ChainIds(), line.Nodes.Select(n => n.StepId).ToList());
+                    CollectionAssert.AreEquivalent(ProcessCatalog.Steps().Select(x => x.NodeId).Distinct().ToList(), line.Nodes.Select(n => n.StepId).ToList(), "모든 공정에 설비가 있고 남는 설비가 없음");
                     var cam = camGo.GetComponent<Camera>();
                     var cc = camGo.GetComponent<CameraController>();
                     if (cc == null) cc = camGo.AddComponent<CameraController>();
@@ -359,7 +359,7 @@ namespace BatteryFactory.App.Tests
         {
             GameSession.Request = new SimulateRequest { StackingMethod = "azs" };
             var ids = GameSession.ChainIds();
-            Assert.AreEqual(12, ids.Count);
+            Assert.AreEqual(14, ids.Count);
             Assert.Contains("azs", ids);
             GameSession.Request = new SimulateRequest();
             Assert.Contains("lami_stack", GameSession.ChainIds());

@@ -1,6 +1,6 @@
 # API 스키마 (Unity ↔ 시뮬레이션 엔진)
 
-> 상태: 설계 승인 대기 · 버전 `0.2` · 개발 서버 주소 `http://localhost:8000`
+> 상태: 승인·구현됨 · 버전 `0.3` · 개발 서버 주소 `http://localhost:8000`
 > 이 문서는 두 곳에서 같은 계약으로 쓴다.
 > 1. **Unity 내부 계약**: `ISimBackend`의 메서드 입출력 (게임 실행 시 `LocalSimBackend`가 오프라인으로 처리)
 > 2. **Python 개발 서버 HTTP API**: 같은 JSON을 HTTP로 주고받음 (에디터에서 결과 대조용 `HttpSimBackend`)
@@ -73,13 +73,17 @@
     "pkg":             { "seal_temp_c": 190, "seal_time_s": 3, "pouch_size": "M" },
     "filling":         { "electrolyte_g_ah": 1.6, "wetting_time_h": 24 },
     "formation":       { "c_rate": 0.1, "cutoff_v": 4.2, "temp_c": 25 },
-    "aging_degassing": { "aging_days": 7, "aging_temp_c": 25 }
+    "tab_weld":        { "weld_energy_pct": 100 },
+    "aging_degassing": { "hot_days": 1, "hot_temp_c": 45, "aging_days": 7, "aging_temp_c": 25 }
   }
 }
 ```
 
+- `stacking_method`: `lami_stack`(라미·스택) · `stack_fold`(라미·폴딩) · `azs`(Z폴딩 + 열 압착). `stack_fold`는 키만 `"stack_fold"`로 바뀌고 입력은 `lami_stack`과 같다
 - `stacking_method`가 `azs`면 `lami_stack` 대신 `"azs": { "n_layers", "align_tol_mm", "heat_press_temp_c", "heat_press_pressure_mpa" }`
 - 빠진 공정·키는 기본값으로 채운다. 위 숫자는 **자리 표시용 예시**이고, 실제 기본값·범위·단위는 `GET /steps`가 기준 (구현 때 `docs/models.md`에 출처와 함께 확정)
+- 0.3에서 더한 조건: `tab_weld.weld_energy_pct`(추천 에너지 대비 %), `aging_degassing.hot_days`·`hot_temp_c`. 예전 저장 데이터처럼 값이 없으면 기본값으로 채운다. 용접 100 %·고온 0일이면 0.2와 결과가 같다
+- `grading`(충방전·그레이딩·품질검사)은 입력이 없고 성능 계산 뒤에 채운다. 출력: `measured_capacity_ah`, `capacity_ratio_pct`, `grade`(3 = A, 2 = B, 1 = C), `qc_voltage`·`qc_resistance`·`qc_thickness`·`qc_visual`·`qc_leak`(1 = 통과, 0 = 주의), `qc_pass_count`. 등급·합격 경계는 학습용 기준. `/preview` 목록에는 넣지 않는다
 - 양극재마다 범위·기본값이 다른 입력은 4개: `cathode.mixing.particle_d50_um`, `cathode.rs.target_density_g_cc`, `filling.electrolyte_g_ah`, `formation.cutoff_v`. 값은 `steps.json`의 `constants.cathodes.{id}.input_overrides`에 있고 `GET /steps`는 이를 반영해 돌려준다
 - 양극재를 바꿀 때는 위 4개만 새 재료의 기본값으로 돌아가고 나머지 조건은 유지한다 (Python `with_material`, C# `WithMaterial`)
 - 모르는 양극재는 `unknown_input` (field `cathode_material`)
@@ -93,7 +97,7 @@
 ### `GET /health`
 
 ```json
-{ "status": "ok", "api_version": "0.2", "engine": "python", "pybamm_version": "26.12.0.0",
+{ "status": "ok", "api_version": "0.3", "engine": "python", "pybamm_version": "26.12.0.0",
   "table_version": "perf_table_v1", "table_validated": true }
 ```
 
@@ -201,7 +205,7 @@
 
 ### `GET /content/{process}?level=beginner`
 
-`process`: `materials` · `mixing` · `coating` · `rs` · `nd` · `lami_stack` · `azs` · `pkg` · `filling` · `formation_aging` · `evaluation` (각형·원통형 단계에서 `winding` · `can_assembly` 추가)
+`process`: `materials` · `mixing` · `coating` · `rs` · `nd` · `lami_stack` · `stack_fold` · `azs` · `tab_weld` · `pkg` · `filling` · `formation_aging` · `grading` · `evaluation` (각형·원통형 단계에서 `winding` · `can_assembly` 추가)
 응답 형식은 `docs/content_schema.md`(03_content 단계에서 정의)를 따른다. 최소 형태:
 
 ```json
@@ -218,6 +222,7 @@ Python이 만들고 `tools/sync_unity_data`가 Unity로 복사한다. 원본은 
 |---|---|---|
 | `steps.json` | `sim/data/steps.json` | 공정별 입력 사양(`InputSpec`), 방향표(`TrendRow`), 경험식 계수, 형식별 체인 |
 | `presets.json` | `sim/data/presets.json` | 형식별 프리셋 (`SimulateRequest` 형식) |
+| `process_map.json` | `sim/data/process_map.json` | 화면에 보여주는 22공정: 구간, 이름, 계산 공정, 조건 이름, 설명 네 줄(무엇·왜·변화·잘못되면) |
 | `perf_table_v1.meta.json` | `sim/data/tables/` | 축 이름·단위·격자값, C-rate 목록, 곡선 점 수, PyBaMM 버전, 생성일, 검증 오차 |
 | `perf_table_v1.bytes` | `sim/data/tables/perf_table_v1.bin` | little-endian float32 배열. 순서: [축1]…[축6][C-rate][41]: 0번 = 이용률(방전 용량/공칭 용량), 1~40번 = 용량 균등 전압 V |
 | `perf_table_lfp_v1.*` | `sim/data/tables/` | LFP 계산표. 형식은 같고 입자 반경 축만 0.025~0.15 µm |

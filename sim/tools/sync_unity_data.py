@@ -20,6 +20,7 @@ TESTDATA = PROJECT / "Assets" / "Tests" / "Data"
 FILES = [
     (ROOT / "sim/data/steps.json", SIMDATA / "steps.json"),
     (ROOT / "sim/data/presets.json", SIMDATA / "presets.json"),
+    (ROOT / "sim/data/process_map.json", SIMDATA / "process_map.json"),
     (ROOT / "sim/data/tables/perf_table_v1.meta.json", SIMDATA / "perf_table_v1.meta.json"),
     # Unity는 .bytes 확장자만 TextAsset 바이너리로 읽는다
     (ROOT / "sim/data/tables/perf_table_v1.bin", SIMDATA / "perf_table_v1.bytes"),

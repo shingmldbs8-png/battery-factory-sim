@@ -130,6 +130,9 @@ def evaluate(design: CellDesign, state: CellState, mode: str = "table") -> dict:
     i_unit = q_nom_m2 * scale_area  # 1C 전류 [A]
     dcir = (arr[0, 2] - arr[1, 2]) / (0.8 * i_unit) * 1000.0 if i_unit > 0 else 0.0
 
+    weld = state.assembly.get("weld_factor", 1.0)  # 탭 용접 저항 배율 (trend)
+    dcir *= weld
+
     plating = max((r.score for r in state.merged_risks() if r.id == "lithium_plating"), default=0.0)
     k = life_k(state, plating)
     cycles80 = (20.0 / k) ** 2
@@ -149,7 +152,8 @@ def evaluate(design: CellDesign, state: CellState, mode: str = "table") -> dict:
                            s_perf + S_DESIGN, "실링부 포함 외형 부피 기준"),
         "ice_pct": Metric(round(ice * 100.0, 2), "%", "trend", S_SEI),
         "retention_2c_pct": Metric(round(retention, 3), "%", conf, s_perf, "2C 용량 / 0.2C 용량"),
-        "dcir_mohm": Metric(round(float(dcir), 4), "mΩ", "medium", s_perf, "0.2C·1C 초기 전압 차로 추정"),
+        "dcir_mohm": Metric(round(float(dcir), 4), "mΩ", "medium" if weld == 1.0 else "trend", s_perf,
+                             "0.2C·1C 초기 전압 차로 추정" + ("" if weld == 1.0 else ", 탭 용접 경향식 반영")),
         "cycle_life_80": Metric(round(cycles80, 0), "cycles", "trend", s_life, "SEI √t 성장 경험식"),
         "rate_table": rate_table,
         "curves": curves,

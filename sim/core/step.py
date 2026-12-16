@@ -19,6 +19,7 @@ class ProcessStep:
     module: str = ""
     stage: str = ""  # electrode | assembly | activation
     title: str = ""
+    after_performance: bool = False  # 성능 계산 뒤에 결과를 채우는 공정 (grading)
 
     def __init__(self, step_id: str, polarity: str | None = None, cathode: str = DEFAULT_CATHODE):
         self.id = step_id

@@ -10,6 +10,8 @@ STEPS = all_steps("pouch")
 
 @pytest.mark.parametrize("step", STEPS, ids=lambda s: s.id)
 def test_ut1_input_specs(step):
+    if step.after_performance:
+        return  # 결과만 정리하는 공정 (grading)은 입력이 없다
     assert step.input_specs(), "입력이 하나 이상 있어야 함"
     for s in step.input_specs():
         assert s.label and s.levels and set(s.levels) <= set(LEVELS)
@@ -24,6 +26,8 @@ def test_ut1_input_specs(step):
 def test_ut1_every_step_has_input_for_each_level(level):
     """초급에서도 공정마다 최소 하나는 조절할 수 있어야 한다."""
     for step in STEPS:
+        if step.after_performance:
+            continue
         assert any(level in s.levels for s in step.input_specs()), f"{step.id}: {level} 입력 없음"
 
 
@@ -35,6 +39,8 @@ def test_ut5_explain_all_levels(step):
 
 @pytest.mark.parametrize("step", STEPS, ids=lambda s: s.id)
 def test_trend_rows_reference_real_inputs(step, source_ids):
+    if step.after_performance:
+        return
     names = {s.name for s in step.input_specs()}
     assert step.trends(), f"{step.id} 방향표가 비어 있음"
     for t in step.trends():

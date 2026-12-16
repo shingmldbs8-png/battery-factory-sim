@@ -36,8 +36,11 @@ def test_steps_by_level(level):
     assert r.status_code == 200
     steps = r.json()["steps"]
     assert {s["id"] for s in steps} >= {"cathode.mixing", "anode.rs", "nd", "lami_stack", "azs", "pkg",
-                                         "filling", "formation", "aging_degassing"}
+                                         "filling", "formation", "aging_degassing", "stack_fold", "tab_weld", "grading"}
     for s in steps:
+        if s["id"] == "grading":
+            assert s["inputs"] == []
+            continue
         assert s["inputs"] and all(level in i["levels"] for i in s["inputs"])
     if level == "beginner":
         assert sum(len(s["inputs"]) for s in steps) < sum(

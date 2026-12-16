@@ -15,8 +15,9 @@ namespace BatteryFactory.App
     /// <summary>두 전극이 합쳐진 뒤(노칭 ~ 에이징)의 변화.</summary>
     public enum Ce
     {
-        Strip, Notch, Sheets, Dried, Lami, Stack, Compress, Tabs, Cup, Insert, Lid, Seal,
-        Vacuum, Fill, Wet, Tray, Charge, Sei, Gas, Days, Pierce, Reseal, Trim, Count,
+        Strip, Notch, Sheets, Dried, Lami, Lay, Stack, Compress, Tabs, Weld, Cup, Insert, Lid, Seal,
+        Vacuum, Fill, Evac, Close, Wet, Tray, Charge, Sei, Gas, Hot, Days, Pierce, Reseal, Trim, Edge,
+        Measure, Grade, Check, Count,
     }
 
     public sealed class WorkpieceState
@@ -60,39 +61,50 @@ namespace BatteryFactory.App
                 case "coating/gauge": E(El.Gauge, 1, t); break;
                 case "coating/rewind": E(El.Roll, 1, t); break;
 
-                case "rs/feed": E(El.Feed, 1, t); break;
-                case "rs/press": E(El.Press, 1, t); break;
-                case "rs/slit": E(El.Slit, 1, t); break;
-                case "rs/rewind": E(El.Rewind, 1, t); break;
+                case "press/feed": E(El.Feed, 1, t); break;
+                case "press/press": E(El.Press, 1, t); break;
+                case "slit/slit": E(El.Slit, 1, t); break;
+                case "slit/rewind": E(El.Rewind, 1, t); break;
 
-                case "nd/feed": C(Ce.Strip, 1, t); break;
-                case "nd/notch": C(Ce.Notch, 1, t); break;
-                case "nd/transfer": C(Ce.Sheets, 1, t); break;
-                case "nd/dry": C(Ce.Dried, 1, t); break;
+                case "notching/feed": C(Ce.Strip, 1, t); break;
+                case "notching/notch": C(Ce.Notch, 1, t); break;
+                case "notching/transfer": C(Ce.Sheets, 1, t); break;
+                case "vacuum_dry/dry": C(Ce.Dried, 1, t); break;
 
-                case "lami_stack/lami": C(Ce.Lami, 1, t); break;
-                case "lami_stack/stack": C(Ce.Stack, 1, t); break;
-                case "azs/fold": C(Ce.Stack, 0.35f, t); break;
-                case "azs/stack": C(Ce.Stack, 1, t); break;
-                case "azs/press": C(Ce.Compress, 1, t); break;
-                case "lami_stack/tab":
-                case "azs/tab": C(Ce.Tabs, 1, t); break;
+                case "lami/lami": C(Ce.Lami, 1, t); break;
+                case "stack/stack": C(Ce.Stack, 1, t); break;
+                case "fold/lay": C(Ce.Lay, 1, t); break;
+                case "fold/fold": C(Ce.Stack, 1, t); break;
+                case "zfold/fold": C(Ce.Stack, 0.35f, t); break;
+                case "zfold/stack": C(Ce.Stack, 1, t); break;
+                case "hotpress/press": C(Ce.Compress, 1, t); break;
+                case "tab_weld/gather": C(Ce.Tabs, 1, t); break;
+                case "tab_weld/lead": C(Ce.Weld, 1, t); break;
 
-                case "pkg/form": C(Ce.Cup, 1, t); break;
-                case "pkg/insert": C(Ce.Insert, 1, Phase(t, 0f, 0.6f)); C(Ce.Lid, 1, Phase(t, 0.6f, 1f)); break;
-                case "pkg/seal": C(Ce.Seal, 1, t); break;
+                case "forming/form": C(Ce.Cup, 1, t); break;
+                case "insert_seal/insert": C(Ce.Insert, 1, Phase(t, 0f, 0.6f)); C(Ce.Lid, 1, Phase(t, 0.6f, 1f)); break;
+                case "insert_seal/seal": C(Ce.Seal, 1, t); break;
 
                 case "filling/vacuum": C(Ce.Vacuum, 1, t); break;
                 case "filling/inject": C(Ce.Fill, 1, t); break;
-                case "filling/wet": C(Ce.Wet, 1, t); break;
+                case "vacuum_seal/evacuate": C(Ce.Evac, 1, t); break;
+                case "vacuum_seal/close": C(Ce.Close, 1, t); break;
+                case "wetting/wet": C(Ce.Wet, 1, t); break;
 
                 case "formation/load": C(Ce.Tray, 1, t); break;
                 case "formation/charge": C(Ce.Charge, 1, t); C(Ce.Sei, 1, t); C(Ce.Gas, 0.7f, t); break;
-                case "formation/discharge": C(Ce.Charge, 0.1f, t); break;
 
-                case "aging_degassing/age": C(Ce.Days, 1, t); C(Ce.Gas, 1, t); break;
-                case "aging_degassing/degas": C(Ce.Pierce, 1, Phase(t, 0f, 0.25f)); C(Ce.Gas, 0, Phase(t, 0.25f, 1f)); break;
-                case "aging_degassing/reseal": C(Ce.Reseal, 1, Phase(t, 0f, 0.45f)); C(Ce.Trim, 1, Phase(t, 0.5f, 1f)); break;
+                case "hot_aging/hot": C(Ce.Hot, 1, t); C(Ce.Gas, 1, t); break;
+                case "rt_aging/age": C(Ce.Days, 1, t); break;
+                case "degassing/degas": C(Ce.Pierce, 1, Phase(t, 0f, 0.25f)); C(Ce.Gas, 0, Phase(t, 0.25f, 1f)); break;
+                case "degassing/reseal": C(Ce.Reseal, 1, t); break;
+                case "trimming/trim": C(Ce.Trim, 1, Phase(t, 0.15f, 1f)); break;
+                case "trimming/edge": C(Ce.Edge, 1, t); break;
+
+                case "cycling/discharge": C(Ce.Charge, 0.05f, t); C(Ce.Measure, 1, t); break;
+                case "cycling/recharge": C(Ce.Charge, 1, t); break;
+                case "grading/grade": C(Ce.Grade, 1, t); break;
+                case "inspection/check": C(Ce.Check, 1, t); break;
             }
         }
 
@@ -139,33 +151,43 @@ namespace BatteryFactory.App
                 case "coating/dry": return "마르는 중인 " + p + " 시트";
                 case "coating/gauge": return "마른 " + p + " 시트";
                 case "coating/rewind": return p + " 전극 롤";
-                case "rs/feed": return p + " 시트 (압착 전)";
-                case "rs/press": return "눌리는 중인 " + p + " 시트";
-                case "rs/slit": return "폭대로 자른 " + p + " 시트";
-                case "rs/rewind": return p + " 전극 롤 2개";
-                case "nd/feed": return "양극·음극 시트";
-                case "nd/notch": return "탭 모양을 따는 전극";
-                case "nd/transfer": return "낱장 전극";
-                case "nd/dry": return "마른 낱장 전극";
-                case "lami_stack/lami": return "붙인 전극 묶음 (단위 셀)";
-                case "azs/fold": return "Z자로 접는 분리막과 전극";
-                case "lami_stack/stack":
-                case "azs/stack": return "쌓이는 전극 스택";
-                case "azs/press": return "눌러 붙인 스택";
-                case "lami_stack/tab":
-                case "azs/tab": return "전극 스택";
-                case "pkg/form": return "파우치 필름";
-                case "pkg/insert": return "스택을 담은 파우치";
-                case "pkg/seal": return "세 변을 붙인 파우치";
+                case "press/feed": return p + " 시트 (압착 전)";
+                case "press/press": return "눌리는 중인 " + p + " 시트";
+                case "slit/slit": return "폭대로 자른 " + p + " 시트";
+                case "slit/rewind": return p + " 전극 롤 2개";
+                case "notching/feed": return "양극·음극 시트";
+                case "notching/notch": return "탭 모양을 따는 전극";
+                case "notching/transfer": return "낱장 전극";
+                case "vacuum_dry/dry": return "마르는 중인 낱장 전극";
+                case "lami/lami": return "붙인 전극 묶음 (단위 셀)";
+                case "fold/lay": return "분리막 띠에 올린 단위 셀";
+                case "fold/fold": return "말아 접는 전극 묶음";
+                case "zfold/fold": return "Z자로 접는 분리막과 전극";
+                case "stack/stack":
+                case "zfold/stack": return "쌓이는 전극 스택";
+                case "hotpress/press": return "눌러 붙인 스택";
+                case "tab_weld/gather": return "탭을 모은 전극 스택";
+                case "tab_weld/lead": return "리드를 붙인 전극 스택";
+                case "forming/form": return "파우치 필름";
+                case "insert_seal/insert": return "스택을 담은 파우치";
+                case "insert_seal/seal": return "세 변을 붙인 파우치";
                 case "filling/vacuum": return "공기를 뺀 파우치";
                 case "filling/inject": return "전해액을 넣는 셀";
-                case "filling/wet": return "전해액이 스며드는 셀";
+                case "vacuum_seal/evacuate": return "달라붙는 파우치";
+                case "vacuum_seal/close": return "완전히 닫힌 셀";
+                case "wetting/wet": return "전해액이 스며드는 셀";
                 case "formation/load": return "충방전기에 꽂은 셀";
                 case "formation/charge": return "처음 충전되는 셀";
-                case "formation/discharge": return "방전하며 용량을 재는 셀";
-                case "aging_degassing/age": return "숙성 중인 셀";
-                case "aging_degassing/degas": return "가스를 빼는 셀";
-                case "aging_degassing/reseal": return "완성 직전의 셀";
+                case "hot_aging/hot": return "따뜻한 방의 셀";
+                case "rt_aging/age": return "상온에서 쉬는 셀";
+                case "degassing/degas": return "가스를 빼는 셀";
+                case "degassing/reseal": return "다시 붙인 셀";
+                case "trimming/trim": return "주머니를 자르는 셀";
+                case "trimming/edge": return "가장자리를 접는 셀";
+                case "cycling/discharge": return "방전하며 용량을 재는 셀";
+                case "cycling/recharge": return "다시 충전하는 셀";
+                case "grading/grade": return "등급을 받는 셀";
+                case "inspection/check": return "마지막 검사 중인 셀";
             }
             return "작업물";
         }
@@ -182,16 +204,25 @@ namespace BatteryFactory.App
                 case "coating/die": return $"젖은 두께 {w.WetUm(cat):0} µm";
                 case "coating/dry": return $"마르며 얇아짐 {w.WetUm(cat):0} → {w.DryUm(cat):0} µm";
                 case "coating/gauge": return $"마른 두께 {w.DryUm(cat):0} µm";
-                case "rs/press": return $"눌러서 {w.DryUm(cat):0} → {w.PressedUm(cat):0} µm";
-                case "lami_stack/stack":
-                case "azs/fold":
-                case "azs/stack": return $"양극 {Mathf.RoundToInt(s[Ce.Stack] * w.Layers)} / {w.Layers}장";
-                case "pkg/seal": return $"붙인 변 {Mathf.Min(3, Mathf.FloorToInt(s[Ce.Seal] * 3f + 0.001f))} / 3";
+                case "press/press": return $"눌러서 {w.DryUm(cat):0} → {w.PressedUm(cat):0} µm";
+                case "stack/stack":
+                case "fold/fold":
+                case "zfold/fold":
+                case "zfold/stack": return $"양극 {Mathf.RoundToInt(s[Ce.Stack] * w.Layers)} / {w.Layers}장";
+                case "tab_weld/lead": return $"접합 저항 {w.WeldRel:0.00}배 (추천 용접 = 1)";
+                case "insert_seal/seal": return $"붙인 변 {Mathf.Min(3, Mathf.FloorToInt(s[Ce.Seal] * 3f + 0.001f))} / 4";
                 case "filling/inject": return $"전해액 {s[Ce.Fill] * w.ElectrolyteG:0.0} / {w.ElectrolyteG:0.0} g";
-                case "filling/wet": return "함침 진행 " + Pct(s[Ce.Wet]);
-                case "formation/charge": return "충전 " + Pct(s[Ce.Charge]);
-                case "formation/discharge": return "남은 충전량 " + Pct(s[Ce.Charge]);
-                case "aging_degassing/age": return $"{s[Ce.Days] * w.AgingDays:0.0} / {w.AgingDays:0.#}일";
+                case "vacuum_seal/close": return $"붙인 변 {(s[Ce.Close] > 0.8f ? 4 : 3)} / 4";
+                case "wetting/wet": return "함침 진행 " + Pct(s[Ce.Wet]);
+                case "formation/charge":
+                case "cycling/recharge": return "충전 " + Pct(s[Ce.Charge]);
+                case "hot_aging/hot": return w.HotDays <= 0f ? "0일 (건너뜀)" : $"{s[Ce.Hot] * w.HotDays:0.0} / {w.HotDays:0.#}일 · {w.HotTemp:0} °C";
+                case "rt_aging/age": return $"{s[Ce.Days] * w.AgingDays:0.0} / {w.AgingDays:0.#}일 · {w.AgingTemp:0} °C";
+                case "trimming/trim": return s[Ce.Trim] > 0.9f ? $"셀 폭 {w.CellW:0} mm" : "";
+                case "cycling/discharge": return w.CapacityAh > 0f ? $"나온 용량 {s[Ce.Measure] * w.CapacityAh:0.0} / {w.CapacityAh:0.0} Ah" : "";
+                case "grading/grade": return s[Ce.Grade] > 0.6f ? $"등급 {w.GradeName} (학습용 기준)" : "";
+                case "inspection/check":
+                    return $"확인 {WorkpieceSpec.CheckedCount(s[Ce.Check])} / 5 · 통과 {w.PassedUpTo(s[Ce.Check])}";
             }
             return "";
         }
@@ -208,7 +239,29 @@ namespace BatteryFactory.App
         /// <summary>정렬 공차 (mm).</summary>
         public float TolMm = 0.3f;
         public int Layers = 20;
-        public bool Azs;
+        /// <summary>적층 방식 (lami_stack · stack_fold · azs).</summary>
+        public string Method = "lami_stack";
+        public bool Azs => Method == "azs";
+        public float HotDays = 1f, HotTemp = 45f, AgingTemp = 25f, WeldRel = 1f, WeldArea = 0.9f, CapacityAh;
+        public int Grade = 3;
+        public string GradeName => Grade >= 3 ? "A" : Grade == 2 ? "B" : "C";
+        public static readonly string[] QcNames = { "전압", "저항", "두께", "외관", "누액" };
+        static readonly string[] qcKeys = { "qc_voltage", "qc_resistance", "qc_thickness", "qc_visual", "qc_leak" };
+        /// <summary>QcNames 순서의 통과 여부.</summary>
+        public readonly bool[] Qc = { true, true, true, true, true };
+        /// <summary>0.2C 방전 곡선(계산값)을 0~1 상자에 맞춘 점. 없으면 비어 있음.</summary>
+        public readonly List<Vector2> Discharge = new List<Vector2>();
+
+        public static int CheckedCount(float check) => Mathf.Clamp(Mathf.FloorToInt(check * 5f + 0.001f), 0, 5);
+
+        /// <summary>검사를 check(0~1)만큼 했을 때 통과한 항목 수.</summary>
+        public int PassedUpTo(float check)
+        {
+            int n = CheckedCount(check), ok = 0;
+            for (int i = 0; i < n; i++) if (Qc[i]) ok++;
+            return ok;
+        }
+
         public readonly Dictionary<string, (string id, double score)> Risks = new Dictionary<string, (string, double)>();
 
         public float WetUm(bool cathode) => cathode ? WetC : WetA;
@@ -224,7 +277,7 @@ namespace BatteryFactory.App
 
         public static WorkpieceSpec From(SimulateResponse r, SimulateRequest req)
         {
-            var w = new WorkpieceSpec { Azs = req?.StackingMethod == "azs" };
+            var w = new WorkpieceSpec { Method = req?.StackingMethod ?? "lami_stack" };
             if (Consts.Loaded)
             {
                 w.SeparatorUm = (float)Consts.Cell["separator_um"];
@@ -238,7 +291,7 @@ namespace BatteryFactory.App
                 var sr = r.Steps.FirstOrDefault(x => x.StepId == step);
                 return sr != null && sr.Outputs.TryGetValue(key, out var m) ? (float)m.Value : fallback;
             }
-            string stack = w.Azs ? "azs" : "lami_stack";
+            string stack = w.Method;
             w.WetC = Out("cathode.coating", "wet_thickness_um", w.WetC);
             w.DryC = Out("cathode.coating", "dry_thickness_um", w.DryC);
             w.PressC = Out("cathode.rs", "thickness_um", w.PressC);
@@ -253,19 +306,35 @@ namespace BatteryFactory.App
             w.CellL = Out("pkg", "cell_length_mm", w.CellL);
             w.CellT = Out("pkg", "cell_thickness_mm", w.CellT);
             w.ElectrolyteG = Out("filling", "electrolyte_g", w.ElectrolyteG);
+            w.WeldRel = Out("tab_weld", "weld_resistance_rel", w.WeldRel);
+            w.WeldArea = Out("tab_weld", "weld_area_idx", w.WeldArea);
+            w.CapacityAh = Out("grading", "measured_capacity_ah", 0f);
+            w.Grade = Mathf.RoundToInt(Out("grading", "grade", 3f));
+            for (int i = 0; i < qcKeys.Length; i++) w.Qc[i] = Out("grading", qcKeys[i], 1f) > 0.5f;
+            var curve = r.Performance?.Curves?.FirstOrDefault();
+            if (curve != null && curve.X.Count > 1)
+            {
+                double x1 = curve.X.Max(), y0 = curve.Y.Min(), y1 = curve.Y.Max();
+                for (int i = 0; i < curve.X.Count; i++)
+                    w.Discharge.Add(new Vector2((float)(curve.X[i] / Math.Max(1e-9, x1)), (float)((curve.Y[i] - y0) / Math.Max(1e-9, y1 - y0))));
+            }
             foreach (var sr in r.Steps)
             {
                 var top = sr.Risks.OrderByDescending(x => x.Score).FirstOrDefault();
                 if (top != null) w.Risks[sr.StepId] = (top.Id, top.Score);
             }
-            w.AgingDays = 7f;
-            if (VisualParams.SpecsOf("aging_degassing").TryGetValue("aging_days", out var spec))
+            float In(string key, float fallback)
             {
+                if (!VisualParams.SpecsOf("aging_degassing").TryGetValue(key, out var spec)) return fallback;
                 object v = null;
-                if (req != null && req.Conditions.TryGetValue("aging_degassing", out var d) && d != null) d.TryGetValue("aging_days", out v);
-                try { w.AgingDays = Convert.ToSingle(v ?? spec.DefaultValue(), CultureInfo.InvariantCulture); }
-                catch (Exception) { w.AgingDays = 7f; }
+                if (req != null && req.Conditions.TryGetValue("aging_degassing", out var d) && d != null) d.TryGetValue(key, out v);
+                try { return Convert.ToSingle(v ?? spec.DefaultValue(), CultureInfo.InvariantCulture); }
+                catch (Exception) { return fallback; }
             }
+            w.AgingDays = In("aging_days", 7f);
+            w.AgingTemp = In("aging_temp_c", 25f);
+            w.HotDays = In("hot_days", 1f);
+            w.HotTemp = In("hot_temp_c", 45f);
             return w;
         }
     }

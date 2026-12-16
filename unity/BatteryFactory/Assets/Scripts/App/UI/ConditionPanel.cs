@@ -25,18 +25,27 @@ namespace BatteryFactory.App
 
     public sealed class ConditionPanel : SidePanel
     {
-        public string StepId { get; private set; }
+        /// <summary>지금 보는 화면 공정 (22공정 중 하나).</summary>
+        public ProcessStep Process { get; private set; }
+        /// <summary>그 공정을 계산하는 엔진 공정 id.</summary>
+        public string StepId => Process?.EngineId;
+
+        /// <summary>전 → 후 그림.</summary>
+        public readonly BeforeAfterCard Change = new BeforeAfterCard();
+
+        /// <summary>[이전] [다음]으로 다른 공정을 고를 때 (공정 이름표).</summary>
+        public event Action<string> ProcessRequested;
 
         /// <summary>미리보기 결과가 바뀔 때 (공정 id, 영향 목록). 라인 위 설비 옆 표시용.</summary>
         public event Action<string, List<PreviewEffect>> PreviewUpdated;
 
-        /// <summary>[작동 과정 보기]를 눌렀을 때 (공정 id).</summary>
+        /// <summary>[작동 과정 보기]를 눌렀을 때 (공정 이름표).</summary>
         public event Action<string> WatchRequested;
 
         /// <summary>"제작 때 자세히 보기" 체크가 바뀌었을 때.</summary>
         public event Action DetailStepsChanged;
 
-        readonly VisualElement header, material, presets, inputs, effects;
+        readonly VisualElement header, watch, material, presets, inputs, effects;
         readonly Dictionary<string, VisualElement> inputRows = new Dictionary<string, VisualElement>();
         SimulateRequest previewBase;
         string previewInput;
@@ -45,54 +54,59 @@ namespace BatteryFactory.App
         public ConditionPanel() : base("condition-panel")
         {
             header = UiKit.Box("cond-header");
+            watch = UiKit.Box("watch");
             material = UiKit.Box("material");
             presets = UiKit.Box("presets");
             inputs = UiKit.Box("inputs");
             effects = UiKit.Box("effects");
             Root.Add(header);
+            Root.Add(Change.Root);
+            Root.Add(watch);
             Root.Add(material);
             Root.Add(presets);
             Root.Add(inputs);
             Root.Add(effects);
         }
 
-        public void ShowStep(string stepId)
+        public void ShowProcess(ProcessStep process)
         {
-            if (StepId != stepId)
+            if (Process?.Key != process?.Key)
             {
                 previewBase = null;
                 previewInput = null;
                 effects.Clear();
             }
-            StepId = stepId;
+            Process = process;
             Refresh();
         }
 
         public override void Refresh()
         {
             header.Clear();
+            watch.Clear();
             material.Clear();
             presets.Clear();
             inputs.Clear();
             inputRows.Clear();
             var steps = GameSession.GetStepsSync();
-            if (StepId == "cathode.mixing" && steps != null) BuildMaterial();
+            if (Process?.Key == "cathode.mixing" && steps != null) BuildMaterial();
             if (GameSession.Level == Levels.Beginner) BuildPresets();
 
             var step = steps?.Steps.FirstOrDefault(s => s.Id == StepId);
             if (step == null)
             {
+                Change.Refresh(null);
                 header.Add(UiKit.Label("공정을 고르세요", "panel-title"));
-                header.Add(UiKit.Label("왼쪽 라인에서 설비를 누르면 그 공정의 조건이 여기에 나와요.", "muted"));
+                header.Add(UiKit.Label("왼쪽 라인에서 설비를 누르면 그 공정의 설명과 조건이 여기에 나와요.", "muted"));
                 return;
             }
-            header.Add(UiKit.Label(step.Name, "panel-title"));
-            if (!string.IsNullOrEmpty(step.Explain)) header.Add(UiKit.Label(step.Explain, "explain"));
+            BuildCard();
+            Change.Refresh(Process);
             // 작동 과정 보기 + 제작 때 자세히 보기 (07_production_view 7.6)
-            if (DetailCatalog.For(step.Id).Length > 0)
+            if (DetailCatalog.For(Process.Key).Length > 0)
             {
                 var row = UiKit.Box("row", "watch-row");
-                var id = step.Id;
+                var id = Process.Key;
                 row.Add(UiKit.Button("▶ 작동 과정 보기", () => WatchRequested?.Invoke(id), "btn-watch"));
                 var toggle = new Toggle("제작 때 이 공정 자세히 보기") { value = !GameSession.BriefSteps.Contains(id) };
                 toggle.AddToClassList("detail-toggle");
@@ -102,14 +116,53 @@ namespace BatteryFactory.App
                     DetailStepsChanged?.Invoke();
                 });
                 row.Add(toggle);
-                header.Add(row);
+                watch.Add(row);
             }
 
-            if (step.Inputs.Count == 0)
-                inputs.Add(UiKit.Label($"{UiText.LevelName(GameSession.Level)}에서는 이 공정의 조건이 자동(기본값)으로 정해져요.", "muted"));
-            foreach (var spec in step.Inputs) inputs.Add(BuildInput(step.Id, spec));
+            var mine = InputsOf(Process, step);
+            if (mine.Count == 0) inputs.Add(UiKit.Label(NoInputText(Process), "muted"));
+            foreach (var spec in mine) inputs.Add(BuildInput(step.Id, spec));
             if (effects.childCount == 0)
                 effects.Add(UiKit.Label("조건을 바꾸면 어떤 결과가 오르내리는지 여기에 미리 보여줘요.", "muted"));
+        }
+
+        /// <summary>이 공정에서 정하는 조건만 (엔진 공정 하나가 여러 화면 공정에 나뉜다, IT-29).</summary>
+        public static List<InputSpec> InputsOf(ProcessStep p, StepInfo step) =>
+            step.Inputs.Where(i => p.Def.Inputs.Contains(i.Name)).ToList();
+
+        static string NoInputText(ProcessStep p)
+        {
+            if (p.Def.Inputs.Count > 0) return $"{UiText.LevelName(GameSession.Level)}에서는 이 공정의 조건이 자동(기본값)으로 정해져요.";
+            if (p.Def.Id == "vacuum_seal") return "실링 온도와 시간은 11번 삽입·1차 실링에서 정한 값을 같이 써요.";
+            if (p.EngineId == "grading") return "조건을 정하는 공정이 아니라 결과를 확인하는 공정이에요.";
+            return "이 공정에는 따로 정할 조건이 없어요.";
+        }
+
+        /// <summary>공정 카드: 구간 · 번호 · 이름 · 설명 네 줄 (R-51).</summary>
+        void BuildCard()
+        {
+            var all = ProcessCatalog.Steps();
+            int at = all.FindIndex(x => x.Key == Process.Key);
+            var zone = ProcessCatalog.Zone(Process.Def.Zone);
+            var inZone = ProcessCatalog.OfZone(zone.Id).Select(x => x.Def.No).Distinct().ToList();
+            var nav = UiKit.Box("card-nav");
+            nav.Add(UiKit.Label($"{zone.Name} {inZone.IndexOf(Process.Def.No) + 1} / {inZone.Count}", "card-zone", "card-zone-" + zone.Id));
+            nav.Add(UiKit.Box("spacer"));
+            var prev = UiKit.Button("‹ 이전", () => ProcessRequested?.Invoke(all[at - 1].Key), "btn", "btn-nav");
+            prev.SetEnabled(at > 0);
+            var next = UiKit.Button("다음 ›", () => ProcessRequested?.Invoke(all[at + 1].Key), "btn", "btn-nav");
+            next.SetEnabled(at >= 0 && at < all.Count - 1);
+            nav.Add(prev);
+            nav.Add(next);
+            header.Add(nav);
+            header.Add(UiKit.Label($"{Process.Def.No}. {Process.Name}", "panel-title"));
+            foreach (var (title, text) in ProcessCatalog.Lines(Process.Def, GameSession.Level))
+            {
+                var row = UiKit.Box("card-line");
+                row.Add(UiKit.Label(title, "card-line-title"));
+                row.Add(UiKit.Label(text, "card-line-text"));
+                header.Add(row);
+            }
         }
 
         /// <summary>양극재 고르기 (R-44). 양극 믹싱 맨 위, 모든 난이도.</summary>

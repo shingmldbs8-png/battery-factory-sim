@@ -11,12 +11,12 @@ namespace BatteryFactory.App.Tests
 {
     public class CellBuildTests
     {
-        static readonly string[] Methods = { "lami_stack", "azs" };
+        static string[] Methods => ProcessCatalog.Methods;
 
         static List<string> Chain(string method)
         {
             GameSession.Request = new SimulateRequest { StackingMethod = method };
-            return GameSession.ChainIds();
+            return ProcessCatalog.Keys();
         }
 
         [TearDown]
@@ -73,16 +73,16 @@ namespace BatteryFactory.App.Tests
             Assert.AreEqual((2, 0.3f), WorkpieceTimeline.Locate("cathode.coating", 2, 0.3f));
         }
 
-        // ── UT-25 시간표: 공정 상세 기본 = 12공정 전부 ──
+        // ── UT-25 시간표: 공정 상세 기본 = 모든 공정 ──
         [Test]
         public void UT25_DetailCoversAllStepsByDefault()
         {
-            foreach (var (method, seconds) in new[] { ("lami_stack", 131f), ("azs", 133.5f) })
+            foreach (var (method, seconds) in new[] { ("lami_stack", 158f), ("stack_fold", 160.5f), ("azs", 160.5f) })
             {
                 var chain = Chain(method);
                 var segs = ProductionTimeline.Build(chain, ViewMode.Detail);
                 Assert.IsTrue(segs.All(s => s.Stage != null), "모든 장면이 세부 단계");
-                CollectionAssert.AreEqual(chain, segs.Select(s => s.StepId).Distinct().ToList(), "12공정 순서대로");
+                CollectionAssert.AreEqual(chain, segs.Select(s => s.StepId).Distinct().ToList(), "공정 순서대로");
                 Assert.AreEqual(seconds, ProductionTimeline.TotalSeconds(segs), 1e-3f, method);
                 var d = new ProductionDirector(segs);
                 d.Start();
@@ -216,9 +216,9 @@ namespace BatteryFactory.App.Tests
                             string before = null;
                             foreach (float t in new[] { 0f, 0.5f, 1f })
                             {
-                                view.Show(WorkpieceTimeline.At(chain, i, k, t), spec, chain[i], stages[k].Tag, t, VisualParams.Current(chain[i]), 0f);
+                                view.Show(WorkpieceTimeline.At(chain, i, k, t), spec, chain[i], stages[k].Tag, t, VisualParams.Current(ProcessCatalog.Find(chain[i]).EngineId), 0f);
                                 if (t == 0.5f) continue;
-                                var snap = Snapshot(go);
+                                var snap = Snapshot(go) + string.Join("|", view.Labels.Select(l => l.text));   // 검사는 표시등 색과 이름표가 바뀐다
                                 Assert.Greater(snap.Length, 50, "보이는 부품이 있어야 함");
                                 if (before == null) before = snap;
                                 else Assert.AreNotEqual(before, snap, chain[i] + "/" + stages[k].Tag + ": 시작과 끝 모습이 같음");
@@ -233,6 +233,13 @@ namespace BatteryFactory.App.Tests
                 }
             }
             finally { Object.DestroyImmediate(go); }
+        }
+
+        /// <summary>충전·가열처럼 색으로 보이는 변화.</summary>
+        static string Colors(GameObject go)
+        {
+            var b = new MaterialPropertyBlock();
+            return string.Join(";", go.GetComponentsInChildren<Renderer>().Select(r => { r.GetPropertyBlock(b); return b.GetColor("_BaseColor").ToString(); }));
         }
 
         static string Snapshot(GameObject go) => string.Join(";", go.GetComponentsInChildren<Renderer>()
@@ -251,16 +258,19 @@ namespace BatteryFactory.App.Tests
                 {
                     var chain = Chain(method);
                     line.Build(method);
-                    foreach (var id in chain)
+                    foreach (var key in chain)
                     {
+                        string id = ProcessCatalog.Find(key).NodeId;
+                        var (from, to) = FactoryLine.PassRange(key);
+                        Assert.Less(from, to, key);
                         var node = line.Find(id);
-                        line.SetPassing(id, 0.15f);
+                        line.SetPassing(id, Mathf.Lerp(from, to, 0.15f));
                         Assert.IsTrue(node.Opened, id);
-                        var a = Snapshot(node.gameObject);
-                        line.SetPassing(id, 0.6f);
-                        Assert.AreNotEqual(a, Snapshot(node.gameObject), id + ": 소재가 움직이지 않음");
+                        var a = Snapshot(node.gameObject) + Colors(node.gameObject);
+                        line.SetPassing(id, Mathf.Lerp(from, to, 0.6f));
+                        Assert.AreNotEqual(a, Snapshot(node.gameObject) + Colors(node.gameObject), key + ": 소재가 움직이지 않음");
                     }
-                    foreach (var id in new[] { "cathode.mixing", "cathode.coating", "nd", "formation", "aging_degassing" })
+                    foreach (var id in new[] { "cathode.mixing", "cathode.coating", "nd", "vacuum_seal", "formation", "aging_degassing" })
                         Assert.Greater(line.Find(id).CoverCount, 0, id + " 덮개 없음");
                     line.SetPassing(null, 0f);
                     Assert.IsTrue(line.Nodes.All(n => !n.Opened), "끝나면 모두 닫힘");

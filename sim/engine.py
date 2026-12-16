@@ -38,6 +38,9 @@ def run_full(request: dict, mode: str = "table") -> dict:
     state = chain.run(request.get("conditions"))
     design = chain.to_design(state)
     ev = evaluate(design, state, mode)
+    for step in chain.steps:
+        if step.after_performance:
+            step.finish(state, design, ev["performance"]["capacity_ah"])
     flat = flatten_state(state)
     flat.update(flatten_perf(ev["performance"]))
     flat.update({f"design.{k}": m.value for k, m in design_metrics(design).items()})
@@ -144,6 +147,8 @@ def preview(base: dict, change: dict, top: int = 12) -> dict:
                     reasons[t.metric] = t.reason
     effects = []
     for key, v0 in a["flat"].items():
+        if key.startswith("grading."):
+            continue  # 용량·저항·리스크를 다시 정리한 값이라 중복
         v1 = b["flat"].get(key, v0)
         d, mag = direction_of(v0, v1, key)
         if d == "flat":

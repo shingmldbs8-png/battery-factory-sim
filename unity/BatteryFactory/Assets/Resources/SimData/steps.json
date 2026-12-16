@@ -271,10 +271,28 @@
         "anode.rs",
         "nd",
         "lami_stack",
+        "tab_weld",
         "pkg",
         "filling",
         "formation",
-        "aging_degassing"
+        "aging_degassing",
+        "grading"
+      ],
+      "stack_fold": [
+        "cathode.mixing",
+        "cathode.coating",
+        "cathode.rs",
+        "anode.mixing",
+        "anode.coating",
+        "anode.rs",
+        "nd",
+        "stack_fold",
+        "tab_weld",
+        "pkg",
+        "filling",
+        "formation",
+        "aging_degassing",
+        "grading"
       ],
       "azs": [
         "cathode.mixing",
@@ -285,10 +303,12 @@
         "anode.rs",
         "nd",
         "azs",
+        "tab_weld",
         "pkg",
         "filling",
         "formation",
-        "aging_degassing"
+        "aging_degassing",
+        "grading"
       ]
     }
   },
@@ -1556,6 +1576,73 @@
         }
       },
       {
+        "id": "tab_weld",
+        "module": "tab_weld",
+        "polarity": null,
+        "name": "탭 용접",
+        "stage": "assembly",
+        "inputs": [
+          {
+            "name": "weld_energy_pct",
+            "label": "용접 에너지",
+            "unit": "%",
+            "default": 100.0,
+            "min": 50.0,
+            "max": 150.0,
+            "rec_min": 90.0,
+            "rec_max": 110.0,
+            "levels": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": "추천 에너지를 100%로 본 상대값. 실제 조건은 호일 두께·장 수·장비마다 다름"
+          }
+        ],
+        "trends": [
+          {
+            "input": "weld_energy_pct",
+            "metric": "tab_weld.weld_area_idx",
+            "direction": "up",
+            "reason": "에너지가 클수록 붙는 면적이 넓어짐",
+            "sources": [
+              "brand2015",
+              "shin2021"
+            ],
+            "strength": 0.7
+          },
+          {
+            "input": "weld_energy_pct",
+            "metric": "perf.dcir_mohm",
+            "direction": "down",
+            "reason": "붙은 면적이 넓어 전류가 잘 지나감 (100%를 넘으면 호일이 상해 다시 조금 커짐)",
+            "sources": [
+              "brand2015",
+              "shin2021"
+            ],
+            "strength": 0.4
+          },
+          {
+            "input": "weld_energy_pct",
+            "metric": "risk.weld_damage",
+            "direction": "up",
+            "reason": "에너지가 지나치면 얇은 호일이 찢어지거나 갈라짐",
+            "sources": [
+              "brand2015",
+              "shin2021"
+            ],
+            "strength": 0.6
+          }
+        ],
+        "explain": {
+          "beginner": "여러 장의 얇은 탭을 한 묶음으로 모아 두꺼운 리드에 붙이는 공정이에요. 잘 붙어야 전기가 막힘 없이 나가요.",
+          "intermediate": "용접 에너지가 모자라면 붙은 면적이 작아 저항이 커지고, 지나치면 얇은 호일이 찢어지거나 갈라져요. 그래서 알맞은 구간이 있어요.",
+          "advanced": "저항 배율 = 1 + 0.6·(부족 비율)² + 0.2·(과다 비율)², 100%에서 1. 손상 리스크 = σ((E−125)/6). 부족·과다에 알맞은 구간이 있다는 경향만 공개 논문에서 가져왔고 계수는 학습용 가정입니다."
+        }
+      },
+      {
         "id": "pkg",
         "module": "packaging",
         "polarity": null,
@@ -1640,7 +1727,7 @@
         "module": "filling",
         "polarity": null,
         "name": "주액",
-        "stage": "activation",
+        "stage": "assembly",
         "inputs": [
           {
             "name": "electrolyte_g_ah",
@@ -1864,8 +1951,41 @@
         "stage": "activation",
         "inputs": [
           {
+            "name": "hot_days",
+            "label": "고온 에이징 기간",
+            "unit": "일",
+            "default": 1.0,
+            "min": 0.0,
+            "max": 3.0,
+            "rec_min": 0.0,
+            "rec_max": 2.0,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": "따뜻한 곳에 먼저 두는 기간. 0이면 고온 에이징을 건너뜀"
+          },
+          {
+            "name": "hot_temp_c",
+            "label": "고온 에이징 온도",
+            "unit": "°C",
+            "default": 45.0,
+            "min": 30.0,
+            "max": 60.0,
+            "rec_min": 35.0,
+            "rec_max": 50.0,
+            "levels": [
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          },
+          {
             "name": "aging_days",
-            "label": "에이징 기간",
+            "label": "상온 에이징 기간",
             "unit": "일",
             "default": 7.0,
             "min": 1.0,
@@ -1883,7 +2003,7 @@
           },
           {
             "name": "aging_temp_c",
-            "label": "에이징 온도",
+            "label": "상온 에이징 온도",
             "unit": "°C",
             "default": 25.0,
             "min": 15.0,
@@ -1900,6 +2020,48 @@
           }
         ],
         "trends": [
+          {
+            "input": "hot_days",
+            "metric": "aging_degassing.wetting_final_idx",
+            "direction": "up",
+            "reason": "따뜻하면 전해액이 묽어져 더 빨리 스며듦",
+            "sources": [
+              "kampker2023",
+              "wood2015"
+            ],
+            "strength": 0.4
+          },
+          {
+            "input": "hot_days",
+            "metric": "perf.capacity_ah",
+            "direction": "down",
+            "reason": "고온에서 SEI가 더 자라 리튬이 조금 더 소모됨",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.3
+          },
+          {
+            "input": "hot_temp_c",
+            "metric": "aging_degassing.wetting_final_idx",
+            "direction": "up",
+            "reason": "온도가 높을수록 전해액이 묽어짐",
+            "sources": [
+              "kampker2023",
+              "wood2015"
+            ],
+            "strength": 0.3
+          },
+          {
+            "input": "hot_temp_c",
+            "metric": "perf.capacity_ah",
+            "direction": "down",
+            "reason": "온도가 높을수록 SEI가 빨리 자람",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.3
+          },
           {
             "input": "aging_days",
             "metric": "aging_degassing.wetting_final_idx",
@@ -1945,9 +2107,179 @@
           }
         ],
         "explain": {
-          "beginner": "포메이션 후 셀을 며칠 보관(에이징)하며 안정시키고, 첫 충전 때 생긴 가스를 빼내고 다시 밀봉(디개싱)하는 공정이에요. 이때 전압이 이상하게 떨어지는 불량 셀도 골라내요.",
+          "beginner": "첫 충전 뒤 셀을 따뜻한 곳과 상온에 며칠 보관(에이징)하며 안정시키고, 첫 충전 때 생긴 가스를 빼내고 다시 밀봉(디개싱)하는 공정이에요. 이때 전압이 이상하게 떨어지는 불량 셀도 골라내요.",
           "intermediate": "에이징이 길수록 함침이 완성되고 불량 선별이 정확해지지만 생산 시간이 늘어요. 고온 에이징은 빠르지만 SEI가 더 자라 용량이 조금 줄 수 있어요.",
-          "advanced": "최종 함침도 = w + (1−w)(1−exp(−일/τ)), τ = 3일·exp(−(T−25)/20). 용량 보정 = 1 − 0.0015·일·exp((T−25)/15). OCV 선별 신뢰도 = 1 − exp(−일/5). (경향용 경험식)"
+          "advanced": "함침도 = w + (1−w)(1−exp(−일/τ)), τ = 3일·exp(−(T−25)/20)을 고온·상온 순서로 두 번 적용. 용량 보정 = 1 − Σ 0.0015·일·exp((T−25)/15). OCV 선별 신뢰도 = 1 − exp(−일/5). (경향용 경험식)"
+        }
+      },
+      {
+        "id": "grading",
+        "module": "grading",
+        "polarity": null,
+        "name": "충방전·그레이딩·품질검사",
+        "stage": "activation",
+        "inputs": [],
+        "trends": [],
+        "explain": {
+          "beginner": "다시 충전하고 방전해서 실제 용량을 재고, 비슷한 셀끼리 등급을 나눈 뒤 마지막으로 이상이 없는지 검사해요.",
+          "intermediate": "용량과 저항으로 등급을 나누면 비슷한 셀끼리 묶어 쓸 수 있어요. 검사에서는 전압·저항·두께·외관·누액을 봐요. 등급 경계는 학습용 기준이에요.",
+          "advanced": "용량 비율 = ICE 보정 × 에이징 보정 (손실이 없는 기준 설계 = 100%). A: 96% 이상이고 저항 1.05배 이하, B: 90% 이상이고 1.15배 이하, 나머지 C. 검사 항목은 관련 리스크가 0.33 미만이면 통과. 모두 학습용 기준입니다."
+        }
+      },
+      {
+        "id": "stack_fold",
+        "module": "stack_fold",
+        "polarity": null,
+        "name": "라미·폴딩",
+        "stage": "assembly",
+        "inputs": [
+          {
+            "name": "n_layers",
+            "label": "양극 적층 수",
+            "unit": "장",
+            "default": 20,
+            "min": 1,
+            "max": 60,
+            "rec_min": 10,
+            "rec_max": 30,
+            "levels": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "int",
+            "choices": null,
+            "description": "양면 코팅 양극 시트 수. 음극은 한 장 더 많음"
+          },
+          {
+            "name": "align_tol_mm",
+            "label": "정렬 공차",
+            "unit": "mm",
+            "default": 0.3,
+            "min": 0.05,
+            "max": 1.5,
+            "rec_min": 0.1,
+            "rec_max": 0.5,
+            "levels": [
+              "intermediate",
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": "양극과 음극 가장자리 위치가 흔들리는 폭 (설계 오버행 1.0 mm)"
+          },
+          {
+            "name": "lami_temp_c",
+            "label": "라미네이션 온도",
+            "unit": "°C",
+            "default": 90.0,
+            "min": 40.0,
+            "max": 140.0,
+            "rec_min": 70.0,
+            "rec_max": 110.0,
+            "levels": [
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          },
+          {
+            "name": "lami_pressure_mpa",
+            "label": "라미네이션 압력",
+            "unit": "MPa",
+            "default": 1.0,
+            "min": 0.1,
+            "max": 4.0,
+            "rec_min": 0.5,
+            "rec_max": 2.0,
+            "levels": [
+              "advanced"
+            ],
+            "kind": "float",
+            "choices": null,
+            "description": ""
+          }
+        ],
+        "trends": [
+          {
+            "input": "n_layers",
+            "metric": "perf.capacity_ah",
+            "direction": "up",
+            "reason": "전극 면적이 병렬로 늘어남",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "n_layers",
+            "metric": "pkg.cell_thickness_mm",
+            "direction": "up",
+            "reason": "쌓은 만큼 두꺼워짐",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "align_tol_mm",
+            "metric": "stack_fold.overhang_margin_mm",
+            "direction": "down",
+            "reason": "흔들림만큼 설계 여유가 줄어듦",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.9
+          },
+          {
+            "input": "align_tol_mm",
+            "metric": "risk.short_circuit",
+            "direction": "up",
+            "reason": "음극이 양극을 덮지 못하면 가장자리 접촉·리튬 석출",
+            "sources": [
+              "kwade2018",
+              "heimes2018"
+            ],
+            "strength": 0.8
+          },
+          {
+            "input": "lami_temp_c",
+            "metric": "stack_fold.adhesion_idx",
+            "direction": "up",
+            "reason": "분리막 코팅 바인더가 녹아 전극에 붙음",
+            "sources": [
+              "kwade2018",
+              "heimes2018"
+            ],
+            "strength": 0.6
+          },
+          {
+            "input": "lami_temp_c",
+            "metric": "risk.separator_damage",
+            "direction": "up",
+            "reason": "분리막 기공이 막히거나 수축",
+            "sources": [
+              "korthauer2018"
+            ],
+            "strength": 0.5
+          },
+          {
+            "input": "lami_pressure_mpa",
+            "metric": "stack_fold.adhesion_idx",
+            "direction": "up",
+            "reason": "눌러 붙이는 힘이 커짐",
+            "sources": [
+              "kwade2018",
+              "heimes2018"
+            ],
+            "strength": 0.5
+          }
+        ],
+        "explain": {
+          "beginner": "열로 붙인 작은 묶음(단위 셀)을 긴 분리막 띠 위에 나란히 놓고, 띠째로 말아 접어 한 덩어리로 만드는 방식이에요.",
+          "intermediate": "단위 셀을 긴 분리막 위에 올려 접기 때문에 분리막이 층 사이를 감싸요. 접는 간격이 어긋나면 층이 틀어져요. 이 게임에서는 성능 계산식을 라미·스택과 같게 둬요.",
+          "advanced": "정렬·접착·단락 식은 라미·스택과 같습니다. 폴딩과 스택의 성능 차이를 정량화한 공개 자료를 찾지 못해 차이를 두지 않았습니다 (확인 필요)."
         }
       },
       {
@@ -2157,6 +2489,8 @@
       "n_layers": "양극 적층 수",
       "overhang_margin_mm": "오버행 마진",
       "adhesion_idx": "전극-분리막 접착력 지수",
+      "weld_area_idx": "용접 면적 지수",
+      "weld_resistance_rel": "접합 저항 (추천 용접 대비)",
       "seal_strength_idx": "실링 강도 지수",
       "cell_thickness_mm": "셀 두께",
       "cell_width_mm": "셀 가로",
@@ -2171,7 +2505,16 @@
       "wetting_final_idx": "최종 함침도",
       "ocv_screen_idx": "OCV 불량 선별 신뢰도",
       "residual_gas_idx": "디개싱 후 잔류 가스 지수",
-      "aging_capacity_factor_pct": "에이징 후 용량 보정"
+      "aging_capacity_factor_pct": "에이징 후 용량 보정",
+      "measured_capacity_ah": "측정 용량 (0.2C)",
+      "capacity_ratio_pct": "기준 설계 대비 용량",
+      "grade": "등급 (A=3 · B=2 · C=1)",
+      "qc_voltage": "전압 검사",
+      "qc_resistance": "저항 검사",
+      "qc_thickness": "두께 검사",
+      "qc_visual": "외관 검사",
+      "qc_leak": "누액 검사",
+      "qc_pass_count": "통과한 검사 (5개 중)"
     },
     "design": {
       "pos_thickness_um": "양극 두께 (한 면)",
@@ -2214,6 +2557,7 @@
       "lithium_plating": "리튬 석출",
       "separator_damage": "분리막 기공 막힘·수축",
       "separator_wrinkle": "분리막 주름",
+      "weld_damage": "탭 용접 손상",
       "leak": "누액",
       "seal_insulation": "실링부 절연 손상",
       "poor_wetting": "함침 부족",

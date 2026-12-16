@@ -157,7 +157,7 @@ namespace BatteryFactory.Sim.Tests
         public void Defaults_SimulateResponse_HasAllParts()
         {
             var resp = engine.Simulate(new SimulateRequest());
-            Assert.AreEqual(12, resp.Steps.Count);
+            Assert.AreEqual(14, resp.Steps.Count);
             Assert.Greater(resp.Performance.CapacityAh.Value, 0);
             Assert.AreEqual(3, resp.Performance.Curves.Count);
             Assert.AreEqual(40, resp.Performance.Curves[0].Y.Count);
@@ -208,8 +208,42 @@ namespace BatteryFactory.Sim.Tests
         {
             var beginner = engine.Steps(Levels.Beginner, "pouch");
             var advanced = engine.Steps(Levels.Advanced, "pouch");
-            Assert.AreEqual(13, advanced.Steps.Count);
+            Assert.AreEqual(16, advanced.Steps.Count);
             Assert.Less(beginner.Steps.Sum(s => s.Inputs.Count), advanced.Steps.Sum(s => s.Inputs.Count));
+        }
+
+        // ---------------- 공정 구분 (10_process_map 10.5) ----------------
+
+        /// <summary>IT-30: 새 조건이 없는 예전 저장 데이터도 열리고, 빠진 값은 기본값으로 채워진다.</summary>
+        [Test]
+        public void IT30_OldSaveWithoutNewInputs_StillRuns()
+        {
+            var old = JsonConvert.DeserializeObject<SimulateRequest>(
+                "{\"cell_type\":\"pouch\",\"level\":\"beginner\",\"stacking_method\":\"azs\",\"conditions\":{\"aging_degassing\":{\"aging_days\":7}}}");
+            var run = engine.RunFull(old);
+            Assert.AreEqual(1.0, Convert.ToDouble(run.State.Params["aging_degassing"]["hot_days"]));
+            Assert.AreEqual(1.0, run.State.Assembly["weld_factor"]);
+            Assert.AreEqual(run.Flat["perf.capacity_ah"], run.Flat["grading.measured_capacity_ah"]);
+        }
+
+        /// <summary>UT-36: 새 조건을 추천 범위에서 올리면 방향표대로 움직인다.</summary>
+        [Test]
+        public void UT36_NewInputs_FollowTrendTable()
+        {
+            int checkedRows = 0;
+            foreach (var (step, input) in new[] { ("tab_weld", "weld_energy_pct"), ("aging_degassing", "hot_days"), ("aging_degassing", "hot_temp_c") })
+            {
+                var spec = data.FindStep("pouch", step);
+                var i = spec.Inputs.First(x => x.Name == input);
+                var lo = engine.RunFull(new SimulateRequest().With(step, input, i.RecMin.Value)).Flat;
+                var hi = engine.RunFull(new SimulateRequest().With(step, input, i.RecMax.Value)).Flat;
+                foreach (var t in spec.Trends.Where(x => x.Input == input))
+                {
+                    Assert.AreEqual(t.Direction, hi[t.Metric] > lo[t.Metric] ? "up" : hi[t.Metric] < lo[t.Metric] ? "down" : "flat", $"{step}.{input} → {t.Metric}");
+                    checkedRows++;
+                }
+            }
+            Assert.AreEqual(7, checkedRows);
         }
 
         // ---------------- 양극재 선택 (09_cathode_material 9.5) ----------------
@@ -298,7 +332,7 @@ namespace BatteryFactory.Sim.Tests
         {
             foreach (var p in data.Presets)
             foreach (var cathode in Consts.Cathodes.Keys)
-            foreach (var method in new[] { "lami_stack", "azs" })
+            foreach (var method in new[] { "lami_stack", "stack_fold", "azs" })
             {
                 var r = p.RequestFor(cathode);
                 r.StackingMethod = method;

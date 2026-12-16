@@ -42,7 +42,21 @@ namespace BatteryFactory.App
         // 제작 과정 보기 (07_production_view)
         ProductionHud hud;
         ProductionDirector director;
-        bool watchMode;
+        enum PlayKind { Build, Watch, Zone }
+        PlayKind play;
+        string playZone;
+        bool watchMode => director != null && play == PlayKind.Watch;
+        /// <summary>제작이 아니라 구경만 하는 재생 (작동 과정 보기 · 구간 재생).</summary>
+        bool trial => director != null && play != PlayKind.Build;
+
+        // 공정 구분 (10_process_map)
+        ZoneBar zoneBar;
+        VisualElement lineHead;
+        string selectedKey, zoneFocus;
+        int selectedNo;
+
+        public ZoneBar Zones => zoneBar;
+        public string SelectedKey => selectedKey;
         EquipmentNode focused;
         Button showAllBtn;
         VisualElement viewBar;
@@ -125,13 +139,17 @@ namespace BatteryFactory.App
             router.OnDrag += d => { if (finished.Open) finished.Drag(d); };
             router.OnZoom += (f, _) => { if (finished.Open) finished.Zoom(f); };
             GameSession.Changed += OnSessionChanged;
-            SelectStep(GameSession.ChainIds()[0], false);
+            SelectProcess(ProcessCatalog.Keys()[0], false);
             ShowTab("condition");
             if (!dataOk)
                 status.text = "내장 데이터가 손상됐어요. 게임을 다시 설치해 주세요.";
         }
 
-        void OnDestroy() => GameSession.Changed -= OnSessionChanged;
+        void OnDestroy()
+        {
+            GameSession.Changed -= OnSessionChanged;
+            condition?.Change.Dispose();
+        }
 
         void OnSessionChanged()
         {
@@ -161,12 +179,13 @@ namespace BatteryFactory.App
             RebuildNodeLabels();
             ApplyVisuals();
             RefreshNodeWarnings();
-            if (selected == null || selected.StepId == null) return;
-            var again = line.Find(selected.StepId);
-            if (again == null && (selected.StepId == "lami_stack" || selected.StepId == "azs"))
-                again = line.Find(GameSession.Request.StackingMethod == "azs" ? "azs" : "lami_stack");
             selected = null;
-            if (again != null) SelectStep(again.StepId, false);
+            if (selectedKey == null) return;
+            // 적층 방식이 바뀌어 없어진 공정이면 같은 자리의 공정으로
+            var now = ProcessCatalog.Find(selectedKey)
+                ?? ProcessCatalog.Steps().Find(x => x.Def.No == selectedNo) ?? ProcessCatalog.Steps()[0];
+            SelectProcess(now.Key, false);
+            if (zoneFocus != null) AimZone(0f);
         }
 
         // ── UI ──────────────────────────────────────────
@@ -197,7 +216,7 @@ namespace BatteryFactory.App
             var stackHost = root.Q("stack-group");
             stackHost.Add(UiKit.Segmented(new List<(string, string, bool)>
             {
-                ("lami_stack", "라미·스택", true), ("azs", "AZS", true),
+                ("lami_stack", "라미·스택", true), ("stack_fold", "라미·폴딩", true), ("azs", "Z폴딩", true),
             }, GameSession.Request.StackingMethod, GameSession.SetStacking));
 
             condition = new ConditionPanel();
@@ -206,6 +225,7 @@ namespace BatteryFactory.App
             learn = new LearnPanel();
             condition.PreviewUpdated += ShowPreviewOnLine;
             condition.WatchRequested += WatchStep;
+            condition.ProcessRequested += key => SelectProcess(key, true);
             result.FinishedRequested += () => OpenFinished(false);
             AddTab("condition", "조건", condition);
             AddTab("result", "결과", result);
@@ -214,6 +234,16 @@ namespace BatteryFactory.App
 
             // 제작 보기 방식 + 전체 보기 (라인 왼쪽 위)
             var lineView = root.Q("line-view");
+            lineHead = UiKit.Box("line-head");
+            lineHead.pickingMode = PickingMode.Ignore;
+            lineView.Add(lineHead);
+            // 안내창 줄 수가 바뀌면(구간마다 다름) 카메라를 다시 맞춘다
+            lineHead.RegisterCallback<GeometryChangedEvent>(_ => { if (zoneFocus != null && focused == null && !Producing) AimZone(0.4f); });
+            zoneBar = new ZoneBar();
+            zoneBar.ZoneSelected += SelectZone;
+            zoneBar.ProcessSelected += key => SelectProcess(key, true);
+            zoneBar.PlayRequested += PlayZone;
+            lineHead.Add(zoneBar.Root);
             viewBar = UiKit.Box("view-bar");
             viewBar.Add(UiKit.Label("제작 보기", "view-bar-label"));
             var modeGroup = UiKit.Box("group");
@@ -222,7 +252,7 @@ namespace BatteryFactory.App
             showAllBtn = UiKit.Button("전체 보기", () => ExitFocus(true), "btn-showall");
             showAllBtn.style.display = DisplayStyle.None;
             viewBar.Add(showAllBtn);
-            lineView.Add(viewBar);
+            lineHead.Add(viewBar);
 
             hud = new ProductionHud();
             hud.PauseToggled += () => { if (director != null) director.Paused = !director.Paused; };
@@ -230,6 +260,7 @@ namespace BatteryFactory.App
             hud.SkipRequested += () => director?.Skip();
             hud.ModeChanged += SetViewMode;
             hud.JumpRequested += JumpTo;
+            hud.ZoneRequested += z => JumpTo(ProcessCatalog.Steps().FindIndex(x => x.Def.Zone == z));
             workPanel = new WorkpiecePanel();
             lineView.Add(workPanel.Root);
             lineView.Add(hud.Root);
@@ -290,7 +321,7 @@ namespace BatteryFactory.App
             // 계산은 끝났지만 결과는 제작 과정을 본 뒤에 공개한다 (R-35)
             GameSession.RevealPending = true;
             RefreshAll();
-            StartProduction(false, null);
+            StartProduction(PlayKind.Build, null);
         }
 
         // ── 제작 과정 보기 ────────────────────────────────
@@ -298,29 +329,37 @@ namespace BatteryFactory.App
         /// <summary>공정 상세로 볼 공정: 기본은 전부, 조건 패널에서 체크를 끈 공정만 짧게 (R-40).</summary>
         HashSet<string> DetailSet()
         {
-            var set = new HashSet<string>(GameSession.ChainIds());
+            var set = new HashSet<string>(ProcessCatalog.Keys());
             set.RemoveWhere(id => GameSession.BriefSteps.Contains(id) && id != forcedDetail);
             return set;
         }
 
-        void StartProduction(bool watch, string watchStep, int startStepIndex = 0)
+        /// <param name="target">작동 과정 보기면 공정 이름표, 구간 재생이면 구간 id.</param>
+        void StartProduction(PlayKind kind, string target, int startStepIndex = 0)
         {
-            watchMode = watch;
-            var chain = GameSession.ChainIds();
-            var segs = watch
-                ? ProductionTimeline.SingleStep(watchStep, Math.Max(0, chain.IndexOf(watchStep)))
-                : ProductionTimeline.Build(chain, GameSession.ViewMode, DetailSet());
+            var steps = ProcessCatalog.Steps();
+            var chain = ProcessCatalog.Keys();
+            bool watch = kind == PlayKind.Watch;
+            List<Segment> segs;
+            if (watch) segs = ProductionTimeline.SingleStep(target, Math.Max(0, chain.IndexOf(target)));
+            else
+            {
+                HashSet<int> only = null;
+                if (kind == PlayKind.Zone) only = new HashSet<int>(Enumerable.Range(0, steps.Count).Where(i => steps[i].Def.Zone == target));
+                segs = ProductionTimeline.Build(chain, GameSession.ViewMode, DetailSet(), only);
+            }
+            play = kind;
+            playZone = kind == PlayKind.Zone ? target : null;
             director = new ProductionDirector(segs, loop: watch);
             director.SegmentChanged += OnScene;
             director.Finished += OnProductionFinished;
             focused = null;
             showAllBtn.style.display = DisplayStyle.None;
             hint.style.display = DisplayStyle.None;
-            viewBar.style.display = watch ? DisplayStyle.Flex : DisplayStyle.None;
-            hud.Show(watch, watch
-                ? segs.Select(x => x.Stage.Title).ToList()
-                : chain.Select(DetailCatalog.ShortName).ToList());
-            if (watch)
+            zoneBar.Root.style.display = DisplayStyle.None;
+            viewBar.style.display = DisplayStyle.None;
+            hud.Show(watch, kind == PlayKind.Zone);
+            if (kind != PlayKind.Build)
             {
                 watchKey = null;
                 RefreshWatchSpec();
@@ -336,7 +375,16 @@ namespace BatteryFactory.App
                 int k = segs.FindIndex(x => x.StepIndex >= startStepIndex);
                 if (k > 0) director.Jump(k);
             }
-            status.text = watch ? "작동 과정 보기" : "제작 중…";
+            status.text = watch ? "작동 과정 보기" : kind == PlayKind.Zone ? ProcessCatalog.Zone(target).Name + " 구간 재생" : "제작 중…";
+        }
+
+        /// <summary>한 구간만 재생 (R-55). 앞 구간이 끝난 모습에서 시작하고, 제작 결과는 바꾸지 않는다.</summary>
+        public void PlayZone(string zone)
+        {
+            if (zone == null || Producing && !trial) return;
+            if (finished.Open) CloseFinished(false);
+            if (Producing) StopDirector();
+            StartProduction(PlayKind.Zone, zone);
         }
 
         /// <summary>[작동 과정 보기]: 공정 하나의 세부 단계를 반복 재생 (조건을 바꾸면 바로 반영).</summary>
@@ -346,7 +394,7 @@ namespace BatteryFactory.App
             if (Producing && !watchMode) return;
             if (Producing) StopDirector();
             if (DetailCatalog.For(stepId).Length == 0) return;
-            StartProduction(true, stepId);
+            StartProduction(PlayKind.Watch, stepId);
         }
 
         public void SetViewMode(ViewMode m)
@@ -360,7 +408,7 @@ namespace BatteryFactory.App
                 float sp = director.Speed;
                 director.SegmentChanged -= OnScene;
                 director.Finished -= OnProductionFinished;
-                StartProduction(false, null, stepIdx);
+                StartProduction(play, playZone, stepIdx);
                 director.SetSpeed(sp);
             }
         }
@@ -370,7 +418,7 @@ namespace BatteryFactory.App
         {
             if (!Producing) return;
             if (watchMode) { director.Jump(index); return; }
-            var chain = GameSession.ChainIds();
+            var chain = ProcessCatalog.Keys();
             if (index < 0 || index >= chain.Count) return;
             int k = director.Segments.FindIndex(x => x.StepIndex == index);
             if (GameSession.ViewMode == ViewMode.Detail && k >= 0 && director.Segments[k].Stage != null)
@@ -384,7 +432,7 @@ namespace BatteryFactory.App
             forcedDetail = chain[index];
             director.SegmentChanged -= OnScene;
             director.Finished -= OnProductionFinished;
-            StartProduction(false, null, index);
+            StartProduction(play, playZone, index);
             director.SetSpeed(sp);
         }
 
@@ -398,7 +446,7 @@ namespace BatteryFactory.App
             {
                 var req = GameSession.Clone(GameSession.Request);
                 var r = await GameSession.Backend.Simulate(req);
-                if (!watchMode || watchKey != key) return;
+                if (!trial || watchKey != key) return;
                 watchResult = r;
                 spec = WorkpieceSpec.From(r, req);
             }
@@ -414,7 +462,7 @@ namespace BatteryFactory.App
             spec = WorkpieceSpec.From(GameSession.LastResult, GameSession.LastResultRequest);
             workpiece.Visible = true;
             cam.InputEnabled = false;
-            viewBar.style.display = DisplayStyle.None;
+            lineHead.style.display = DisplayStyle.None;
             hint.style.display = DisplayStyle.None;
             finished.Show(GameSession.LastResult, spec, afterBuild);
             status.text = afterBuild ? "셀 완성!" : "완성품 보기";
@@ -427,7 +475,7 @@ namespace BatteryFactory.App
             finished.Hide();
             workpiece.Visible = false;
             cam.InputEnabled = true;
-            viewBar.style.display = DisplayStyle.Flex;
+            lineHead.style.display = DisplayStyle.Flex;
             hint.style.display = DisplayStyle.Flex;
             bool pending = GameSession.RevealPending;
             GameSession.RevealPending = false;
@@ -445,7 +493,7 @@ namespace BatteryFactory.App
             GameSession.RevealPending = true;
             buildButton.SetEnabled(false);
             if (activeTab == "result" || activeTab == "compare") ShowTab(activeTab);
-            StartProduction(false, null);
+            StartProduction(PlayKind.Build, null);
         }
 
         void DrawWorkpiece(Segment seg, VisualParams vp, float hudHeight)
@@ -453,13 +501,15 @@ namespace BatteryFactory.App
             var (stage, t) = WorkpieceTimeline.Locate(seg.StepId, seg.StageIndex, director.SegmentProgress);
             var stages = DetailCatalog.For(seg.StepId);
             string tag = stages[stage].Tag;
-            var state = WorkpieceTimeline.At(GameSession.ChainIds(), seg.StepIndex, stage, t);
+            var state = WorkpieceTimeline.At(ProcessCatalog.Keys(), seg.StepIndex, stage, t);
             float dt = director.Paused ? 0f : Time.deltaTime * director.Speed;
             workpiece.Show(state, spec, seg.StepId, tag, t, vp, dt);
             workPanel.Tick(workpiece, WorkpieceTimeline.NameOf(seg.StepId, tag), WorkpieceTimeline.Readout(state, spec, seg.StepId, tag), hudHeight + 20f);
-            line.SetPassing(seg.StepId, (stage + t) / stages.Length);
+            string nodeId = ProcessCatalog.Steps()[seg.StepIndex].NodeId;
+            var range = FactoryLine.PassRange(seg.StepId);
+            line.SetPassing(nodeId, Mathf.Lerp(range.from, range.to, (stage + t) / stages.Length));
             // 설비 움직임도 배속을 따라간다 (천천히 보면 설비도 천천히, 일시정지면 멈춤)
-            var anim = line.AnimatorOf(seg.StepId);
+            var anim = line.AnimatorOf(nodeId);
             if (anim != null) anim.Speed = director.Paused ? 0f : EquipmentAnimator.WorkSpeed * Mathf.Min(2f, director.Speed);
         }
 
@@ -469,7 +519,7 @@ namespace BatteryFactory.App
             director.SegmentChanged -= OnScene;
             director.Finished -= OnProductionFinished;
             director = null;
-            watchMode = false;
+            playZone = null;
             watchResult = null;
             forcedDetail = null;
             line.SetPassing(null, 0f);
@@ -477,6 +527,7 @@ namespace BatteryFactory.App
             workpiece.Visible = false;
             hud.Hide();
             hint.style.display = DisplayStyle.Flex;
+            zoneBar.Root.style.display = DisplayStyle.Flex;
             viewBar.style.display = DisplayStyle.Flex;
             line.SetAllSpeed(EquipmentAnimator.IdleSpeed);
             foreach (var n in line.Nodes) n.SetDimmed(false);
@@ -485,7 +536,8 @@ namespace BatteryFactory.App
         void OnScene(int index)
         {
             var seg = director.Segments[index];
-            var node = line.Find(seg.StepId);
+            var proc = ProcessCatalog.Steps()[seg.StepIndex];
+            var node = line.Find(proc.NodeId);
             line.SetAllSpeed(EquipmentAnimator.IdleSpeed);
             var mode = watchMode ? ViewMode.Detail : GameSession.ViewMode;
             if (mode == ViewMode.Overview && seg.Stage == null)
@@ -494,56 +546,57 @@ namespace BatteryFactory.App
             if (node != null)
             {
                 var a = node.GetComponent<EquipmentAnimator>();
-                if (a != null) { a.Speed = EquipmentAnimator.WorkSpeed; a.ActiveStage = seg.Stage?.Tag; }
+                if (a != null) { a.Speed = EquipmentAnimator.WorkSpeed; a.ActiveStage = FactoryLine.PartStage(seg.Stage?.Tag); }
             }
             AimScene(seg, 0.7f);
-            if (node != null && selected != node) SelectStep(node.StepId, false);
+            if (selectedKey != proc.Key) SelectProcess(proc.Key, false);
 
-            var info = GameSession.GetStepsSync()?.Steps.FirstOrDefault(x => x.Id == seg.StepId);
-            string stepName = info?.Name ?? node?.Title ?? seg.StepId;
-            string counterText = $"{seg.StepIndex + 1} / {GameSession.ChainIds().Count}";
-            string titleText = stepName;
-            string caption = FirstSentence(info?.Explain);
+            var zone = ProcessCatalog.Zone(proc.Def.Zone);
+            var inZone = ProcessCatalog.OfZone(zone.Id);
+            string counterText = $"{zone.Name} {inZone.FindIndex(x => x.Key == proc.Key) + 1} / {inZone.Count}";
+            string titleText = $"{proc.Def.No}. {proc.Name}";
+            string caption = ProcessCatalog.Text(proc.Def.What, GameSession.Level);
             if (seg.Stage != null)
             {
                 counterText += $" · 단계 {seg.StageIndex + 1}/{seg.StageCount}";
-                titleText = $"{stepName} — {seg.Stage.Title}";
+                titleText += $" — {seg.Stage.Title}";
                 caption = seg.Stage.Caption;
             }
-            hud.SetScene(counterText, titleText, caption, Cards(seg.StepId), seg.Stage != null);
+            hud.SetTicks(watchMode
+                ? DetailCatalog.For(proc.Key).Select((x, i) => (x.Title, i)).ToList()
+                : inZone.Select(x => (x.Name, ProcessCatalog.Keys().IndexOf(x.Key))).ToList(), zone.Id);
+            hud.SetScene(counterText, titleText, caption, Cards(proc), seg.Stage?.Cross != null);
         }
 
         /// <summary>장면에 맞춰 카메라 이동 (전체 흐름은 라인 전체, 아니면 설비·세부 단계).</summary>
         void AimScene(Segment seg, float duration)
         {
-            var node = line.Find(seg.StepId);
+            var node = line.Find(ProcessCatalog.Steps()[seg.StepIndex].NodeId);
             var mode = watchMode ? ViewMode.Detail : GameSession.ViewMode;
-            if ((mode == ViewMode.Overview && seg.Stage == null) || node == null) cam.ShowAll(duration);
+            if ((mode == ViewMode.Overview && seg.Stage == null) || node == null)
+            {
+                if (playZone != null) AimZone(duration, playZone); else cam.ShowAll(duration);
+            }
             else if (seg.Stage != null)
                 cam.FocusOn(node.transform.TransformPoint(seg.Stage.Focus), seg.Stage.Size * 1.5f / Mathf.Max(0.3f, 1f - cam.BottomInsetFraction), duration);
             else FocusCamera(node, duration);
         }
 
-        static string FirstSentence(string text)
-        {
-            if (string.IsNullOrEmpty(text)) return "";
-            int i = text.IndexOf(". ", StringComparison.Ordinal);
-            int j = text.IndexOf("요.", StringComparison.Ordinal);
-            int cut = j >= 0 ? j + 2 : i >= 0 ? i + 1 : text.Length;
-            return text.Substring(0, Math.Min(cut, text.Length));
-        }
-
         StepResult ResultOf(string stepId) => GameSession.LastResult?.Steps.FirstOrDefault(x => x.StepId == stepId);
 
-        List<(string, string, string)> Cards(string stepId) => ProductionHud.CardsFor(ResultOf(stepId), stepId);
+        List<(string, string, string)> Cards(ProcessStep p) =>
+            ProductionHud.CardsFor(trial && watchResult != null ? watchResult.Steps.FirstOrDefault(x => x.StepId == p.EngineId) : ResultOf(p.EngineId), p.Key);
 
         void OnProductionFinished()
         {
-            bool wasWatch = watchMode;
+            bool wasTrial = trial;
+            string zone = playZone;
             StopDirector();
             if (selected != null) FocusNodeState(null);
-            cam.ShowAll(0.6f);
-            if (wasWatch)
+            if (zone != null) SelectZone(zone);
+            else if (zoneFocus != null) AimZone(0.6f);
+            else cam.ShowAll(0.6f);
+            if (wasTrial)
             {
                 status.text = "내장 엔진 · 오프라인";
                 return;
@@ -557,7 +610,7 @@ namespace BatteryFactory.App
         {
             foreach (var kv in nodeLabels)
             {
-                var sr = GameSession.RevealPending ? null : ResultOf(kv.Key.StepId);
+                var sr = GameSession.RevealPending ? null : ResultOf(ProcessCatalog.EngineOfNode(kv.Key.StepId));
                 bool warn = sr != null && sr.Risks.Any(x => x.Score >= 0.33);
                 kv.Value.name.EnableInClassList("warn", warn);
                 kv.Value.name.text = warn ? "! " + kv.Key.Title : kv.Key.Title;
@@ -591,8 +644,10 @@ namespace BatteryFactory.App
         /// <summary>전체 보기로 돌아가기.</summary>
         public void ExitFocus(bool animate)
         {
-            if (Producing && watchMode) StopDirector();
+            if (trial) StopDirector();
             FocusNodeState(null);
+            zoneFocus = null;
+            zoneBar.Show(null, selectedKey);
             if (animate) cam.ShowAll(0.6f);
         }
 
@@ -605,22 +660,74 @@ namespace BatteryFactory.App
             if (Physics.Raycast(ray, out var hit, 500f))
             {
                 var node = hit.collider.GetComponentInParent<EquipmentNode>();
-                if (node != null) SelectStep(node.StepId, true);
+                if (node != null) SelectNode(node.StepId, true);
             }
         }
 
-        public void SelectStep(string stepId, bool openConditions)
+        /// <summary>설비를 눌렀을 때: 그 설비가 하는 공정 (이미 그 설비의 공정을 보는 중이면 그대로).</summary>
+        public void SelectNode(string nodeId, bool openConditions)
         {
-            var node = line.Find(stepId);
+            var now = ProcessCatalog.Find(selectedKey);
+            var p = now != null && now.NodeId == nodeId ? now : ProcessCatalog.FirstOfNode(nodeId);
+            if (p != null) SelectProcess(p.Key, openConditions);
+        }
+
+        public void SelectProcess(string key, bool openConditions)
+        {
+            var p = ProcessCatalog.Find(key);
+            if (p == null) return;
+            if (openConditions && watchMode && key != selectedKey) StopDirector();
+            selectedKey = key;
+            selectedNo = p.Def.No;
+            var node = line.Find(p.NodeId);
             if (selected != null) selected.SetSelected(false);
             selected = node;
             if (node != null) node.SetSelected(true);
             foreach (var kv in nodeLabels) kv.Value.name.EnableInClassList("selected", kv.Key == node);
-            condition.ShowStep(stepId);
-            learn.StepId = stepId;
+            condition.ShowProcess(p);
+            learn.StepId = p.EngineId;
             if (openConditions && activeTab != "condition" && activeTab != "learn") ShowTab("condition");
             else if (activeTab == "learn") learn.Refresh();
+            if (openConditions) zoneFocus = p.Def.Zone;
+            zoneBar.Show(zoneFocus, key);
             if (openConditions && !Producing && node != null) FocusNode(node);
+        }
+
+        /// <summary>구간 탭 (R-50): 그 구간 설비로 확대하고 공정을 순서대로 나열한다. null이면 전체.</summary>
+        public void SelectZone(string zone)
+        {
+            if (zone == null) { ExitFocus(true); return; }
+            zoneFocus = zone;
+            var now = ProcessCatalog.Find(selectedKey);
+            if (now == null || now.Def.Zone != zone) SelectProcess(ProcessCatalog.OfZone(zone)[0].Key, false);
+            zoneBar.Show(zone, selectedKey);
+            focused = null;
+            var ids = new HashSet<string>(ProcessCatalog.OfZone(zone).Select(x => x.NodeId));
+            foreach (var n in line.Nodes) n.SetDimmed(!ids.Contains(n.StepId));
+            showAllBtn.style.display = DisplayStyle.Flex;
+            AimZone(0.6f);
+        }
+
+        /// <summary>구간 설비가 모두 들어오게 카메라를 맞춘다.</summary>
+        void AimZone(float duration, string zone = null)
+        {
+            var ids = new HashSet<string>(ProcessCatalog.OfZone(zone ?? zoneFocus).Select(x => x.NodeId));
+            Vector3 right = cam.transform.right, up = cam.transform.up;
+            float x0 = float.MaxValue, x1 = float.MinValue, y0 = float.MaxValue, y1 = float.MinValue;
+            foreach (var n in line.Nodes.Where(n => ids.Contains(n.StepId)))
+            {
+                var p = n.transform.TransformPoint(n.LocalBox.center);
+                float r = n.LocalBox.extents.magnitude * 0.8f, x = Vector3.Dot(p, right), y = Vector3.Dot(p, up);
+                x0 = Mathf.Min(x0, x - r); x1 = Mathf.Max(x1, x + r);
+                y0 = Mathf.Min(y0, y - r); y1 = Mathf.Max(y1, y + r);
+            }
+            if (x1 < x0) return;
+            // 재생 중이 아니면 위쪽 구간 안내창 높이만큼 비켜 준다
+            float top = 0f, full = lineHead.parent.resolvedStyle.height;
+            if (!Producing && full > 1f && lineHead.resolvedStyle.height > 1f) top = Mathf.Clamp(lineHead.layout.yMax / full, 0f, 0.4f);
+            float size = Mathf.Max((y1 - y0) * 0.56f / Mathf.Max(0.3f, 1f - cam.BottomInsetFraction - top),
+                (x1 - x0) * 0.54f / (Mathf.Max(0.1f, camComp.aspect) * Mathf.Max(0.2f, 1f - cam.RightInsetFraction)));
+            cam.FocusOn(right * (x0 + x1) * 0.5f + up * ((y0 + y1) * 0.5f + top * size), size, duration);
         }
 
         void ShowPreviewOnLine(string stepId, List<PreviewEffect> effects)
@@ -650,7 +757,7 @@ namespace BatteryFactory.App
             {
                 var name = UiKit.Label(n.Title, "node-label");
                 var node = n;
-                name.RegisterCallback<ClickEvent>(_ => SelectStep(node.StepId, true));
+                name.RegisterCallback<ClickEvent>(_ => SelectNode(node.StepId, true));
                 var preview = UiKit.Label("", "node-preview");
                 preview.pickingMode = PickingMode.Ignore;
                 preview.style.display = DisplayStyle.None;
@@ -677,6 +784,7 @@ namespace BatteryFactory.App
                 fittedAspect = aspect;
                 if (Producing && director.Current != null) AimScene(director.Current, 0f);
                 else if (focused != null) FocusCamera(focused, 0f);
+                else if (zoneFocus != null) AimZone(0f);
                 else cam.ResetView();
             }
             // 연출 막대가 가리는 아래 영역만큼 초점을 위로
@@ -694,7 +802,7 @@ namespace BatteryFactory.App
                 if (director != null && director.Current != null)
                 {
                     var seg = director.Current;
-                    var vp = VisualFor(seg.StepId);
+                    var vp = VisualFor(ProcessCatalog.Steps()[seg.StepIndex].EngineId);
                     string warning = vp.ShowDefect
                         ? $"! {SimLabels.Risk(vp.RiskId)} 리스크 {UiText.RiskLevelName(Risk.LevelOf(vp.RiskScore))} (경향) — 조건을 바꾸면 줄일 수 있어요"
                         : null;
@@ -708,14 +816,15 @@ namespace BatteryFactory.App
             if (visualsTimer <= 0f)
             {
                 visualsTimer = 0.25f;
-                if (Producing && watchMode) RefreshWatchSpec();
+                if (trial) RefreshWatchSpec();
+                else if (!Producing && activeTab == "condition") condition.Change.Refresh(condition.Process);
                 ApplyVisuals();
             }
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 if (Producing) director.Skip();
                 else if (finished.Open) CloseFinished(true);
-                else if (focused != null) ExitFocus(true);
+                else if (focused != null || zoneFocus != null) ExitFocus(true);
                 else SceneManager.LoadScene(MainMenuController.SceneName);
             }
             if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame && Producing)
@@ -745,12 +854,12 @@ namespace BatteryFactory.App
         VisualParams VisualFor(string stepId)
         {
             StepResult sr = null;
-            if (watchMode && watchResult != null) return VisualParams.Current(stepId, watchResult.Steps.FirstOrDefault(x => x.StepId == stepId));
+            if (trial && watchResult != null) return VisualParams.Current(stepId, watchResult.Steps.FirstOrDefault(x => x.StepId == stepId));
             if (!GameSession.RevealPending) sr = ResultOf(stepId);
             else if (Producing && director.Current != null)
             {
                 // 연출 중엔 지금까지 만든 공정의 결과만
-                int idx = GameSession.ChainIds().IndexOf(stepId);
+                int idx = ProcessCatalog.Steps().FindIndex(x => x.EngineId == stepId);
                 if (idx >= 0 && idx <= director.Current.StepIndex) sr = ResultOf(stepId);
             }
             return VisualParams.Current(stepId, sr);

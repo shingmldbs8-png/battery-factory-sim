@@ -18,7 +18,7 @@ namespace BatteryFactory.Sim
 
     public sealed class SimEngine
     {
-        public const string ApiVersion = "0.2";
+        public const string ApiVersion = "0.3";
         const double FlatEpsRel = 0.002; // 0.2% 미만 변화는 → (변화 없음)
         const double RiskEps = 0.002;
         static readonly string[] SDesign = { "korthauer2018", "lain2019" };
@@ -60,6 +60,8 @@ namespace BatteryFactory.Sim
             var state = chain.Run(req.Conditions);
             var design = ProcessChainCs.ToDesign(state);
             var perf = PerformanceModel.Evaluate(design, state, InterpFor(design.CathodeMaterial));
+            foreach (var step in chain.Steps)
+                if (step is GradingStep g) g.Finish(state, design, perf.Performance.CapacityAh);
             var flat = ProcessChainCs.FlattenState(state);
             foreach (var k in Performance.Keys) flat[$"perf.{k}"] = perf.Performance.Get(k).Value;
             foreach (var kv in DesignMetrics(design)) flat[$"design.{kv.Key}"] = kv.Value.Value;
@@ -144,6 +146,7 @@ namespace BatteryFactory.Sim
             var effects = new List<PreviewEffect>();
             foreach (var kv in a.Flat)
             {
+                if (kv.Key.StartsWith("grading.")) continue; // 용량·저항·리스크를 다시 정리한 값이라 중복
                 double v1 = b.Flat.TryGetValue(kv.Key, out var x) ? x : kv.Value;
                 var (d, mag) = DirectionOf(kv.Value, v1, kv.Key);
                 if (d == "flat") continue;

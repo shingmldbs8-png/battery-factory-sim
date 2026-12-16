@@ -54,6 +54,7 @@ namespace BatteryFactory.App
                 case "press": DrawPress(p, r); break;
                 case "notch": DrawNotch(p, r); break;
                 case "stack": DrawStack(p, r); break;
+                case "weld": DrawWeld(p, r); break;
                 case "seal": DrawSeal(p, r); break;
                 case "wetting": DrawWetting(p, r); break;
                 case "sei": DrawSei(p, r); break;
@@ -230,7 +231,7 @@ namespace BatteryFactory.App
         // 실링: 파우치 두 장이 실링 바에 눌려 붙음. 온도가 낮으면 틈(누액 위험)
         void DrawSeal(Painter2D p, Rect r)
         {
-            float close = StageTag == "seal" || StageTag == "reseal" ? T : StageTag == "form" ? 0f : 0.3f;
+            float close = StageTag == "seal" || StageTag == "reseal" || StageTag == "close" ? T : StageTag == "trim" || StageTag == "edge" ? 1f : StageTag == "form" ? 0f : 0.3f;
             float mid = r.center.y;
             float gap = Mathf.Lerp(30f, 2f, close);
             Fill(p, new Rect(r.x + 20, mid - gap - 6, r.width - 40, 6), new Color(0.75f, 0.72f, 0.62f));
@@ -243,6 +244,25 @@ namespace BatteryFactory.App
                     Circle(p, new Vector2(r.x + 40 + i * 14, mid + 2), 3f, Liquid);
             if (StageTag == "insert")
                 Fill(p, new Rect(Mathf.Lerp(r.xMax, r.x + 50, T), mid - 8, 80, 16), new Color(0.25f, 0.25f, 0.28f));
+        }
+
+        // 탭 용접: 겹친 호일이 모이고, 붙은 면적만큼 주황 용접부가 생김
+        void DrawWeld(Painter2D p, Rect r)
+        {
+            bool lead = StageTag == "lead";
+            float gather = lead ? 1f : T, join = lead ? Mathf.Clamp01((T - 0.4f) / 0.45f) : 0f;
+            const int foils = 6;
+            float mid = r.center.y + 10f, gap = Mathf.Lerp(16f, 6f, gather);
+            for (int i = 0; i < foils; i++)
+                Fill(p, new Rect(r.x + 14, mid + (i - foils * 0.5f) * gap, r.width - 28, 4), Cu);
+            if (!lead) return;
+            float top = mid - foils * 0.5f * gap;
+            Fill(p, new Rect(r.x + r.width * 0.3f, top - 12, r.width * 0.7f - 14, 9), Foil);
+            float press = Mathf.Sin(Mathf.PI * Mathf.Clamp01((T - 0.25f) / 0.7f));
+            Fill(p, new Rect(r.center.x - 34, top - 56 + 18 * press, 68, 24), FactoryLine.HeatColor(Params.Heat));
+            // 에너지가 낮으면 좁게, 높으면 넓게 붙는다 (지나치면 노란 손상)
+            float wide = Mathf.Lerp(14f, 80f, Params.Heat) * join;
+            if (wide > 1f) Fill(p, new Rect(r.center.x - wide * 0.5f, top - 6, wide, foils * gap), Params.ShowDefect && Params.RiskId == "weld_damage" ? Warn : new Color(0.95f, 0.55f, 0.25f, 0.8f));
         }
 
         // 함침·진공: 전극 구멍(흰 원) 안으로 전해액(파랑)이 차오름
@@ -272,7 +292,7 @@ namespace BatteryFactory.App
         // 포메이션: 음극 입자 표면에 보호막(SEI)이 자라고, 그만큼 리튬이 쓰임
         void DrawSei(Painter2D p, Rect r)
         {
-            float grow = StageTag == "charge" ? T : StageTag == "load" ? 0f : 1f;
+            float grow = StageTag == "charge" ? T : StageTag == "recharge" ? 1f : StageTag == "load" ? 0f : 1f;
             int n = 6;
             float rad = Mathf.Min(r.width / (n * 2.6f), r.height * 0.3f);
             for (int i = 0; i < n; i++)
@@ -299,8 +319,8 @@ namespace BatteryFactory.App
             var cell = new Rect(r.x + 10, r.y + 10, r.width * 0.65f, r.height - 20);
             Fill(p, cell, new Color(0.75f, 0.72f, 0.62f));
             Fill(p, pocket, new Color(0.65f, 0.62f, 0.55f));
-            float collected = StageTag == "age" ? T : 1f;
-            float vented = StageTag == "degas" ? T : StageTag == "age" ? 0f : 1f;
+            float collected = StageTag == "hot" ? 0.3f + 0.7f * T : 1f;
+            float vented = StageTag == "degas" ? T : StageTag == "age" || StageTag == "hot" ? 0f : 1f;
             int bubbles = Params.ShowDefect ? 14 : 8;
             for (int i = 0; i < bubbles; i++)
             {

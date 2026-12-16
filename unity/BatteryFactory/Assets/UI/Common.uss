@@ -260,7 +260,7 @@
 
 /* ── 제작 과정 보기 (07_production_view) ── */
 .line-view { position: relative; }
-.view-bar { position: absolute; left: 12px; top: 10px; flex-direction: row; align-items: center; background-color: rgba(22, 25, 31, 0.80); border-radius: 8px; padding: 4px 8px; }
+.view-bar { align-self: flex-start; margin-top: 6px; flex-direction: row; align-items: center; background-color: rgba(22, 25, 31, 0.80); border-radius: 8px; padding: 4px 8px; }
 .view-bar-label { color: rgb(200, 208, 220); font-size: 15px; margin-right: 6px; }
 .btn-showall { margin-left: 10px; }
 .prod-hud { position: absolute; left: 10px; right: 10px; bottom: 10px; background-color: rgba(18, 20, 25, 0.92); border-radius: 10px; padding: 10px 14px; border-width: 1px; border-color: rgb(60, 66, 78); }
@@ -319,3 +319,43 @@
 .btn-finished { align-self: flex-start; margin: 4px 0 8px 0; }
 .portrait .finished-card { width: 260px; }
 .portrait .prod-tick { font-size: 10px; }
+
+/* ── 공정 구분 (10_process_map) ── */
+.line-head { position: absolute; left: 12px; right: 12px; top: 10px; align-items: flex-start; }
+.zone-bar { background-color: rgba(22, 25, 31, 0.86); border-radius: 10px; padding: 6px 8px; }
+.zone-top { flex-direction: row; align-items: center; }
+.zone-top .seg { flex-wrap: nowrap; }
+.zone-top .seg-btn { white-space: nowrap; }
+.zone-chips { margin-top: 4px; }
+.zone-row { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.zone-row-label { color: rgb(170, 178, 190); font-size: 15px; width: 44px; -unity-text-align: middle-center; }
+.chip { min-height: 44px; margin: 2px; padding: 2px 10px; font-size: 16px; border-radius: 8px; border-width: 1px; border-color: var(--line); background-color: var(--bg2); color: var(--text); }
+.chip:hover { border-color: var(--accent); }
+.chip.selected { background-color: var(--accent); -unity-font-style: bold; }
+.zone-note { color: rgb(170, 178, 190); font-size: 14px; margin: 4px 4px 2px 4px; white-space: normal; }
+.card-nav { flex-direction: row; align-items: center; }
+.btn-nav { font-size: 17px; padding: 4px 12px; }
+.card-zone { font-size: 16px; -unity-font-style: bold; padding: 4px 10px; border-radius: 8px; background-color: var(--bg3); }
+.card-zone-electrode { color: rgb(255, 190, 170); }
+.card-zone-assembly { color: rgb(175, 230, 165); }
+.card-zone-activation { color: rgb(215, 190, 250); }
+.card-line { flex-direction: row; margin-top: 5px; }
+.card-line-title { width: 76px; flex-shrink: 0; font-size: 16px; -unity-font-style: bold; color: rgb(140, 195, 255); }
+.card-line-text { flex-grow: 1; flex-shrink: 1; flex-basis: 0; font-size: 17px; white-space: normal; color: rgb(224, 229, 238); }
+.ba-card { margin-top: 10px; background-color: var(--bg2); border-radius: 10px; padding: 8px; }
+.ba-pics { flex-direction: row; align-items: center; }
+.ba-pic { flex-grow: 1; flex-shrink: 1; flex-basis: 0; height: 220px; border-radius: 8px; overflow: hidden; background-color: rgb(43, 51, 64); }
+.ba-img { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.ba-tag { position: absolute; left: 6px; top: 6px; padding: 2px 10px; border-radius: 6px; font-size: 16px; -unity-font-style: bold; background-color: rgba(18, 20, 25, 0.78); color: rgb(255, 224, 140); }
+.ba-arrow { width: 30px; font-size: 24px; -unity-text-align: middle-center; color: rgb(255, 224, 140); }
+.ba-rows { margin-top: 4px; }
+.ba-row { flex-direction: row; align-items: center; min-height: 28px; }
+.ba-label { flex-grow: 1; flex-shrink: 1; font-size: 16px; color: rgb(190, 198, 210); white-space: normal; }
+.ba-from { font-size: 16px; color: var(--muted); margin-right: 6px; }
+.ba-to { font-size: 18px; -unity-font-style: bold; }
+.prod-zones { flex-direction: row; margin-top: 6px; }
+.prod-zone { flex-grow: 1; flex-basis: 0; min-height: 44px; margin: 0 1px; font-size: 16px; border-radius: 6px; border-width: 0; background-color: rgb(34, 38, 46); color: rgb(170, 178, 190); }
+.prod-zone.now { background-color: rgb(30, 62, 100); color: rgb(255, 255, 255); -unity-font-style: bold; }
+.top-bar .group { flex-shrink: 0; }
+.top-bar .seg { flex-wrap: nowrap; }
+.top-bar .seg-btn { white-space: nowrap; }

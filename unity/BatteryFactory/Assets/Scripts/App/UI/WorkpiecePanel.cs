@@ -141,7 +141,7 @@ namespace BatteryFactory.App
             card.Add(title);
             table = UiKit.Box("finished-table");
             card.Add(table);
-            card.Add(UiKit.Label("양극 탭과 음극 탭이 서로 반대쪽 끝으로 나와요. 가로·세로·두께는 실제 비율이에요. 분해하면 층을 줄여서 사이를 벌려 보여줘요.", "prod-note"));
+            card.Add(UiKit.Label("양극 탭과 음극 탭이 서로 반대쪽 끝으로 나와요. 가로·세로·두께는 실제 비율이고, 표의 가로는 양옆 실링을 접기 전 값이에요. 분해하면 층을 줄여서 사이를 벌려 보여줘요.", "prod-note"));
             Root.Add(card);
 
             var bar = UiKit.Box("finished-bar");

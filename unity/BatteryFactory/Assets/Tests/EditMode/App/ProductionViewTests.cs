@@ -158,10 +158,10 @@ namespace BatteryFactory.App.Tests
         public void UT22_Timeline_ModesAndStageOrder()
         {
             GameSession.Request = new SimulateRequest();
-            var chain = GameSession.ChainIds();
+            var chain = ProcessCatalog.Keys();
             var follow = ProductionTimeline.Build(chain, ViewMode.Follow, null);
-            Assert.AreEqual(12, follow.Count);
-            Assert.AreEqual(36f, ProductionTimeline.TotalSeconds(follow), 1e-3);
+            Assert.AreEqual(26, follow.Count, "양극 4 + 음극 4 + 조립 9 + 활성화 9");
+            Assert.AreEqual(78f, ProductionTimeline.TotalSeconds(follow), 1e-3);
             CollectionAssert.AreEqual(chain, follow.Select(x => x.StepId).ToList(), "공정 순서대로");
 
             var overview = ProductionTimeline.Build(chain, ViewMode.Overview, null);
@@ -169,12 +169,12 @@ namespace BatteryFactory.App.Tests
 
             var detail = ProductionTimeline.Build(chain, ViewMode.Detail, new HashSet<string> { "cathode.coating" });
             var stages = DetailCatalog.For("cathode.coating");
-            Assert.AreEqual(11 + stages.Length, detail.Count);
+            Assert.AreEqual(25 + stages.Length, detail.Count);
             var coat = detail.Where(x => x.StepId == "cathode.coating").ToList();
             CollectionAssert.AreEqual(stages.Select(x => x.Tag).ToList(), coat.Select(x => x.Stage.Tag).ToList());
             Assert.IsTrue(coat.All(x => x.StageCount == stages.Length && Mathf.Approximately(x.Duration, DetailCatalog.SecondsOf(x.StepId, x.Stage.Tag))));
 
-            foreach (var id in chain.Concat(new[] { "azs" }))
+            foreach (var id in ProcessCatalog.Methods.SelectMany(m => ProcessCatalog.Keys(m)).Distinct())
             {
                 Assert.Greater(DetailCatalog.For(id).Length, 0, id + " 세부 단계 없음");
                 Assert.Greater(DetailCatalog.KeyOutputs(id).Length, 0, id + " 값 카드 키 없음");
@@ -196,7 +196,7 @@ namespace BatteryFactory.App.Tests
                 cam.aspect = 16f / 9f;
                 camGo.transform.rotation = Quaternion.Euler(CameraController.Pitch, CameraController.Yaw, 0f);
                 var cc = camGo.AddComponent<CameraController>();
-                foreach (var method in new[] { "lami_stack", "azs" })
+                foreach (var method in ProcessCatalog.Methods)
                 {
                     line.Build(method);
                     cc.Bounds = line.WorldBounds();
@@ -257,20 +257,21 @@ namespace BatteryFactory.App.Tests
         public void IT17_SceneCards_MatchStepOutputs()
         {
             var r = GameSession.Backend.Simulate(new SimulateRequest()).Result;
-            foreach (var sr in r.Steps)
+            foreach (var p in ProcessCatalog.Steps())
             {
-                var cards = ProductionHud.CardsFor(sr, sr.StepId);
-                var keys = DetailCatalog.KeyOutputs(sr.StepId).Where(k => sr.Outputs.ContainsKey(k)).ToList();
-                Assert.AreEqual(keys.Count, cards.Count, sr.StepId);
-                Assert.Greater(cards.Count, 0, sr.StepId + " 대표값이 결과에 없음");
+                var sr = r.Steps.First(x => x.StepId == p.EngineId);
+                var cards = ProductionHud.CardsFor(sr, p.Key);
+                Assert.AreEqual(DetailCatalog.KeyOutputs(p.Key).Length, cards.Count, p.Key + " 결과에 없는 대표값");
+                var keys = DetailCatalog.KeyOutputs(p.Key).Where(k => sr.Outputs.ContainsKey(k)).ToList();
+                Assert.Greater(cards.Count, 0, p.Key + " 대표값이 결과에 없음");
                 for (int i = 0; i < keys.Count; i++)
                 {
                     var m = sr.Outputs[keys[i]];
-                    StringAssert.StartsWith(UiText.Num(m.Value), cards[i].value, sr.StepId + "." + keys[i]);
+                    Assert.AreEqual(UiText.Value(m, keys[i]), cards[i].value, sr.StepId + "." + keys[i]);
                     Assert.AreEqual(m.Confidence, cards[i].confidence);
                 }
             }
-            Assert.AreEqual(1, ProductionHud.CardsFor(null, "cathode.rs").Count, "결과 없으면 안내 한 장");
+            Assert.AreEqual(1, ProductionHud.CardsFor(null, "cathode.press").Count, "결과 없으면 안내 한 장");
         }
 
         // ── IT-18 조건 → 동작 방향 ──
@@ -310,6 +311,10 @@ namespace BatteryFactory.App.Tests
             Up("formation", "c_rate", v => v.Rate);
             Up("formation", "cutoff_v", v => v.Fill);
             Up("aging_degassing", "aging_days", v => v.Fill);
+            Up("aging_degassing", "hot_temp_c", v => v.HotHeat);
+            Up("aging_degassing", "hot_days", v => v.HotFill);
+            Up("tab_weld", "weld_energy_pct", v => v.Heat);
+            Up("stack_fold", "n_layers", v => v.Layers);
             Assert.IsFalse(With("nd", "notching_method", "die").Laser);
             Assert.IsTrue(With("nd", "notching_method", "laser").Laser);
 

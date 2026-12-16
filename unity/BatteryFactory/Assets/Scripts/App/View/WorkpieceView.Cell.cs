@@ -118,6 +118,7 @@ namespace BatteryFactory.App
             stSepWeb = Box(g, Separator);
             stPress = Box(g, Warn, 0.5f);
             stMark = Box(g, Warn);
+            BuildWeld(g);
         }
 
         void DrawStack(WorkpieceState s, WorkpieceSpec w, bool azs, string tag, float t, VisualParams v)
@@ -131,8 +132,9 @@ namespace BatteryFactory.App
             // 라미·스택은 먼저 붙인 단위 셀(음극·분리막·양극·분리막) 위에 쌓는다
             int pre = azs ? 0 : Mathf.Min(4, n);
             float placed = azs ? stack * n : pre + stack * (n - pre);
-            string bad = w.Defect(azs ? "azs" : "lami_stack");
+            string bad = w.Defect(w.Method);
             float y = baseY, topY = baseY;
+            float midY = baseY + 0.5f * squeeze * (order.Count * 0.004f + 0.5f * (n - 1) * ph + 0.5f * (n + 1) * eh);
             int falling = -1;
             Vector3 fallPos = Vector3.zero;
             for (int i = 0; i < MaxLayers; i++)
@@ -168,7 +170,10 @@ namespace BatteryFactory.App
                 stFoil[i].Put(pos, If(!sep, new Vector3(lw + 0.005f, h * 0.25f, ll + 0.005f))).Paint(FoilOf(cat), 0.7f, 0.3f);
                 // 탭: 정렬 전에는 들쭉날쭉
                 float jitter = (1f - tabs) * (Hash(i + 80) - 0.5f) * 0.12f;
-                stTab[i].Put(pos + new Vector3(jitter, 0, TabSide(cat) * (ll * 0.5f + 0.12f)), If(!sep, new Vector3(sw * TabWidth, 0.012f, 0.26f))).Paint(FoilOf(cat), 0.7f, 0.3f);
+                // 탭 모으기: 바깥 끝이 가운데 높이로 모인다
+                float bend = tabs > 0f ? Mathf.Atan2(midY - cy, 0.30f) * Mathf.Rad2Deg * Ease(tabs) : 0f, ts = TabSide(cat);
+                var tip = new Vector3(0, Mathf.Sin(bend * Mathf.Deg2Rad), Mathf.Cos(bend * Mathf.Deg2Rad) * ts);
+                stTab[i].Put(pos + new Vector3(jitter, 0, ts * ll * 0.5f) + tip * 0.15f, If(!sep, new Vector3(sw * TabWidth, 0.012f, 0.32f))).Rot(-bend * ts, 0, 0).Paint(FoilOf(cat), 0.7f, 0.3f);
                 // AZS: 분리막이 좌우로 번갈아 꺾여 Z자로 이어진다
                 bool fold = azs && sep && p >= 1f && i + 2 < n && placed > i + 1.5f;
                 float side = (i / 2) % 2 == 0 ? 1f : -1f;
@@ -195,12 +200,6 @@ namespace BatteryFactory.App
             float down = tag == "press" ? Phase(t, 0f, 0.3f) * (1f - Phase(t, 0.85f, 1f)) : 0f;
             stPress.Put(new Vector3(0, topY + 0.1f + 0.9f * (1f - down), 0), If(tag == "press", new Vector3(sw + 0.5f, 0.2f, sh + 0.4f))).Paint(hot, 0.5f);
 
-            for (int i = 0; i < 2; i++)
-            {
-                bool cat = i == 0;
-                stLead[i].Put(new Vector3(0, baseY + (topY - baseY) * 0.5f, TabSide(cat) * (sh * 0.5f + 0.36f)), new Vector3(sw * TabWidth, 0.05f, 0.4f) * Ease(Phase(tabs, 0.3f, 1f)))
-                    .Paint(cat ? Alu : Copper, 0.7f, 0.4f);
-            }
             bool shifted = (bad == "misalignment" || bad == "short_circuit" || bad == "lithium_plating") && placed > n * 0.4f;
             stMark.Put(new Vector3(sw * 0.5f + 0.2f, (topY + baseY) * 0.5f, -sh * 0.5f), If(shifted, new Vector3(0.03f, topY - baseY, 0.03f)));
             if (shifted) Labels.Add(("층이 어긋남", new Vector3(sw * 0.5f + 0.2f, topY + 0.05f, -sh * 0.5f)));
@@ -211,7 +210,8 @@ namespace BatteryFactory.App
             }
             else if (arm)
                 Labels.Add((order[falling] == CellLayers.Kind.Cathode ? "양극" : order[falling] == CellLayers.Kind.Anode ? "음극" : "분리막", fallPos + new Vector3(0, 0.12f, -sh * 0.4f)));
-            if (tag == "tab" && tabs > 0.4f)
+            DrawWeld(s, w, tag, sw, sh, midY, v);
+            if (tag == "gather" && tabs > 0.4f)
             {
                 Labels.Add(("양극 탭", new Vector3(0, topY * 0.5f, TabSide(true) * (sh * 0.5f + 0.5f))));
                 Labels.Add(("음극 탭", new Vector3(0, topY * 0.5f, TabSide(false) * (sh * 0.5f + 0.5f))));
@@ -262,6 +262,7 @@ namespace BatteryFactory.App
             knife = Box(g, Alu, 0.9f, 0.4f);
             resealBar = Box(g, Warn, 0.5f);
             BuildMicro(g);
+            BuildExtras(g);
         }
 
         static float CellThick(WorkpieceSpec w) => Mathf.Clamp(w.CellT * CellScale * 2.2f, 0.07f, 0.62f);
@@ -274,11 +275,13 @@ namespace BatteryFactory.App
             return h * Ease(Mathf.Clamp01(d / bev));
         }
 
-        static void ShapeShell(FilmMesh m, WorkpieceSpec w, float half, float sign)
+        /// <param name="fold">양옆 실링을 접어 올린 정도 (0 ~ 1). 접은 만큼 평평한 폭이 줄고, 접힌 띠는 따로 그린다.</param>
+        static void ShapeShell(FilmMesh m, WorkpieceSpec w, float half, float sign, float fold = 0f)
         {
             float W = w.CellW * CellScale, L = w.CellL * CellScale, seal = w.SealMm * CellScale;
             float z1 = L * 0.5f - seal - w.TabSpaceMm * CellScale, z0 = -z1;   // 탭 공간이 양쪽 끝에 있다
-            m.Shape(new Vector4(W, L, half, sign), seal, -W * 0.5f, W * 0.5f, -L * 0.5f, L * 0.5f,
+            float x1 = W * 0.5f - seal * 0.96f * Mathf.Clamp01(fold);
+            m.Shape(new Vector4(W, L, half, sign), seal + 10f * fold, -x1, x1, -L * 0.5f, L * 0.5f,
                 (x, z) => sign * CupHeight(x, z, W * 0.5f - seal, z0, z1, half));
         }
 
@@ -289,15 +292,18 @@ namespace BatteryFactory.App
             float cup = s[Ce.Cup], insert = s[Ce.Insert], lid = s[Ce.Lid], sealed_ = s[Ce.Seal];
             float vac = s[Ce.Vacuum], fill = s[Ce.Fill], wet = s[Ce.Wet], gas = s[Ce.Gas], trim = s[Ce.Trim];
             const float zMid = 0f;   // 양쪽 탭 공간이 같아 전극이 가운데 온다
-            bool clear = kind == "filling";
-            bool micro = tag == "charge" || tag == "discharge";
+            bool clear = kind == "filling" || kind == "vacuum_seal" || kind == "wetting";
+            bool micro = tag == "charge" || tag == "discharge" || tag == "recharge";
+            float evac = s[Ce.Evac], edge = s[Ce.Edge];
+            // 실링한 뒤 공기가 남아 헐렁하다가 진공 실링에서 스택에 달라붙는다
+            float puff = 1f + 0.55f * sealed_ * (1f - evac) * (1f - 0.35f * vac);
             microMix = micro ? 1f : 0f;
             cellRoot.localPosition = new Vector3(micro ? -1.65f : 0f, half + 0.02f, 0);
             cellRoot.localScale = Vector3.one * (micro ? Mathf.Min(0.62f, 1.7f / L) : 1f);
 
             // 필름 두 장
-            ShapeShell(lower, w, half * cup, -1f);
-            ShapeShell(upper, w, half * cup, 1f);
+            ShapeShell(lower, w, half * cup, -1f, edge);
+            ShapeShell(upper, w, half * cup * puff, 1f, edge);
             bool hasLid = lid > 0f;
             upper.On = hasLid;
             upper.T.localPosition = new Vector3(0, 1.5f * (1f - Ease(lid)) + 0.004f, 0);
@@ -306,7 +312,7 @@ namespace BatteryFactory.App
             upper.Paint(clear ? FilmGlass : Film, WithAlpha(silver, clear ? 0.30f : 1f), 11);
 
             // 가스 주머니 (오른쪽): 주액 통로이자 포메이션 가스가 모이는 곳. 마지막에 잘려 나간다
-            float open = 0.05f * cup + 0.10f * fill * (1f - wet) + 0.24f * gas - 0.04f * vac * (1f - fill);
+            float open = 0.05f * cup * (1f - 0.8f * evac) + 0.10f * fill * (1f - wet) + 0.24f * gas - 0.04f * vac * (1f - fill);
             open = Mathf.Max(0.004f, open);
             foreach (var (m, sign) in new[] { (bagLow, -1f), (bagUp, 1f) })
             {
@@ -350,14 +356,16 @@ namespace BatteryFactory.App
             var sealC = Color.Lerp(Steel, Color.white, 0.15f);
             float e0 = Phase(sealed_ * 3f, 0.3f, 0.8f), e1 = Phase(sealed_ * 3f, 1.3f, 1.8f), e2 = Phase(sealed_ * 3f, 2.3f, 2.8f);
             const float sy = 0.026f;
-            seals[0].Put(new Vector3(0, 0, L * 0.5f - seal * 0.5f), new Vector3(W * e0, sy, seal)).Paint(sealC, 0.35f);
-            seals[1].Put(new Vector3(0, 0, -L * 0.5f + seal * 0.5f), new Vector3(W * e1, sy, seal)).Paint(sealC, 0.35f);
-            seals[2].Put(new Vector3(-W * 0.5f + seal * 0.5f, 0, 0), new Vector3(seal, sy, L * e2)).Paint(w.Defect("pkg") == "leak" ? Warn : sealC, 0.35f);
+            seals[0].Put(new Vector3(0, 0, L * 0.5f - seal * 0.5f), new Vector3(W * e0 - 2f * seal * edge, sy, seal)).Paint(sealC, 0.35f);
+            seals[1].Put(new Vector3(0, 0, -L * 0.5f + seal * 0.5f), new Vector3(W * e1 - 2f * seal * edge, sy, seal)).Paint(sealC, 0.35f);
+            // 트리밍 뒤 양옆 실링 띠가 위로 접힌다
+            float fa = 90f * Ease(edge), fx = Mathf.Cos(fa * Mathf.Deg2Rad) * seal * 0.5f, fy = Mathf.Sin(fa * Mathf.Deg2Rad) * seal * 0.5f;
+            seals[2].Put(new Vector3(-W * 0.5f + seal - fx, fy, 0), new Vector3(seal, sy, L * e2)).Rot(0, 0, -fa).Paint(w.Defect("pkg") == "leak" ? Warn : sealC, 0.35f);
             float re = s[Ce.Reseal];
-            seal4.Put(new Vector3(W * 0.5f - seal * 0.5f, 0, 0), new Vector3(seal, sy, L * Phase(re, 0.35f, 0.7f))).Paint(sealC, 0.35f);
+            seal4.Put(new Vector3(W * 0.5f - seal + fx, fy, 0), new Vector3(seal, sy, L * Phase(re, 0.35f, 0.7f))).Rot(0, 0, fa).Paint(sealC, 0.35f);
             bagSeals[0].Put(new Vector3(W * 0.5f + B * 0.5f, 0, L * 0.5f - seal * 0.5f), new Vector3(B * e0, sy, seal)).Paint(sealC, 0.35f);
             bagSeals[1].Put(new Vector3(W * 0.5f + B * 0.5f, 0, -L * 0.5f + seal * 0.5f), new Vector3(B * e1, sy, seal)).Paint(sealC, 0.35f);
-            bagSeals[2].Put(new Vector3(W * 0.5f + B - seal * 0.5f, 0, 0), new Vector3(seal, sy, L * Phase(wet, 0f, 0.1f))).Paint(sealC, 0.35f);
+            bagSeals[2].Put(new Vector3(W * 0.5f + B - seal * 0.5f, 0, 0), new Vector3(seal, sy, L * Phase(s[Ce.Close], 0.25f, 0.75f))).Paint(sealC, 0.35f);
 
             var hot = FactoryLine.HeatColor(v.Heat);
             float mid = half + 0.02f;
@@ -379,6 +387,7 @@ namespace BatteryFactory.App
             DrawFilling(s, w, kind, tag, t, W, L, B, T, zMid, mid);
             DrawFormation(s, kind, tag, W, L, T, mid, v);
             DrawAging(s, w, tag, t, W, L, B, T, mid, hot, v);
+            DrawExtras(s, w, kind, tag, t, W, L, B, T, mid, hot);
 
             if (tag == "form" && cup > 0.6f) Labels.Add(("눌러 만든 컵", new Vector3(0, mid, zMid)));
             if (tag == "insert" && insert < 0.9f) Labels.Add(("전극 스택", new Vector3(0, mid + 1.5f * (1f - Ease(insert)) + T * 0.6f, 0)));
@@ -387,7 +396,7 @@ namespace BatteryFactory.App
         void DrawFilling(WorkpieceState s, WorkpieceSpec w, string kind, string tag, float t, float W, float L, float B, float T, float zMid, float mid)
         {
             float vac = s[Ce.Vacuum], fill = s[Ce.Fill], wet = s[Ce.Wet];
-            bool here = kind == "filling";
+            bool here = kind == "filling" || kind == "vacuum_seal" || kind == "wetting";
             for (int i = 0; i < air.Length; i++)
             {
                 float gone = Phase(vac, i * 0.8f / air.Length, i * 0.8f / air.Length + 0.2f);
@@ -432,7 +441,7 @@ namespace BatteryFactory.App
 
         void DrawFormation(WorkpieceState s, string kind, string tag, float W, float L, float T, float mid, VisualParams v)
         {
-            bool here = kind == "formation";
+            bool here = kind == "formation" || kind == "cycling";
             bool micro = microMix > 0f;
             float k = cellRoot.localScale.x, ox = cellRoot.localPosition.x;
             float trayIn = s[Ce.Tray];
@@ -445,7 +454,7 @@ namespace BatteryFactory.App
             for (int i = 0; i < lamps.Length; i++)
             {
                 bool on = here && trayIn > 0.5f;
-                bool lit = tag == "charge" ? s[Ce.Charge] * lamps.Length > i : tag == "discharge" && s[Ce.Charge] * lamps.Length > i;
+                bool lit = micro && s[Ce.Charge] * lamps.Length > i;
                 var c = tag == "discharge" ? new Color(0.35f, 0.65f, 1f) : new Color(0.3f, 0.9f, 0.4f);
                 lamps[i].Put(new Vector3(ox - (W * 0.5f + 0.14f) * k, 0.06f, (i - 2.5f) * 0.2f * k * W), If(on, new Vector3(0.12f, 0.06f, 0.15f * W) * k)).Paint(lit ? c : DarkSteel, 0.5f);
             }
@@ -460,10 +469,12 @@ namespace BatteryFactory.App
         void DrawAging(WorkpieceState s, WorkpieceSpec w, string tag, float t, float W, float L, float B, float T, float mid, Color hot, VisualParams v)
         {
             float gas = s[Ce.Gas], re = s[Ce.Reseal], trim = s[Ce.Trim];
-            bool age = tag == "age";
+            bool age = tag == "age" || tag == "hot";
             float ch = age ? 1f - Phase(t, 0.94f, 1f) : 0f;
             chamber.Put(new Vector3(B * 0.4f, 0.75f, 0), If(age, new Vector3(W + B + 0.8f, 1.5f * ch, L + 1.1f)));
-            chamber.Paint(WithAlpha(Color.Lerp(new Color(0.7f, 0.85f, 1f), hot, v.Heat), 0.09f), 0.8f);
+            // 방이 데워지며 주황색으로. 고온 기간이 0일이면 데우지 않는다
+            float warm = tag == "hot" && w.HotDays > 0f ? Phase(t, 0f, 0.3f) : 0f;
+            chamber.Paint(Color.Lerp(WithAlpha(new Color(0.7f, 0.85f, 1f), 0.09f), WithAlpha(FactoryLine.HeatColor(v.HotHeat), 0.26f), warm), 0.8f);
             shelf.Put(new Vector3(B * 0.4f, 0.0f, 0), If(age, new Vector3(W + B + 0.8f, 0.04f, L + 1.1f)));
             bool degas = tag == "degas";
             var hole = new Vector3(W * 0.5f + B * 0.55f, mid, 0);
@@ -479,12 +490,14 @@ namespace BatteryFactory.App
             bool reseal = tag == "reseal";
             float press = reseal ? Bell(re) * (re < 1f ? 1f : 0f) : 0f;
             resealBar.Put(new Vector3(W * 0.5f - w.SealMm * CellScale * 0.5f, mid + 0.1f + 0.6f * (1f - press), 0), If(reseal && re < 1f, new Vector3(0.16f, 0.18f, L + 0.2f))).Paint(hot, 0.5f);
-            float cut = reseal ? Bell(Phase(t, 0.45f, 0.7f)) : 0f;
+            float cut = tag == "trim" ? Bell(Phase(t, 0f, 0.5f)) : 0f;
             knife.Put(new Vector3(W * 0.5f + 0.02f, mid + 0.75f - 0.6f * cut, 0), If(cut > 0.01f, new Vector3(0.025f, 0.5f, L + 0.3f)));
             if (age && gas > 0.75f) Labels.Add(("가스가 모인 주머니", new Vector3(W * 0.5f + B * 0.5f, mid + 0.3f, 0)));
             if (degas && t > 0.25f && gas > 0.1f) Labels.Add(("빠지는 가스", hole + Vector3.up * 0.9f));
-            if (reseal && trim > 0.1f && trim < 0.9f) Labels.Add(("잘려 나가는 주머니", new Vector3(W * 0.5f + B * 0.5f + 1.2f * trim, mid + 0.15f, 0)));
-            if (reseal && trim >= 0.9f) Labels.Add(("완성된 셀", new Vector3(0, mid + T * 0.5f + 0.05f, 0)));
+            if (tag == "trim" && trim > 0.1f && trim < 0.9f) Labels.Add(("잘려 나가는 주머니", new Vector3(W * 0.5f + B * 0.5f + 1.2f * trim, mid + 0.15f, 0)));
+            if (tag == "reseal" && re > 0.7f) Labels.Add(("새 실링 선", new Vector3(W * 0.5f, mid + 0.1f, -L * 0.25f)));
+            if (tag == "edge" && s[Ce.Edge] > 0.3f) Labels.Add(("접은 가장자리", new Vector3(W * 0.5f, mid + 0.1f, 0)));
+            if (tag == "hot") Labels.Add(("따뜻한 방", new Vector3(-W * 0.4f, 1.5f * ch, -L * 0.4f)));
         }
 
         // ── 포메이션 확대: 리튬 이온이 양극 → 음극으로 (셀 속 한 쌍) ──
@@ -575,8 +588,10 @@ namespace BatteryFactory.App
             float T = Mathf.Max(0.04f, w.CellT * CellScale), half = T * 0.5f;   // 실제 비율
             bool bloated = w.Defect("formation") == "gas";
             float h = half * (bloated ? 1.35f : 1f);
-            ShapeShell(fLow, w, h, -1f);
-            ShapeShell(fUp, w, h, 1f);
+            // 트리밍·접기를 마친 모습. 분해하면 접은 띠를 펴서 감춘다
+            float fold = explode < 0.01f ? 1f : 0f;
+            ShapeShell(fLow, w, h, -1f, fold);
+            ShapeShell(fUp, w, h, 1f, fold);
             var order = CellLayers.Order(Mathf.Min(PackCathodes, w.ShownCathodes));
             int n = order.Count;
             float pitchClosed = T * 0.9f / n;
@@ -587,7 +602,7 @@ namespace BatteryFactory.App
             fUp.Paint(Film, PouchSilver, 0);
             fLow.Paint(Film, PouchSilver, 0);
             const float zMid = 0f;   // 양쪽 탭 공간이 같아 전극이 가운데 온다
-            string mis = w.Defect(w.Azs ? "azs" : "lami_stack");
+            string mis = w.Defect(w.Method);
             for (int i = 0; i < fLayer.Length; i++)
             {
                 if (i >= n || explode < 0.01f) { fLayer[i].Hide(); fFoil[i].Hide(); fTabs[i].Hide(); continue; }
@@ -608,10 +623,11 @@ namespace BatteryFactory.App
             bool leak = w.Defect("pkg") == "leak";
             var sc = Color.Lerp(Steel, Color.white, 0.15f);
             float sv = 1f - Phase(explode, 0f, 0.1f);
-            fSeal[0].Put(new Vector3(0, 0, L * 0.5f - seal * 0.5f), new Vector3(W, 0.014f, seal) * sv).Paint(sc, 0.35f);
-            fSeal[1].Put(new Vector3(0, 0, -L * 0.5f + seal * 0.5f), new Vector3(W, 0.014f, seal) * sv).Paint(sc, 0.35f);
-            fSeal[2].Put(new Vector3(-W * 0.5f + seal * 0.5f, 0, 0), new Vector3(seal, 0.014f, L) * sv).Paint(leak ? Warn : sc, 0.35f);
-            fSeal[3].Put(new Vector3(W * 0.5f - seal * 0.5f, 0, 0), new Vector3(seal, 0.014f, L) * sv).Paint(sc, 0.35f);
+            float flat = W - 2f * seal * fold, fx = seal * 0.5f * (1f - fold), fy = seal * 0.5f * fold;
+            fSeal[0].Put(new Vector3(0, 0, L * 0.5f - seal * 0.5f), new Vector3(flat, 0.014f, seal) * sv).Paint(sc, 0.35f);
+            fSeal[1].Put(new Vector3(0, 0, -L * 0.5f + seal * 0.5f), new Vector3(flat, 0.014f, seal) * sv).Paint(sc, 0.35f);
+            fSeal[2].Put(new Vector3(-W * 0.5f + seal - fx, fy, 0), new Vector3(seal, 0.014f, L) * sv).Rot(0, 0, -90f * fold).Paint(leak ? Warn : sc, 0.35f);
+            fSeal[3].Put(new Vector3(W * 0.5f - seal + fx, fy, 0), new Vector3(seal, 0.014f, L) * sv).Rot(0, 0, 90f * fold).Paint(sc, 0.35f);
 
             finRoot.localRotation = Quaternion.Euler(0, yaw, 0);
             LabelsOnRight = explode > 0.6f;

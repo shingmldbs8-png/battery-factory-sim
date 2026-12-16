@@ -28,6 +28,8 @@ namespace BatteryFactory.App
         public float Wear;
         /// <summary>주액량·전압 상한·일수 게이지 (0 ~ 1).</summary>
         public float Fill = 0.5f;
+        /// <summary>고온 에이징 온도·기간 (0 ~ 1).</summary>
+        public float HotHeat = 0.5f, HotFill = 0.33f;
         /// <summary>노칭 방식이 레이저인지.</summary>
         public bool Laser = true;
         /// <summary>이 공정 리스크 중 가장 큰 것 (결과가 있을 때만).</summary>
@@ -89,6 +91,7 @@ namespace BatteryFactory.App
                     p.Fill = N("vacuum_dry_time_h");
                     break;
                 case "lami_stack":
+                case "stack_fold":
                 case "azs":
                     var n = value("n_layers");
                     int layers = n == null ? 20 : (int)Math.Round(Convert.ToDouble(n, CultureInfo.InvariantCulture));
@@ -97,6 +100,9 @@ namespace BatteryFactory.App
                     p.Heat = kind == "azs" ? N("heat_press_temp_c") : N("lami_temp_c");
                     p.Pressure = kind == "azs" ? N("heat_press_pressure_mpa") : N("lami_pressure_mpa");
                     if (kind == "azs") p.Gap = N("separator_tension_n");
+                    break;
+                case "tab_weld":
+                    p.Heat = N("weld_energy_pct");
                     break;
                 case "pkg":
                     p.Heat = N("seal_temp_c");
@@ -114,6 +120,8 @@ namespace BatteryFactory.App
                 case "aging_degassing":
                     p.Heat = N("aging_temp_c");
                     p.Fill = N("aging_days");
+                    p.HotHeat = N("hot_temp_c");
+                    p.HotFill = N("hot_days");
                     break;
             }
 

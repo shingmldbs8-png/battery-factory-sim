@@ -30,6 +30,7 @@ namespace BatteryFactory.App
     /// <summary>연출 한 장면.</summary>
     public sealed class Segment
     {
+        /// <summary>화면 공정 이름표 (ProcessStep.Key).</summary>
         public string StepId;
         /// <summary>세부 단계 (없으면 공정 전체 장면).</summary>
         public DetailStage Stage;
@@ -48,7 +49,8 @@ namespace BatteryFactory.App
 
         static readonly HashSet<string> keyStages = new HashSet<string>
         {
-            "mixing/stir", "coating/dry", "rs/press", "lami_stack/stack", "azs/stack", "filling/wet", "formation/charge",
+            "mixing/stir", "coating/dry", "press/press", "stack/stack", "fold/fold", "zfold/stack", "tab_weld/lead",
+            "wetting/wet", "formation/charge", "cycling/discharge", "inspection/check",
         };
 
         public static float SecondsOf(string stepId, string tag) =>
@@ -57,26 +59,6 @@ namespace BatteryFactory.App
         /// <summary>공정 id에서 양극/음극 접두어를 뗀 종류 (mixing, coating …).</summary>
         public static string KindOf(string stepId) =>
             stepId != null && stepId.Contains(".") ? stepId.Substring(stepId.IndexOf('.') + 1) : stepId;
-
-        /// <summary>진행 막대 칸에 넣을 짧은 이름.</summary>
-        public static string ShortName(string stepId)
-        {
-            string p = stepId.StartsWith("cathode") ? "양극 " : stepId.StartsWith("anode") ? "음극 " : "";
-            switch (KindOf(stepId))
-            {
-                case "mixing": return p + "믹싱";
-                case "coating": return p + "코팅";
-                case "rs": return p + "압착";
-                case "nd": return "노칭";
-                case "lami_stack": return "적층";
-                case "azs": return "AZS";
-                case "pkg": return "실링";
-                case "filling": return "주액";
-                case "formation": return "충방전";
-                case "aging_degassing": return "에이징";
-            }
-            return stepId;
-        }
 
         static readonly Dictionary<string, DetailStage[]> stages = new Dictionary<string, DetailStage[]>
         {
@@ -96,56 +78,111 @@ namespace BatteryFactory.App
                 new DetailStage("gauge", "두께 측정", "센서가 폭 방향으로 오가며 로딩이 고른지 재요", new Vector3(2.6f, 1.4f, 0), 1.8f, "coating"),
                 new DetailStage("rewind", "되감기", "다 마른 전극을 다시 롤로 감아요", new Vector3(3.4f, 0.9f, 0), 2.0f, "coating"),
             },
-            ["rs"] = new[]
+            ["press"] = new[]
             {
                 new DetailStage("feed", "시트 진입", "코팅된 전극 롤을 풀어 프레스로 보내요", new Vector3(-1.8f, 1.2f, 0), 2.0f, "press"),
                 new DetailStage("press", "롤 압착", "두 롤 사이로 눌러 입자 사이 빈틈(공극)을 줄여요. 세게 누를수록 얇고 빽빽해져요", new Vector3(-0.6f, 1.6f, 0), 1.8f, "press"),
-                new DetailStage("slit", "슬리팅", "원판 칼날로 정해진 폭으로 잘라요. 칼날이 닳으면 가장자리에 버가 생겨요", new Vector3(1.3f, 1.0f, 0), 1.6f, "notch"),
-                new DetailStage("rewind", "되감기", "자른 전극을 감아 다음 공정으로 보내요", new Vector3(2.3f, 0.8f, 0), 1.8f, "press"),
             },
-            ["nd"] = new[]
+            ["slit"] = new[]
+            {
+                new DetailStage("slit", "길게 자르기", "원판 칼날로 정해진 폭으로 잘라요. 칼날이 닳으면 가장자리에 버가 생겨요", new Vector3(1.3f, 1.0f, 0), 1.6f, "notch"),
+                new DetailStage("rewind", "되감기", "자른 전극을 좁은 롤로 감아 조립 공정으로 보내요", new Vector3(2.3f, 0.8f, 0), 1.8f, "press"),
+            },
+            ["notching"] = new[]
             {
                 new DetailStage("feed", "시트 공급", "전극 롤을 노칭기로 보내요", new Vector3(-0.8f, 1.0f, 0), 2.0f, "notch"),
                 new DetailStage("notch", "노칭", "레이저나 금형으로 탭 모양을 따내요", new Vector3(0, 1.6f, 0), 1.8f, "notch"),
                 new DetailStage("transfer", "낱장 이송", "잘린 전극 낱장을 집어 옮겨요", new Vector3(0.8f, 1.2f, 0), 2.0f, "notch"),
+            },
+            ["vacuum_dry"] = new[]
+            {
                 new DetailStage("dry", "진공 건조", "진공 챔버에서 남은 수분을 빼요. 수분은 전해액과 만나 가스를 만들어요", new Vector3(0, 0.8f, -2.2f), 2.0f, "wetting"),
             },
-            ["lami_stack"] = new[]
+            ["lami"] = new[]
             {
-                new DetailStage("lami", "라미네이션", "분리막과 전극을 열과 압력으로 붙여요", new Vector3(-1.5f, 1.2f, 0), 1.8f, "stack"),
-                new DetailStage("stack", "쌓기", "양극 → 분리막 → 음극 순서로 한 장씩 쌓아요. 정렬이 흔들리면 층이 어긋나요", new Vector3(0, 1.4f, 0), 1.8f, "stack"),
-                new DetailStage("tab", "탭 정렬", "양극 탭은 한쪽 끝, 음극 탭은 반대쪽 끝에 모이도록 맞춰요 (양방향 셀)", new Vector3(0, 1.2f, 0.8f), 1.6f, "stack"),
+                new DetailStage("lami", "라미네이션", "분리막과 전극을 열과 압력으로 붙여 단위 셀을 만들어요", new Vector3(-1.5f, 1.2f, 0), 1.8f, "stack"),
             },
-            ["azs"] = new[]
+            ["stack"] = new[]
+            {
+                new DetailStage("stack", "쌓기", "단위 셀을 한 층씩 쌓아요. 정렬이 흔들리면 층이 어긋나요", new Vector3(0, 1.4f, 0), 1.8f, "stack"),
+            },
+            ["fold"] = new[]
+            {
+                new DetailStage("lay", "띠에 올리기", "단위 셀을 긴 분리막 띠 위에 일정한 간격으로 올려요", new Vector3(-0.6f, 1.4f, 0), 2.0f, "stack"),
+                new DetailStage("fold", "말아 접기", "띠째로 말아 접어 한 덩어리로 만들어요. 간격이 어긋나면 층이 틀어져요", new Vector3(0, 1.4f, 0), 1.8f, "stack"),
+            },
+            ["zfold"] = new[]
             {
                 new DetailStage("fold", "Z 접기", "분리막을 Z자로 접으며 그 사이에 양극·음극을 번갈아 넣어요", new Vector3(0, 1.8f, 0), 2.0f, "stack"),
                 new DetailStage("stack", "쌓기", "접을 때마다 한 층씩 쌓여요. 분리막이 느슨하면 주름이 생겨요", new Vector3(0, 1.3f, 0), 1.8f, "stack"),
-                new DetailStage("press", "히트프레스", "쌓은 스택을 데우고 눌러 층을 붙여요", new Vector3(1.6f, 1.0f, 0), 1.8f, "stack"),
-                new DetailStage("tab", "탭 정렬", "양극 탭은 한쪽 끝, 음극 탭은 반대쪽 끝에 모이도록 맞춰요 (양방향 셀)", new Vector3(0, 1.2f, 0.8f), 1.6f, "stack"),
             },
-            ["pkg"] = new[]
+            ["hotpress"] = new[]
+            {
+                new DetailStage("press", "열 압착", "쌓은 스택을 데우고 눌러 층을 붙여요", new Vector3(1.6f, 1.0f, 0), 1.8f, "stack"),
+            },
+            ["tab_weld"] = new[]
+            {
+                new DetailStage("gather", "탭 모으기", "층마다 나온 탭을 한 묶음으로 모아요. 양극 탭과 음극 탭은 서로 반대쪽 끝이에요", new Vector3(0, 1.2f, 0), 2.0f, "weld"),
+                new DetailStage("lead", "리드 용접", "모은 탭에 두꺼운 리드를 겹치고 초음파 진동으로 붙여요", new Vector3(0, 1.4f, 0), 1.8f, "weld"),
+            },
+            ["forming"] = new[]
             {
                 new DetailStage("form", "파우치 성형", "알루미늄 파우치 필름을 컵 모양으로 눌러 만들어요", new Vector3(0, 1.1f, 0), 1.8f, "seal"),
-                new DetailStage("insert", "스택 넣기", "전극 스택을 파우치 안에 넣어요", new Vector3(0, 1.2f, 0), 1.8f, "seal"),
-                new DetailStage("seal", "3면 실링", "뜨거운 실링 바로 눌러 세 변을 붙여요. 온도·시간이 모자라면 새요", new Vector3(0, 1.6f, 0), 1.8f, "seal"),
+            },
+            ["insert_seal"] = new[]
+            {
+                new DetailStage("insert", "스택 넣기", "전극 스택을 파우치 안에 넣고 필름을 덮어요", new Vector3(0, 1.2f, 0), 1.8f, "seal"),
+                new DetailStage("seal", "세 변 실링", "뜨거운 실링 바로 눌러 세 변을 붙여요. 온도·시간이 모자라면 새요", new Vector3(0, 1.6f, 0), 1.8f, "seal"),
             },
             ["filling"] = new[]
             {
                 new DetailStage("vacuum", "진공", "셀 안 공기를 빼서 전해액이 잘 들어가게 해요", new Vector3(0.5f, 1.7f, 0.5f), 1.8f, "wetting"),
                 new DetailStage("inject", "주입", "노즐이 내려와 정해진 양의 전해액을 넣어요", new Vector3(-0.2f, 1.4f, -0.2f), 1.6f, "wetting"),
-                new DetailStage("wet", "함침", "전해액이 전극 구멍 속으로 스며들 때까지 기다려요", new Vector3(-0.2f, 1.0f, -0.2f), 1.6f, "wetting"),
+            },
+            ["vacuum_seal"] = new[]
+            {
+                new DetailStage("evacuate", "공기 빼기", "진공 챔버에서 남은 공기를 빼면 파우치가 스택에 달라붙어요", new Vector3(0, 1.2f, 0), 1.8f, "seal"),
+                new DetailStage("close", "마지막 변 실링", "열려 있던 한 변을 붙여 완전히 닫아요", new Vector3(0, 1.4f, 0), 1.8f, "seal"),
+            },
+            ["wetting"] = new[]
+            {
+                new DetailStage("wet", "함침", "전해액이 전극 구멍 속으로 스며들 때까지 상온에서 기다려요", new Vector3(0, 1.2f, -1.0f), 2.2f, "wetting"),
             },
             ["formation"] = new[]
             {
                 new DetailStage("load", "트레이 장착", "셀을 트레이에 꽂아 충방전기에 넣어요", new Vector3(0, 0.8f, -0.8f), 2.0f, "sei"),
-                new DetailStage("charge", "첫 충전", "처음 충전할 때 음극 표면에 얇은 보호막(SEI)이 생겨요", new Vector3(0, 1.4f, -0.8f), 2.0f, "sei"),
-                new DetailStage("discharge", "방전·측정", "방전하며 실제 용량을 재요. 보호막을 만드느라 쓴 만큼 용량이 줄어요", new Vector3(0, 2.0f, -0.8f), 2.0f, "sei"),
+                new DetailStage("charge", "첫 충전", "처음 충전할 때 음극 표면에 얇은 보호막(SEI)이 생기고 가스가 나와요", new Vector3(0, 1.4f, -0.8f), 2.0f, "sei"),
             },
-            ["aging_degassing"] = new[]
+            ["hot_aging"] = new[]
             {
-                new DetailStage("age", "에이징", "정해진 온도에서 며칠 보관하며 전해액이 고루 스미고 불량을 걸러요", new Vector3(0, 1.2f, -1.0f), 2.2f, "gas"),
+                new DetailStage("hot", "고온 보관", "따뜻한 방에 두어 함침과 보호막 안정을 앞당겨요", new Vector3(0, 1.2f, -1.0f), 2.2f, "gas"),
+            },
+            ["rt_aging"] = new[]
+            {
+                new DetailStage("age", "상온 보관", "상온에 며칠 두고 전압이 안정되는지 지켜보며 불량을 걸러요", new Vector3(0, 1.2f, -1.0f), 2.2f, "gas"),
+            },
+            ["degassing"] = new[]
+            {
                 new DetailStage("degas", "디개싱", "포메이션 때 생긴 가스 주머니를 뚫어 가스를 빼요", new Vector3(1.6f, 0.6f, 0.4f), 1.8f, "gas"),
-                new DetailStage("reseal", "재실링", "가스를 뺀 자리를 다시 붙이고 주머니를 잘라내요", new Vector3(0.8f, 1.0f, 0), 2.0f, "seal"),
+                new DetailStage("reseal", "재실링", "가스를 뺀 뒤 셀 본체 쪽을 다시 붙여요", new Vector3(0.8f, 1.0f, 0), 2.0f, "seal"),
+            },
+            ["trimming"] = new[]
+            {
+                new DetailStage("trim", "주머니 자르기", "할 일을 마친 가스 주머니를 잘라내요", new Vector3(0.8f, 1.0f, 0), 2.0f, "seal"),
+                new DetailStage("edge", "가장자리 접기", "양옆 실링 부분을 접어 셀 폭을 줄여요", new Vector3(0.8f, 1.0f, 0), 1.8f, "seal"),
+            },
+            ["cycling"] = new[]
+            {
+                new DetailStage("discharge", "방전하며 측정", "일정한 전류로 방전하며 나온 전기의 양(용량)을 재요", new Vector3(0, 2.0f, -0.8f), 2.0f, "sei"),
+                new DetailStage("recharge", "다시 충전", "다시 충전하며 들어가는 양과 전압도 확인해요", new Vector3(0, 1.4f, -0.8f), 2.0f, "sei"),
+            },
+            ["grading"] = new[]
+            {
+                new DetailStage("grade", "등급 매기기", "잰 용량과 저항으로 등급을 매겨 붙여요 (학습용 기준)", new Vector3(0, 1.3f, 0), 2.0f, null),
+            },
+            ["inspection"] = new[]
+            {
+                new DetailStage("check", "다섯 가지 확인", "전압 · 저항 · 두께 · 외관 · 누액을 차례로 확인해요", new Vector3(0, 1.3f, 0), 2.0f, null),
             },
         };
 
@@ -159,16 +196,51 @@ namespace BatteryFactory.App
             {
                 case "mixing": return new[] { "slurry_viscosity_rel", "dispersion_idx" };
                 case "coating": return new[] { "loading_mg_cm2", "dry_thickness_um" };
-                case "rs": return new[] { "porosity", "thickness_um" };
-                case "nd": return new[] { "residual_moisture_ppm", "sheet_width_mm" };
-                case "lami_stack":
-                case "azs": return new[] { "n_layers", "overhang_margin_mm" };
-                case "pkg": return new[] { "cell_thickness_mm", "seal_strength_idx" };
-                case "filling": return new[] { "electrolyte_g", "wetting_idx" };
+                case "press": return new[] { "porosity", "thickness_um" };
+                case "slit": return new[] { "density_g_cc", "thickness_um" };
+                case "notching": return new[] { "sheet_width_mm", "sheet_height_mm" };
+                case "vacuum_dry": return new[] { "residual_moisture_ppm" };
+                case "lami":
+                case "hotpress": return new[] { "adhesion_idx" };
+                case "stack":
+                case "fold":
+                case "zfold": return new[] { "n_layers", "overhang_margin_mm" };
+                case "tab_weld": return new[] { "weld_area_idx", "weld_resistance_rel" };
+                case "forming": return new[] { "cell_width_mm", "cell_length_mm" };
+                case "insert_seal": return new[] { "cell_thickness_mm", "seal_strength_idx" };
+                case "filling": return new[] { "electrolyte_g", "fill_ratio" };
+                case "vacuum_seal": return new[] { "seal_strength_idx" };
+                case "wetting": return new[] { "wetting_idx" };
                 case "formation": return new[] { "ice_pct", "sei_quality_idx" };
-                case "aging_degassing": return new[] { "aging_capacity_factor_pct", "residual_gas_idx" };
+                case "hot_aging": return new[] { "wetting_final_idx" };
+                case "rt_aging": return new[] { "ocv_screen_idx", "aging_capacity_factor_pct" };
+                case "degassing":
+                case "trimming": return new[] { "residual_gas_idx" };
+                case "cycling": return new[] { "measured_capacity_ah", "capacity_ratio_pct" };
+                case "grading": return new[] { "grade", "capacity_ratio_pct" };
+                case "inspection": return new[] { "qc_pass_count" };
             }
             return Array.Empty<string>();
+        }
+
+        /// <summary>전 → 후 그림에 쓸 두 순간: (단계 번호, 진행률). 변화가 잘 보이는 때를 고른다 (R-54).</summary>
+        public static ((int stage, float t) before, (int stage, float t) after) Moments(string key)
+        {
+            int last = For(key).Length - 1;
+            switch (KindOf(key))
+            {
+                case "mixing": return ((0, 1f), (3, 1f));      // 가루 → 기포를 뺀 슬러리
+                case "coating": return ((0, 1f), (2, 1f));     // 맨 호일 → 마른 코팅
+                case "press": return ((0, 1f), (1, 1f));
+                case "notching": return ((0, 1f), (2, 1f));
+                case "fold": return ((0, 1f), (1, 1f));
+                case "zfold": return ((0, 0.3f), (1, 1f));
+                case "formation": return ((1, 0f), (1, 1f));
+                case "hot_aging":
+                case "rt_aging": return ((0, 0f), (0, 0.9f));
+                case "cycling": return ((0, 0f), (0, 1f));
+            }
+            return ((0, 0f), (last, 1f));
         }
     }
 
@@ -177,14 +249,16 @@ namespace BatteryFactory.App
         /// <summary>공정 따라가기: 공정 하나당 1배속 초.</summary>
         public const float FollowSeconds = 3f;
         /// <summary>전체 흐름: 라인 전체 1배속 초.</summary>
-        public const float OverviewSeconds = 20f;
+        public const float OverviewSeconds = 32f;
 
         /// <param name="detailSteps">공정 상세에서 세부 단계로 볼 공정. null이면 전부 (R-40).</param>
-        public static List<Segment> Build(IList<string> chain, ViewMode mode, ICollection<string> detailSteps = null)
+        /// <param name="only">이 번호의 공정만 (구간 재생 R-55). null이면 전부. StepIndex는 전체 순서 번호 그대로.</param>
+        public static List<Segment> Build(IList<string> chain, ViewMode mode, ICollection<string> detailSteps = null, ICollection<int> only = null)
         {
             var list = new List<Segment>();
             for (int i = 0; i < chain.Count; i++)
             {
+                if (only != null && !only.Contains(i)) continue;
                 var id = chain[i];
                 var stages = DetailCatalog.For(id);
                 if (mode == ViewMode.Detail && (detailSteps == null || detailSteps.Contains(id)) && stages.Length > 0)

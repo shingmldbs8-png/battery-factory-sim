@@ -15,7 +15,7 @@ PRESETS = json.loads((Path(__file__).resolve().parents[1] / "sim/data/presets.js
 def test_it1_presets_complete(preset):
     r = run_full(preset["request"])
     chain, state, design = r["chain"], r["state"], r["design"]
-    assert len(chain.steps) == 12
+    assert len(chain.steps) == 14
     assert all(s.id in state.outputs for s in chain.steps)
     for f in dataclasses.fields(design):
         v = getattr(design, f.name)
@@ -44,12 +44,12 @@ def test_preset_order_makes_sense():
         res["high_energy"]["perf.retention_2c_pct"]
 
 
-@pytest.mark.parametrize("method", ["lami_stack", "azs"])
+@pytest.mark.parametrize("method", ["lami_stack", "stack_fold", "azs"])
 def test_it7_stacking_switch(method):
     r = run_full({"stacking_method": method})
     ids = [s.id for s in r["chain"].steps]
-    other = "azs" if method == "lami_stack" else "lami_stack"
-    assert method in ids and other not in ids
+    others = {"lami_stack", "stack_fold", "azs"} - {method}
+    assert method in ids and not others & set(ids)
     assert r["flat"]["perf.capacity_ah"] > 0
 
 

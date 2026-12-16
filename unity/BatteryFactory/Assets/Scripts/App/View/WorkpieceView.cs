@@ -11,6 +11,8 @@ namespace BatteryFactory.App
     public sealed partial class WorkpieceView : MonoBehaviour
     {
         public static readonly Vector3 StagePosition = new Vector3(-500f, 0f, -500f);
+        /// <summary>무대를 둘 자리 (전 → 후 그림용 무대는 따로 둔다).</summary>
+        public Vector3 Stage = StagePosition;
 
         // ── 부품 도우미 ──────────────────────────────────
 
@@ -170,7 +172,7 @@ namespace BatteryFactory.App
         {
             if (built) return;
             built = true;
-            transform.position = StagePosition;
+            transform.position = Stage;
             root = new GameObject("작업물 무대").transform;
             root.SetParent(transform, false);
             var camGo = new GameObject("작업물 카메라");
@@ -189,6 +191,7 @@ namespace BatteryFactory.App
             BuildPress(Group("rs"));
             BuildNotch(Group("nd"));
             BuildStack(Group("stack"));
+            BuildFold(Group("fold"));
             BuildCell(Group("cell"));
             BuildFinished(Group("finished"));
             root.gameObject.SetActive(false);
@@ -227,13 +230,19 @@ namespace BatteryFactory.App
         {
             switch (DetailCatalog.KindOf(stepId))
             {
-                case "lami_stack":
-                case "azs": return "stack";
-                case "pkg":
-                case "filling":
-                case "formation":
-                case "aging_degassing": return "cell";
-                default: return DetailCatalog.KindOf(stepId);
+                case "press":
+                case "slit": return "rs";
+                case "notching":
+                case "vacuum_dry": return "nd";
+                case "lami":
+                case "stack":
+                case "zfold":
+                case "hotpress":
+                case "tab_weld": return "stack";
+                case "fold": return "fold";
+                case "mixing":
+                case "coating": return DetailCatalog.KindOf(stepId);
+                default: return "cell";
             }
         }
 
@@ -246,7 +255,8 @@ namespace BatteryFactory.App
         }
 
         /// <summary>장면을 그린다. dt는 배속·일시정지가 반영된 시간.</summary>
-        public void Show(WorkpieceState s, WorkpieceSpec w, string stepId, string tag, float t, VisualParams v, float dt)
+        /// <param name="poseTag">카메라 자세를 다른 단계 것으로 쓸 때 (전 → 후를 같은 각도로 비교).</param>
+        public void Show(WorkpieceState s, WorkpieceSpec w, string stepId, string tag, float t, VisualParams v, float dt, string poseTag = null)
         {
             LabelsOnRight = false;
             Ensure();
@@ -254,19 +264,20 @@ namespace BatteryFactory.App
             Clock += dt;
             Labels.Clear();
             bool cut = Switch(GroupOf(stepId));
-            if (lastStep != stepId) { cut = true; lastStep = stepId; }
             bool cat = !stepId.StartsWith("anode");
-            switch (DetailCatalog.KindOf(stepId))
+            string scene = GroupOf(stepId) + (cat ? "" : "/anode");
+            if (lastStep != scene) { cut = true; lastStep = scene; }
+            switch (GroupOf(stepId))
             {
                 case "mixing": DrawMixing(s.Electrode(cat), cat, tag, t, v); break;
                 case "coating": DrawCoating(s.Electrode(cat), w, cat, tag, v); break;
                 case "rs": DrawPress(s.Electrode(cat), w, cat, tag, v); break;
                 case "nd": DrawNotch(s, w, tag, t, v); break;
-                case "lami_stack":
-                case "azs": DrawStack(s, w, stepId == "azs", tag, t, v); break;
+                case "stack": DrawStack(s, w, w.Azs, tag, t, v); break;
+                case "fold": DrawFold(s, w, tag); break;
                 default: DrawCell(s, w, DetailCatalog.KindOf(stepId), tag, t, v); break;
             }
-            Aim(PoseOf(stepId, tag, w), cut, Time.unscaledDeltaTime);
+            Aim(PoseOf(stepId, poseTag ?? tag, w), cut, Time.unscaledDeltaTime);
         }
 
         // ── 카메라 ───────────────────────────────────────
@@ -302,31 +313,42 @@ namespace BatteryFactory.App
                 case "coating/dry": return new Pose(0.1f, 1.1f, 0, -20, 24, 6.8f);
                 case "coating/gauge": return new Pose(1.5f, 1.0f, 0, -14, 28, 5.6f);
                 case "coating/rewind": return new Pose(0.2f, 0.9f, 0, -12, 26, 11.5f);
-                case "rs/feed": return new Pose(-0.6f, 1.0f, 0, -18, 24, 9.2f);
-                case "rs/press": return new Pose(-0.4f, 1.0f, 0, -14, 14, 6.0f);
-                case "rs/slit": return new Pose(1.2f, 0.9f, 0, -20, 38, 6.4f);
-                case "rs/rewind": return new Pose(0.4f, 0.9f, 0, 14, 30, 10.2f);
-                case "nd/feed": return new Pose(0, 0.2f, 0.1f, -14, 44, 9.0f);
-                case "nd/notch": return new Pose(-0.4f, 0.2f, 0.2f, -14, 44, 7.0f);
-                case "nd/transfer": return new Pose(0.6f, 0.3f, 0.1f, -14, 40, 9.2f);
-                case "nd/dry": return new Pose(2.0f, 0.5f, 0.1f, -14, 34, 7.6f);
-                case "lami_stack/lami": return new Pose(0, 0.5f, 0, -34, 26, 5.4f + sheet);
-                case "azs/press": return new Pose(0, 0.7f, 0, -30, 20, 5.8f + sheet);
-                case "lami_stack/tab":
-                case "azs/tab": return new Pose(0, 0.45f, 0, -62, 34, 5.8f + sheet);   // 양쪽 끝의 탭이 다 보이게 옆에서
-                case "lami_stack/stack":
-                case "azs/fold":
-                case "azs/stack": return new Pose(0, 0.95f, 0, -30, 22, 6.6f + sheet);
-                case "pkg/form": return new Pose(0.2f, 0.3f, 0, -30, 36, 4.4f + len);
-                case "pkg/insert": return new Pose(0.2f, 0.7f, 0, -30, 28, 5.0f + len);
-                case "pkg/seal": return new Pose(0.2f, 0.3f, 0, -30, 38, 4.6f + len);
+                case "press/feed": return new Pose(-0.6f, 1.0f, 0, -18, 24, 9.2f);
+                case "press/press": return new Pose(-0.4f, 1.0f, 0, -14, 14, 6.0f);
+                case "slit/slit": return new Pose(1.2f, 0.9f, 0, -20, 38, 6.4f);
+                case "slit/rewind": return new Pose(0.4f, 0.9f, 0, 14, 30, 10.2f);
+                case "notching/feed": return new Pose(0, 0.2f, 0.1f, -14, 44, 9.0f);
+                case "notching/notch": return new Pose(-0.4f, 0.2f, 0.2f, -14, 44, 7.0f);
+                case "notching/transfer": return new Pose(0.6f, 0.3f, 0.1f, -14, 40, 9.2f);
+                case "vacuum_dry/dry": return new Pose(2.0f, 0.5f, 0.1f, -14, 34, 7.6f);
+                case "lami/lami": return new Pose(0, 0.5f, 0, -34, 26, 5.4f + sheet);
+                case "fold/lay":
+                case "fold/fold":
+                    float reach = (FoldUnits(w) - 1) * FoldPitch(w);
+                    return new Pose(-reach * 0.5f, 0.35f, 0, -16, 30, 4.8f + reach * 1.15f + sheet);
+                case "hotpress/press": return new Pose(0, 0.7f, 0, -30, 20, 5.8f + sheet);
+                case "tab_weld/gather":
+                case "tab_weld/lead": return new Pose(0, 0.45f, 0, -62, 34, 6.2f + sheet);   // 양쪽 끝의 탭이 다 보이게 옆에서
+                case "stack/stack":
+                case "zfold/fold":
+                case "zfold/stack": return new Pose(0, 0.95f, 0, -30, 22, 6.6f + sheet);
+                case "forming/form": return new Pose(0.2f, 0.3f, 0, -30, 36, 4.4f + len);
+                case "insert_seal/insert": return new Pose(0.2f, 0.7f, 0, -30, 28, 5.0f + len);
+                case "insert_seal/seal": return new Pose(0.2f, 0.3f, 0, -30, 38, 4.6f + len);
                 case "filling/vacuum":
                 case "filling/inject": return new Pose(0.3f, 0.3f, 0, 24, 40, 4.4f + len);
-                case "filling/wet": return new Pose(0.2f, 0.2f, 0, 14, 52, 4.2f + len);
+                case "vacuum_seal/evacuate":
+                case "vacuum_seal/close": return new Pose(0.4f, 0.4f, 0, 24, 34, 5.0f + len);
+                case "wetting/wet": return new Pose(0.2f, 0.2f, 0, 14, 52, 4.2f + len);
                 case "formation/load": return new Pose(0.2f, 0.4f, 0, -24, 34, 4.8f + len);
-                case "formation/charge":
-                case "formation/discharge": return new Pose(0.3f, 0.75f, 0, -10, 20, 8.6f);
-                case "aging_degassing/age": return new Pose(0.2f, 0.5f, 0, -28, 28, 5.4f + len);
+                case "formation/charge": return new Pose(0.3f, 0.75f, 0, -10, 20, 8.6f);
+                case "cycling/discharge":
+                case "cycling/recharge": return new Pose(0.3f, 1.75f, 0, -10, 16, 11.4f);
+                case "hot_aging/hot": return new Pose(0.3f, 0.5f, 0, -28, 28, 5.6f + len);
+                case "rt_aging/age": return new Pose(0.3f, 1.35f, 0, -14, 22, 7.6f + len);
+                case "trimming/edge": return new Pose(0, 0.15f, 0, 10, 24, 3.6f + len);
+                case "grading/grade":
+                case "inspection/check": return new Pose(0.25f, 0.2f, 0, -18, 42, 4.2f + len);
                 default: return new Pose(0.35f, 0.3f, 0, 20, 36, 4.6f + len);
             }
         }

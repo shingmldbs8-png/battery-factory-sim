@@ -37,7 +37,7 @@ def pore_volume_cm3(state) -> float:
 
 class Filling(ProcessStep):
     module = "filling"
-    stage = "activation"
+    stage = "assembly"
     title = "주액"
 
     def input_specs(self):

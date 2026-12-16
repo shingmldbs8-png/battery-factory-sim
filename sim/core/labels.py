@@ -26,6 +26,9 @@ OUTPUT_LABELS = {
     "n_layers": "양극 적층 수",
     "overhang_margin_mm": "오버행 마진",
     "adhesion_idx": "전극-분리막 접착력 지수",
+    # 탭 용접
+    "weld_area_idx": "용접 면적 지수",
+    "weld_resistance_rel": "접합 저항 (추천 용접 대비)",
     # PKG
     "seal_strength_idx": "실링 강도 지수",
     "cell_thickness_mm": "셀 두께",
@@ -45,6 +48,16 @@ OUTPUT_LABELS = {
     "ocv_screen_idx": "OCV 불량 선별 신뢰도",
     "residual_gas_idx": "디개싱 후 잔류 가스 지수",
     "aging_capacity_factor_pct": "에이징 후 용량 보정",
+    # 충방전·그레이딩·품질검사
+    "measured_capacity_ah": "측정 용량 (0.2C)",
+    "capacity_ratio_pct": "기준 설계 대비 용량",
+    "grade": "등급 (A=3 · B=2 · C=1)",
+    "qc_voltage": "전압 검사",
+    "qc_resistance": "저항 검사",
+    "qc_thickness": "두께 검사",
+    "qc_visual": "외관 검사",
+    "qc_leak": "누액 검사",
+    "qc_pass_count": "통과한 검사 (5개 중)",
 }
 
 DESIGN_LABELS = {
