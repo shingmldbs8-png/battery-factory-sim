@@ -30,7 +30,7 @@ namespace BatteryFactory.App
             mpb.SetColor("_Color", color);
             for (int i = 0; i < count; i++)
             {
-                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                var go = FactoryLine.Primitive(PrimitiveType.Cube);
                 go.name = sheet ? "전극 시트" : "셀";
                 Kill(go.GetComponent<Collider>());
                 go.transform.SetParent(transform, false);

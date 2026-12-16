@@ -66,7 +66,7 @@ namespace BatteryFactory.App
 
         /// <summary>Resources/Materials의 재질 (ProjectSetup이 만든다). 빌드에서 반투명 셰이더가 빠지지 않게 에셋으로 둔다.</summary>
         public static Material Glass => glass != null ? glass : (glass = Resources.Load<Material>("Materials/WorkGlass"));
-        static Material Solid => solid != null ? solid : (solid = Resources.Load<Material>("Materials/WorkSolid"));
+        public static Material Solid => solid != null ? solid : (solid = Resources.Load<Material>("Materials/WorkSolid"));
         static Material Film => film != null ? film : (film = Resources.Load<Material>("Materials/WorkFilm"));
         static Material FilmGlass => filmGlass != null ? filmGlass : (filmGlass = Resources.Load<Material>("Materials/WorkFilmGlass"));
 

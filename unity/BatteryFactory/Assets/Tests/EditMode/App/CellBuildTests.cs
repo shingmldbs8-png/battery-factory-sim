@@ -279,6 +279,25 @@ namespace BatteryFactory.App.Tests
             finally { Object.DestroyImmediate(go); }
         }
 
+        // ── 실행 파일에서 설비가 분홍색이 되던 문제: 모든 부품이 프로젝트 재질을 쓴다 ──
+        [Test]
+        public void Line_UsesProjectMaterials()
+        {
+            Assert.IsNotNull(WorkpieceView.Solid, "Resources/Materials/WorkSolid 없음");
+            var go = new GameObject("line");
+            try
+            {
+                var line = go.AddComponent<FactoryLine>();
+                foreach (var method in Methods)
+                {
+                    line.Build(method);
+                    foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                        Assert.IsTrue(r.sharedMaterial == WorkpieceView.Solid || r.sharedMaterial == WorkpieceView.Glass, r.name + " 재질이 프로젝트 재질이 아님");
+                }
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
         // ── 글꼴: 플레이를 껐다 켜서 글꼴이 파괴돼도 다시 만든다 (AZS·숫자가 사라지던 문제) ──
         [Test]
         public void Font_IsRecreatedAfterDestroyed()

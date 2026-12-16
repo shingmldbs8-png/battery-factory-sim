@@ -42,6 +42,16 @@ namespace BatteryFactory.App
         static readonly Color Warm = new Color(0.95f, 0.55f, 0.25f);
 
         /// <summary>플레이 중엔 Destroy, 에디터(테스트)에선 DestroyImmediate.</summary>
+        /// <summary>
+        /// 기본 도형 + 프로젝트 재질. 도형의 기본 재질은 에디터에서만 URP로 보이고 실행 파일에서는 분홍색이 된다.
+        /// </summary>
+        internal static GameObject Primitive(PrimitiveType type)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.GetComponent<Renderer>().sharedMaterial = WorkpieceView.Solid;
+            return go;
+        }
+
         internal static void Kill(Object o)
         {
             if (Application.isPlaying) Destroy(o); else DestroyImmediate(o);
@@ -241,7 +251,7 @@ namespace BatteryFactory.App
 
         void Slab(string name, Vector3 pos, Vector3 size, Color c)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var go = Primitive(PrimitiveType.Cube);
             go.name = name;
             go.transform.SetParent(root, false);
             go.transform.localPosition = pos;
@@ -272,7 +282,7 @@ namespace BatteryFactory.App
 
         Transform Part(EquipmentNode n, PrimitiveType type, Vector3 pos, Vector3 scale, Color c, Vector3 euler = default)
         {
-            var go = GameObject.CreatePrimitive(type);
+            var go = Primitive(type);
             go.transform.SetParent(n.transform, false);
             go.transform.localPosition = pos;
             go.transform.localScale = scale;
@@ -844,7 +854,7 @@ namespace BatteryFactory.App
             {
                 var a = path[i];
                 var b = path[i + 1];
-                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                var go = Primitive(PrimitiveType.Cube);
                 go.name = "컨베이어";
                 go.transform.SetParent(root, false);
                 go.transform.localPosition = (a + b) * 0.5f + Vector3.up * 0.08f;
