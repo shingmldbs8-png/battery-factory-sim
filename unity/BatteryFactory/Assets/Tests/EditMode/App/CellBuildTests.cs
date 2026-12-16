@@ -298,22 +298,6 @@ namespace BatteryFactory.App.Tests
             finally { Object.DestroyImmediate(go); }
         }
 
-        // ── 글꼴: 플레이를 껐다 켜서 글꼴이 파괴돼도 다시 만든다 (AZS·숫자가 사라지던 문제) ──
-        [Test]
-        public void Font_IsRecreatedAfterDestroyed()
-        {
-            var a = new VisualElement();
-            UiKit.ApplyKoreanFont(a);
-            var font = a.style.unityFontDefinition.value.fontAsset;
-            if (font == null) Assert.Ignore("한글 시스템 글꼴이 없는 환경");
-            Object.DestroyImmediate(font);
-            var b = new VisualElement();
-            UiKit.ApplyKoreanFont(b);
-            var again = b.style.unityFontDefinition.value.fontAsset;
-            Assert.IsTrue(again != null, "글꼴을 다시 만들어야 함");
-            Assert.IsTrue(again.HasCharacters("AZS 0123456789 ·()%", out uint[] missing, false, true), "영문·숫자·기호가 있어야 함");
-        }
-
         // ── IT-22 결과 숨김 ──
         [Test]
         public void IT22_ResultPanelPointsToFinishedCell()
