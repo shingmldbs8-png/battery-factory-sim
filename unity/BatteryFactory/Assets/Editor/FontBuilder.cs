@@ -8,6 +8,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.TextCore.LowLevel;
 using UnityEngine.TextCore.Text;
+using UnityEngine.UIElements;
 
 public static class FontBuilder
 {
@@ -23,6 +24,27 @@ public static class FontBuilder
                 foreach (var c in File.ReadAllText(f))
                     if (!char.IsControl(c) && c != '\uFEFF') set.Add(c);
         return new string(set.OrderBy(c => c).ToArray());
+    }
+
+    /// <summary>한글을 글자 중간이 아니라 띄어쓰기에서 줄바꿈하게 한다 (마침표만 다음 줄로 떨어지는 것 방지).</summary>
+    static void SetupTextSettings(FontAsset font)
+    {
+        const string path = "Assets/UI/KoreanTextSettings.asset";
+        var ts = AssetDatabase.LoadAssetAtPath<PanelTextSettings>(path);
+        if (ts == null)
+        {
+            ts = ScriptableObject.CreateInstance<PanelTextSettings>();
+            AssetDatabase.CreateAsset(ts, path);
+        }
+        var so = new SerializedObject(ts);
+        var hangul = so.FindProperty("m_UnicodeLineBreakingRules.m_UseModernHangulLineBreakingRules");
+        if (hangul == null) Debug.LogError("한글 글꼴: 줄바꿈 설정 속성을 찾지 못함");
+        else hangul.boolValue = true;
+        so.FindProperty("m_DefaultFontAsset").objectReferenceValue = font;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        var panel = AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/UI/PanelSettings.asset");
+        panel.textSettings = ts;
+        EditorUtility.SetDirty(panel);
     }
 
     [MenuItem("BatteryFactory/한글 글꼴 만들기")]
@@ -42,6 +64,7 @@ public static class FontBuilder
         AssetDatabase.AddObjectToAsset(fa.atlasTexture, fa);
         AssetDatabase.AddObjectToAsset(fa.material, fa);
         EditorUtility.SetDirty(fa);
+        SetupTextSettings(fa);
         AssetDatabase.SaveAssets();
         Debug.Log($"한글 글꼴 {(ok ? "완료" : "실패")}: 글자 {fa.characterTable.Count}개, 그림 {fa.atlasTexture.width}x{fa.atlasTexture.height}, {fa.atlasPopulationMode}");
         if (!ok && Application.isBatchMode) EditorApplication.Exit(1);

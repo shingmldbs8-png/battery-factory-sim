@@ -149,7 +149,7 @@ namespace BatteryFactory.App
             bar.Add(explodeBtn);
             replayBtn = UiKit.Button("제작 과정 다시 보기", () => ReplayRequested?.Invoke(), "btn");
             bar.Add(replayBtn);
-            var tip = UiKit.Label("드래그: 돌리기 · 휠: 확대", "finished-hint");
+            var tip = UiKit.Label(DeviceProfile.FinishedHint, "finished-hint");
             tip.pickingMode = PickingMode.Ignore;
             bar.Add(tip);
             bar.Add(UiKit.Box("spacer"));

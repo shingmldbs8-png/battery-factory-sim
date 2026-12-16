@@ -147,7 +147,17 @@
   - **새 글자를 쓰면** 메뉴 BatteryFactory > 한글 글꼴 만들기를 다시 실행 (빠진 글자는 `FontTests`가 잡음). 원본 글꼴은 `sim/tools/build_font.py`로 만듦
   - EditMode 68개 통과. 글꼴이 에셋이 되어 WebGL 글꼴 문제도 함께 해결될 것으로 보임 (3단계에서 확인 필요)
 
+- 2026-12-16 **갤럭시탭용 앱 준비 (파우치, 사용자 결정으로 각형·원통형보다 먼저)**: 앱 파일(APK)은 아직 못 만듦 — 이 PC에 Android 빌드 도구가 없음
+  - 터치: `TouchSource`(한 손가락 누르기·끌기, 두 손가락 확대). 휴대 기기에서만 켜짐
+  - `DeviceProfile`: 7인치 이상은 가로 고정 + 글자·버튼 1.2배, 폰은 세로 고정(세로 화면은 아직 기본 틀), 조작 안내 문구 전환
+  - 휴대용 화질: 조명을 낮춰 바닥이 하얗게 날아가던 것 수정, 그림자 거리 80·해상도 1024
+  - 한글 줄바꿈을 띄어쓰기 기준으로 (`KoreanTextSettings`, PC에도 적용)
+  - 메뉴 BatteryFactory > Android 빌드 → `Builds/Android/BatteryFactory.apk` (IL2CPP, ARM64, `com.batteryfactory.sim`). **이 빌드 코드는 아직 실행해 보지 못함**
+  - EditMode 72개 통과. Windows에서 1600x1000 + 가상 손가락/마우스로 메뉴 → 조건 → 제작 → 완성품 → 결과 → 메뉴까지 확인. 실기기는 미확인
+
 ## 다음 할 일
+- **갤럭시탭 앱**: Unity Hub에서 6000.7.0f1에 Android Build Support(+ OpenJDK, SDK & NDK Tools) 설치 → BuildTool.BuildAndroid 실행 → 태블릿에 설치해 확인 (터치 감각, 글자 크기, S펜, 프레임, 저장 유지)
+- Android 서명 키: 지금은 이 PC의 디버그 키로 서명됨. 키가 바뀌면 위에 덮어 설치할 수 없으니, 여러 사람에게 나눠 주기 전에 전용 키를 정하기 (키는 git에 올리지 않음)
 - `docs/design/06_formats.md` (각형·원통형) 승인 여부 결정 → 승인되면 구현. 새 공정표(`process_map.json`) 구조에 맞춰 와인딩·캔 공정을 넣는다
 0. 집 PC: 아래 "PC에서 확인할 것"의 화면 직접 확인 (마우스로 실제 조작)
 1. (선택) 계산표 2C 오차 개선: 입자 반경 축을 5 → 8점으로 늘려 재생성 (약 1.5시간, 클라우드). 남은 오차는 반경 축 사이 과소평가가 원인
@@ -164,10 +174,9 @@
 - `content/sources.json`의 `verified: false` 출처는 원문 확인 필요
 - LFP: 밀도 3.6 g/cm³, 완방 화학량론 1.0, 초기 효율 0.88, 수명 계수 0.7, 전해액량 2.5 g/Ah는 가정·대표값
 - 파우치 두께·실링 폭, 실링 강도 식은 대표값 (확인 필요)
-- Newtonsoft Json의 IL2CPP 코드 제거 문제(`link.xml`) — Android·WebGL 단계에서 확인
+- Newtonsoft Json의 IL2CPP 코드 제거 문제(`Assets/link.xml` 추가함) — Android 실기기에서 확인 필요
 - WebGL 호스팅 위치(GitHub Pages·itch.io 등) — 08_webgl에서 결정
 - 각형·원통형 세부 공정 순서 — 05_formats에서 공개 자료로 확정
-- 한글 글꼴: Windows·Android는 OS 글꼴로 동작. **WebGL은 시스템 글꼴이 없어** 3단계에서 오픈 라이선스 글꼴(Noto Sans KR 등) 포함 필요 (확인 필요)
 - 라인은 카메라(45°)에 맞춰 45° 돌려 놓아 화면에서 가로로 곧게 보임. 대각선 아이소메트릭 느낌을 원하면 `FactoryLine.LineYaw`만 바꾸면 됨 (취향, 확인 필요)
 - 계산표 2C 오차 때문에 용량·에너지 배지는 "보통(medium)"으로 표시됨 (설계대로)
 - 플레이 테스트는 MCP로 버튼 이벤트를 보내 확인함. 실제 마우스 드래그·휠 감각은 PC에서 직접 확인 필요

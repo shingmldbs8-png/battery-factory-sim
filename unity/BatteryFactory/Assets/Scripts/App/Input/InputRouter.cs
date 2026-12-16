@@ -1,5 +1,5 @@
 // 모든 월드 입력을 Tap·Drag·Zoom·ResetView 이벤트로 바꿔 내보낸다 (docs/design/05_platform.md 5.5).
-// 마우스는 지금 구현, 터치는 ITouchSource 인터페이스만 두고 2단계(Android)에서 EnhancedTouch로 채운다.
+// 마우스는 여기서, 터치는 TouchSource(휴대 기기에서만)가 처리한다.
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -69,7 +69,7 @@ namespace BatteryFactory.App
         public void Cancel() => pressed = dragging = false;
     }
 
-    /// <summary>2단계(Android·WebGL)에서 구현할 터치 입력 원천.</summary>
+    /// <summary>터치 입력 원천 (구현: TouchSource).</summary>
     public interface ITouchSource
     {
         /// <summary>프레임마다 호출. 한 손가락은 classifier로, 두 손가락 핀치는 zoom(배율, 중심)으로 넘긴다.</summary>
@@ -101,6 +101,7 @@ namespace BatteryFactory.App
             left.Tap += p => OnTap?.Invoke(p);
             left.DoubleTap += _ => OnResetView?.Invoke();
             left.Drag += d => OnDrag?.Invoke(d);
+            if (DeviceProfile.IsTouch) Touch = new TouchSource();
         }
 
         /// <summary>휠 값(한 칸 = 120 또는 1)을 확대 배율로. 위로 굴리면 확대(배율 > 1).</summary>

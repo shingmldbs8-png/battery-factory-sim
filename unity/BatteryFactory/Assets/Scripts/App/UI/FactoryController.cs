@@ -122,6 +122,14 @@ namespace BatteryFactory.App
                 l.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
             }
 
+            if (QualitySettings.GetQualityLevel() != 0)
+            {
+                // 휴대 기기는 후처리(톤매핑)가 없어 PC 조명을 그대로 쓰면 밝은 바닥이 하얗게 날아간다
+                var sun = FindAnyObjectByType<Light>();
+                sun.intensity = 0.65f;
+                RenderSettings.ambientLight *= 0.8f;
+            }
+
             line = new GameObject("FactoryLine").AddComponent<FactoryLine>();
             router = gameObject.AddComponent<InputRouter>();
             workpiece = new GameObject("Workpiece").AddComponent<WorkpieceView>();
@@ -194,6 +202,7 @@ namespace BatteryFactory.App
         {
             var root = doc.rootVisualElement;
             UiKit.ApplyKoreanFont(root);
+            DeviceProfile.ApplyScale(doc);
             app = root.Q("app");
             side = root.Q("side");
             overlay = root.Q("overlay");
@@ -270,8 +279,8 @@ namespace BatteryFactory.App
             lineView.Add(finished.Root);
 
             hint.text = GameSession.Level == Levels.Beginner
-                ? "설비를 눌러 조건을 바꾸고, [제작]으로 셀을 만들어 보세요 · 휠: 확대 · 드래그: 이동 · 빈 곳 더블클릭: 처음 시점"
-                : "휠: 확대 · 오른쪽/빈 곳 드래그: 이동 · 빈 곳 더블클릭: 처음 시점";
+                ? DeviceProfile.ViewHintBeginner
+                : DeviceProfile.ViewHint;
             status.text = "내장 엔진 · 오프라인";
         }
 
@@ -298,7 +307,7 @@ namespace BatteryFactory.App
 
         void RefreshAll()
         {
-            hint.text = GameSession.Level == Levels.Beginner ? hint.text : "휠: 확대 · 오른쪽/빈 곳 드래그: 이동 · 빈 곳 더블클릭: 처음 시점";
+            hint.text = GameSession.Level == Levels.Beginner ? hint.text : DeviceProfile.ViewHint;
             if (activeTab != null) panels[activeTab].panel.Refresh();
         }
 

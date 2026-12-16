@@ -38,7 +38,7 @@ public static class ProjectSetup
     {
         Directory.CreateDirectory(SettingsDir);
         var pc = MakeUrp("URP_PC", msaa: 4, hdr: true, shadowRes: 2048, soft: true, shadowDist: 80f, renderScale: 1f);
-        var mobile = MakeUrp("URP_Mobile", msaa: 1, hdr: false, shadowRes: 512, soft: false, shadowDist: 40f, renderScale: 1f);
+        var mobile = MakeUrp("URP_Mobile", msaa: 1, hdr: false, shadowRes: 1024, soft: false, shadowDist: 80f, renderScale: 1f);
         GraphicsSettings.defaultRenderPipeline = pc;
         return (pc, mobile);
     }

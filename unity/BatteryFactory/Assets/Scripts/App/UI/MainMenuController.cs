@@ -28,6 +28,7 @@ namespace BatteryFactory.App
         {
             var root = GetComponent<UIDocument>().rootVisualElement;
             UiKit.ApplyKoreanFont(root);
+            DeviceProfile.ApplyScale(GetComponent<UIDocument>());
             var app = root.Q("app");
             layout = new LayoutController(app);
 

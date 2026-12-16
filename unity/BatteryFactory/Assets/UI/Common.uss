@@ -286,7 +286,8 @@
 .prod-tick.done { background-color: rgb(30, 62, 100); color: rgb(200, 220, 245); }
 .prod-tick.now { background-color: var(--accent); color: rgb(255, 255, 255); -unity-font-style: bold; }
 .prod-controls { flex-direction: row; align-items: center; margin-top: 8px; }
-.speed-btn { min-width: 52px; }
+.speed-btn { min-width: 52px; padding: 6px 8px; margin: 4px 2px; }
+.prod-controls .btn-primary { flex-shrink: 0; }
 .speed-btn.selected { background-color: var(--accent); -unity-font-style: bold; }
 .prod-time { color: rgb(170, 178, 190); margin-left: 10px; font-size: 15px; }
 .watch-row { align-items: center; flex-wrap: wrap; margin-top: 6px; }

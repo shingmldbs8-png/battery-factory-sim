@@ -1,0 +1,5 @@
+<!-- 휴대 기기용 빌드(IL2CPP)는 안 쓰는 코드를 잘라낸다. JSON으로 읽고 쓰는 형식이 잘리지 않게 남긴다. -->
+<linker>
+  <assembly fullname="BatteryFactory.Sim" preserve="all"/>
+  <assembly fullname="BatteryFactory.App" preserve="all"/>
+</linker>
