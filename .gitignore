@@ -16,6 +16,9 @@ unity/BatteryFactory/[Uu]ser[Ss]ettings/
 unity/BatteryFactory/[Mm]emoryCaptures/
 unity/BatteryFactory/*.csproj
 unity/BatteryFactory/*.sln
+unity/BatteryFactory/*.slnx
+unity/BatteryFactory/.vsconfig
+unity/BatteryFactory/.utmp/
 unity/BatteryFactory/*.suo
 unity/BatteryFactory/*.user
 
