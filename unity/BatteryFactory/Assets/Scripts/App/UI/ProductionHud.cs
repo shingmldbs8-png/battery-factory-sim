@@ -194,7 +194,11 @@ namespace BatteryFactory.App
             }
             warn.text = warning ?? "";
             warn.style.display = string.IsNullOrEmpty(warning) ? DisplayStyle.None : DisplayStyle.Flex;
-            if (cross.style.display == DisplayStyle.Flex) cross.Set(crossKind, p, segT, stageTag);
+            if (cross.style.display == DisplayStyle.Flex)
+            {
+                cross.Set(crossKind, p, segT, stageTag);
+                if (cross.SeiActive) caption.text = cross.SeiCaption;
+            }
         }
     }
 }

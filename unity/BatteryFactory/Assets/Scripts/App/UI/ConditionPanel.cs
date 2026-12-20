@@ -42,6 +42,9 @@ namespace BatteryFactory.App
         /// <summary>[작동 과정 보기]를 눌렀을 때 (공정 이름표).</summary>
         public event Action<string> WatchRequested;
 
+        /// <summary>[SEI 생기는 모습 보기]를 눌렀을 때 (포메이션 카드, 11_sei_animation).</summary>
+        public event Action SeiRequested;
+
         /// <summary>"제작 때 자세히 보기" 체크가 바뀌었을 때.</summary>
         public event Action DetailStepsChanged;
 
@@ -117,6 +120,12 @@ namespace BatteryFactory.App
                 });
                 row.Add(toggle);
                 watch.Add(row);
+                if (Process.Def.Id == "formation")
+                {
+                    var sei = UiKit.Button("▶ SEI(보호막) 생기는 모습 보기", () => SeiRequested?.Invoke(), "btn-watch", "btn-sei");
+                    sei.name = "btn-sei";
+                    watch.Add(sei);
+                }
             }
 
             var mine = InputsOf(Process, step);

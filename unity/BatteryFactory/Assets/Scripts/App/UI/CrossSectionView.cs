@@ -23,11 +23,29 @@ namespace BatteryFactory.App
         static readonly Color Warn = new Color(1f, 0.78f, 0.25f);
         static readonly Color Sep = new Color(0.92f, 0.92f, 0.95f);
 
+        /// <summary>포메이션 트레이 장착·첫 충전에서 쓰는 SEI 애니메이션 (11_sei_animation).</summary>
+        readonly SeiAnimationView sei = new SeiAnimationView(true);
+
+        /// <summary>지금 SEI 애니메이션을 보여주는지.</summary>
+        public bool SeiActive { get; private set; }
+        public int SeiSceneNo => sei.Scene;
+        /// <summary>장면 번호 · 이름 · 설명 (HUD 설명 줄에 쓴다).</summary>
+        public string SeiCaption => $"{sei.Scene}. {SeiScene.Titles[sei.Scene - 1]} — {sei.Caption.text}";
+
         public CrossSectionView()
         {
             AddToClassList("cross-view");
             generateVisualContent += Draw;
+            sei.style.position = Position.Absolute;
+            sei.style.left = 0; sei.style.top = 0; sei.style.right = 0; sei.style.bottom = 0;
+            sei.style.display = DisplayStyle.None;
+            Add(sei);
         }
+
+        /// <summary>제작 단계 진행률 → SEI 한 바퀴 시간: 장착 = 1장면, 첫 충전 = 2장면~5장면.</summary>
+        public static float SeiTime(string stage, float t) =>
+            stage == "load" ? Mathf.Clamp01(t) * SeiScene.Starts[1]
+            : SeiScene.Starts[1] + Mathf.Clamp01(t) * (SeiScene.Loop - SeiScene.Starts[1] - 0.01f);
 
         public void Set(string kind, VisualParams p, float t, string stage)
         {
@@ -35,6 +53,9 @@ namespace BatteryFactory.App
             Params = p ?? new VisualParams();
             T = t;
             StageTag = stage;
+            SeiActive = kind == "sei" && (stage == "load" || stage == "charge");
+            sei.style.display = SeiActive ? DisplayStyle.Flex : DisplayStyle.None;
+            if (SeiActive) sei.Set(SeiTime(stage, t), Params.Sei ?? SeiParams.Reference(Params.Rate), null, GameSession.Level);
             MarkDirtyRepaint();
         }
 
@@ -57,7 +78,7 @@ namespace BatteryFactory.App
                 case "weld": DrawWeld(p, r); break;
                 case "seal": DrawSeal(p, r); break;
                 case "wetting": DrawWetting(p, r); break;
-                case "sei": DrawSei(p, r); break;
+                case "sei": if (!SeiActive) DrawSei(p, r); break;
                 case "gas": DrawGas(p, r); break;
             }
         }

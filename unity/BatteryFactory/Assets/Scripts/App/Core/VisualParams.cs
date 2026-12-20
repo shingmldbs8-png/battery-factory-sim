@@ -36,6 +36,8 @@ namespace BatteryFactory.App
         public string RiskId;
         public double RiskScore;
         public bool ShowDefect => RiskScore >= 0.33;
+        /// <summary>포메이션 SEI 그림 변수 (포메이션일 때만, 11_sei_animation).</summary>
+        public SeiParams Sei;
 
         public const int MaxVisibleLayers = 12;
 
@@ -116,6 +118,7 @@ namespace BatteryFactory.App
                     p.Rate = Lerp(0.5f, 2f, N("c_rate"));
                     p.Fill = N("cutoff_v");
                     p.Heat = N("temp_c");
+                    p.Sei = SeiParams.From(result, p.Rate);
                     break;
                 case "aging_degassing":
                     p.Heat = N("aging_temp_c");

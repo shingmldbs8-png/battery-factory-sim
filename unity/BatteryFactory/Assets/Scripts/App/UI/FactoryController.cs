@@ -234,6 +234,7 @@ namespace BatteryFactory.App
             learn = new LearnPanel();
             condition.PreviewUpdated += ShowPreviewOnLine;
             condition.WatchRequested += WatchStep;
+            condition.SeiRequested += () => OpenSei();
             condition.ProcessRequested += key => SelectProcess(key, true);
             result.FinishedRequested += () => OpenFinished(false);
             AddTab("condition", "조건", condition);
@@ -397,6 +398,19 @@ namespace BatteryFactory.App
         }
 
         /// <summary>[작동 과정 보기]: 공정 하나의 세부 단계를 반복 재생 (조건을 바꾸면 바로 반영).</summary>
+        SeiOverlay seiOverlay;
+        public SeiOverlay SeiWindow => seiOverlay;
+
+        /// <summary>SEI 애니메이션 따로 보기 창 (라인 위에 띄우고, 오른쪽 조건 패널은 그대로 쓸 수 있다).</summary>
+        public SeiOverlay OpenSei()
+        {
+            if (seiOverlay != null && seiOverlay.parent != null) return seiOverlay;
+            seiOverlay = new SeiOverlay();
+            seiOverlay.Closed += () => seiOverlay = null;
+            app.Add(seiOverlay);
+            return seiOverlay;
+        }
+
         public void WatchStep(string stepId)
         {
             if (finished.Open) CloseFinished(false);

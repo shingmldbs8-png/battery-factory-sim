@@ -53,8 +53,15 @@ namespace BatteryFactory.App
             "wetting/wet", "formation/charge", "cycling/discharge", "inspection/check",
         };
 
-        public static float SecondsOf(string stepId, string tag) =>
-            keyStages.Contains(KindOf(stepId) + "/" + tag) ? KeyStageSeconds : StageSeconds;
+        /// <summary>첫 충전은 SEI 2~5장면을 보여주므로 더 길게 (11_sei_animation).</summary>
+        public const float SeiStageSeconds = 8f;
+
+        public static float SecondsOf(string stepId, string tag)
+        {
+            string k = KindOf(stepId) + "/" + tag;
+            if (k == "formation/charge") return SeiStageSeconds;
+            return keyStages.Contains(k) ? KeyStageSeconds : StageSeconds;
+        }
 
         /// <summary>공정 id에서 양극/음극 접두어를 뗀 종류 (mixing, coating …).</summary>
         public static string KindOf(string stepId) =>

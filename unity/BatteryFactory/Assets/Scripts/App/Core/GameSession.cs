@@ -39,6 +39,8 @@ namespace BatteryFactory.App
         public static SimulateRequest PinnedA;
 
         public static event Action Changed;
+        /// <summary>조건 값 하나가 바뀔 때 (슬라이더). 화면 전체를 다시 만들지 않는 구독자용.</summary>
+        public static event Action ValueChanged;
 
         /// <summary>지금 고른 양극재 id.</summary>
         public static string Cathode => Request.CathodeMaterial ?? Consts.DefaultCathode;
@@ -97,6 +99,7 @@ namespace BatteryFactory.App
             Request = Request.With(step, input, value);
             PresetId = null;
             Save();
+            ValueChanged?.Invoke();
         }
 
         /// <summary>적층 세 방식이 같이 가진 입력 (sim/process/stacking.py StackBase.common_specs).</summary>

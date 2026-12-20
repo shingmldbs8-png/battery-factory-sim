@@ -77,7 +77,7 @@ namespace BatteryFactory.App.Tests
         [Test]
         public void UT25_DetailCoversAllStepsByDefault()
         {
-            foreach (var (method, seconds) in new[] { ("lami_stack", 158f), ("stack_fold", 160.5f), ("azs", 160.5f) })
+            foreach (var (method, seconds) in new[] { ("lami_stack", 162f), ("stack_fold", 164.5f), ("azs", 164.5f) })
             {
                 var chain = Chain(method);
                 var segs = ProductionTimeline.Build(chain, ViewMode.Detail);
