@@ -252,7 +252,9 @@ namespace BatteryFactory.App
             // 표
             var table = UiKit.Box("table", "compare-table");
             var hdr = UiKit.Box("tr", "th");
-            foreach (var h in new[] { "지표", "A", "B", "차이", "%", "" }) hdr.Add(UiKit.Label(h, "td"));
+            // 제목 칸도 행과 같은 열 클래스를 써야 열 위치가 맞는다 (첫 칸은 넓은 이름 열)
+            hdr.Add(UiKit.Label("지표", "td", "td-name"));
+            foreach (var h in new[] { "A", "B", "차이", "%", "신뢰도" }) hdr.Add(UiKit.Label(h, "td"));
             table.Add(hdr);
             foreach (var d in cmp.Diff)
             {

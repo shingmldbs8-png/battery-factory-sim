@@ -214,7 +214,8 @@
 .tr { flex-direction: row; align-items: center; border-bottom-width: 1px; border-color: rgba(255, 255, 255, 0.06); min-height: 34px; }
 .th { -unity-font-style: bold; }
 .th .td { color: var(--muted); font-size: 15px; }
-.td { flex-grow: 1; flex-basis: 0; font-size: 16px; white-space: normal; }
+/* 칸은 Label·VisualElement 모두 같은 여백으로 맞춰 제목 줄과 값 줄의 열 경계가 같게 한다 */
+.td { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; margin: 0; padding: 2px 4px; font-size: 16px; white-space: normal; -unity-text-align: middle-left; flex-direction: row; align-items: center; overflow: hidden; }
 .td-name { flex-grow: 2.4; }
 
 /* 학습 */
