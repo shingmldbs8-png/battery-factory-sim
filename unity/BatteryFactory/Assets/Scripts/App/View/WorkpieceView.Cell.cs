@@ -201,10 +201,11 @@ namespace BatteryFactory.App
             stRollB.Hide();
             // 라미 칼: 롤을 지난 뒤 이어진 분리막 띠를 잘라 단위 셀 하나로 (라미 사이클)
             float lph = Mathf.Min(t, 0.9999f), knifeDown = rolling ? MachineCycle.Tool01("lami", lph) : 0f, sepCut = MachineCycle.DeformOnce("lami", t);
-            float edgeZ = sh * 0.5f + oh * 2f + 0.06f;
+            // 롤이 지나간 반대쪽(들어오는 쪽) 끝에서 다음 단위 셀로 이어진 분리막을 자른다
+            float edgeZ = -(sh * 0.5f + oh * 2f + 0.06f);
             stKnife.Put(new Vector3(0, baseY + 0.2f + 0.7f * (1f - knifeDown), edgeZ), If(rolling && t > 0.55f, new Vector3(sw + 0.6f, 0.35f, 0.03f)));
             float away = Phase(t, 0.8f, 1f);
-            stSepTail.Put(new Vector3(0, baseY + 0.01f, edgeZ + 0.45f + 0.1f * sepCut + 0.8f * away), If(rolling && away < 1f, new Vector3(sw + oh * 4f, 0.012f, 0.9f))).Paint(Separator, 0.1f);
+            stSepTail.Put(new Vector3(0, baseY + 0.01f, edgeZ - 0.45f - 0.1f * sepCut - 0.8f * away), If(rolling && away < 1f, new Vector3(sw + oh * 4f, 0.012f, 0.9f))).Paint(Separator, 0.1f);
             float down = tag == "press" ? Phase(t, 0f, 0.3f) * (1f - Phase(t, 0.85f, 1f)) : 0f;
             stPress.Put(new Vector3(0, topY + 0.1f + 0.9f * (1f - down), 0), If(tag == "press", new Vector3(sw + 0.5f, 0.2f, sh + 0.4f))).Paint(hot, 0.5f);
 
@@ -215,7 +216,7 @@ namespace BatteryFactory.App
             if (rolling)
             {
                 Labels.Add(("음극 · 분리막 · 양극 · 분리막", new Vector3(0, baseY + 0.8f, -sh * 0.5f)));
-                if (sepCut > 0f) Labels.Add(("칼이 분리막을 잘라 단위 셀로", new Vector3(0, baseY + 0.35f, edgeZ + 0.3f)));
+                if (sepCut > 0f) Labels.Add(("칼이 분리막을 잘라 단위 셀로", new Vector3(0, baseY + 0.35f, edgeZ - 0.3f)));
             }
             else if (arm)
                 Labels.Add((order[falling] == CellLayers.Kind.Cathode ? "양극" : order[falling] == CellLayers.Kind.Anode ? "음극" : "분리막", fallPos + new Vector3(0, 0.12f, -sh * 0.4f)));
