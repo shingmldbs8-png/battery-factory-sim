@@ -111,7 +111,7 @@ namespace BatteryFactory.App
 
         // ── 탭 용접 ───────────────────────────────────────
 
-        P[] wdHorn, wdAnvil, wdMark, wdSpark;
+        P[] wdHorn, wdAnvil, wdMark, wdSpark, wdKnife, wdTip;
 
         void BuildWeld(Transform g)
         {
@@ -119,6 +119,8 @@ namespace BatteryFactory.App
             wdAnvil = Many(2, () => Box(g, DarkSteel, 0.5f));
             wdMark = Many(6, () => Box(g, Steel, 0.8f));
             wdSpark = Many(12, () => Ball(g, Warn, 0.9f));
+            wdKnife = Many(2, () => Box(g, Steel, 0.8f));
+            wdTip = Many(2, () => Box(g, Alu, 0.7f, 0.3f));
         }
 
         /// <summary>모은 탭 위에 리드를 겹치고 진동 혼으로 눌러 붙인다. midY = 탭이 모이는 높이.</summary>
@@ -126,7 +128,11 @@ namespace BatteryFactory.App
         {
             float weld = s[Ce.Weld];
             bool here = tag == "lead";
-            float press = here ? Bell(Phase(weld, 0.3f, 0.95f)) : 0f, done = Phase(weld, 0.5f, 0.85f);
+            float ph = Mathf.Min(weld, 0.9999f);
+            float press = here ? MachineCycle.Tool01("tab_weld", ph) : 0f, done = MachineCycle.DeformOnce("tab_weld", weld);
+            bool buzzing = here && MachineCycle.InContact("tab_weld", ph);
+            float knife = here ? MachineCycle.Tool01("tab_weld", ph, 1) : 0f, trimmed = MachineCycle.DeformOnce("tab_weld", weld, 1);
+            float fall = weld >= 1f ? 1f : Phase(weld, 0.85f, 1f);
             bool damaged = w.Defect("tab_weld") == "weld_damage";
             float width = sw * TabWidth;
             for (int i = 0; i < 2; i++)
@@ -135,7 +141,12 @@ namespace BatteryFactory.App
                 float side = TabSide(cat), z = side * (sh * 0.5f + 0.34f);
                 float slide = 0.9f * (1f - Ease(Phase(weld, 0f, 0.3f)));
                 stLead[i].Put(new Vector3(0, midY + 0.035f, side * (sh * 0.5f + 0.50f + slide)), If(weld > 0f, new Vector3(width, 0.03f, 0.46f))).Paint(cat ? Alu : Copper, 0.7f, 0.4f);
-                float shake = 0.012f * Mathf.Sin(Clock * 70f) * (press > 0.8f ? 1f : 0f);
+                float shake = 0.012f * Mathf.Sin(Clock * 70f) * (buzzing ? 1f : 0f);
+                // 남는 탭 끝: 칼이 지나가면 잘려 떨어진다
+                float tipZ = side * (sh * 0.5f + 0.86f);
+                wdKnife[i].Put(new Vector3(0, midY + 0.3f + 0.55f * (1f - knife), side * (sh * 0.5f + 0.76f)), If(here && weld > 0.65f, new Vector3(width * 1.3f, 0.45f, 0.03f)));
+                wdTip[i].Put(new Vector3(0, midY + 0.035f - 0.5f * fall * fall, tipZ + side * 0.3f * fall), If(weld > 0f && fall < 1f, new Vector3(width, 0.02f, 0.18f)))
+                    .Rot(side * 60f * fall, 0, 0).Paint(cat ? Alu : Copper, 0.7f, 0.4f);
                 wdHorn[i].Put(new Vector3(shake, midY + 0.34f + 0.7f * (1f - press), z), If(here, new Vector3(width * 0.9f, 0.55f, 0.16f)));
                 wdAnvil[i].Put(new Vector3(0, midY - 0.1f, z), If(here, new Vector3(width * 0.95f, 0.16f, 0.18f)));
                 // 붙은 자국: 용접 면적 지수만큼 넓다
@@ -146,7 +157,7 @@ namespace BatteryFactory.App
                 {
                     float q = Mathf.Repeat(Clock * 2.2f + Hash(i * 6 + j), 1f), a = (Hash(j + 20 + i) - 0.5f) * 2f;
                     wdSpark[i * 6 + j].Put(new Vector3(a * (width * 0.4f + 0.5f * q), midY + 0.06f + 0.35f * q * (1f - q) * 3f, z + (Hash(j + 33) - 0.5f) * q),
-                        If(here && press > 0.8f && v.Heat > 0.05f, Vector3.one * (0.02f + 0.04f * v.Heat) * (1f - q)));
+                        If(buzzing && v.Heat > 0.05f, Vector3.one * (0.02f + 0.04f * v.Heat) * (1f - q)));
                 }
             }
             if (here && weld > 0.3f)
@@ -154,6 +165,7 @@ namespace BatteryFactory.App
                 Labels.Add(("알루미늄 리드 (＋)", new Vector3(0, midY + 0.1f, TabSide(true) * (sh * 0.5f + 0.7f))));
                 Labels.Add(("구리 리드 (－)", new Vector3(0, midY + 0.1f, TabSide(false) * (sh * 0.5f + 0.7f))));
                 if (damaged && done > 0.5f) Labels.Add(("상한 호일 (경향)", new Vector3(width * 0.5f, midY + 0.1f, TabSide(true) * (sh * 0.5f + 0.34f))));
+                if (trimmed > 0f && fall < 0.8f) Labels.Add(("잘린 탭 끝", new Vector3(0, midY + 0.2f, TabSide(false) * (sh * 0.5f + 1.1f))));
             }
         }
 
@@ -208,7 +220,7 @@ namespace BatteryFactory.App
                 float dome = ev ? 1f : 1f - Phase(t, 0.85f, 1f);
                 chamber.Put(new Vector3(B * 0.4f, 0.75f, 0), If(dome > 0.02f, new Vector3(W + B + 0.7f, 1.5f * dome, L + 1.0f)));
                 chamber.Paint(GlassTint, 0.8f);
-                float edge = W * 0.5f + B - w.SealMm * CellScale * 0.5f, press = tag == "close" ? Bell(Phase(t, 0f, 0.8f)) : 0f;
+                float edge = W * 0.5f + B - w.SealMm * CellScale * 0.5f, press = tag == "close" ? MachineCycle.Tool01("vacuum_seal", Mathf.Min(t, 0.9999f)) : 0f;
                 sealBar.Put(new Vector3(edge, mid + 0.1f + 0.5f * (1f - press), 0), If(tag == "close", new Vector3(0.16f, 0.16f, L + 0.1f))).Paint(hot, 0.5f);
                 if (ev) Labels.Add(("빠지는 공기", new Vector3(W * 0.5f + B, mid + 0.75f, 0)));
                 else Labels.Add((s[Ce.Close] > 0.8f ? "완전히 닫힘" : "마지막 변", new Vector3(edge, mid + 0.1f, -L * 0.3f)));

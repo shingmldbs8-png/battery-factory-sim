@@ -99,7 +99,7 @@ namespace BatteryFactory.App
 
         const int MaxLayers = 4 * 9 + 1;
         P[] stLayer, stFoil, stTab, stFold, stLead;
-        P stArm, stArmPad, stRollA, stRollB, stSepRoll, stSepWeb, stPress, stMark;
+        P stArm, stArmPad, stRollA, stRollB, stSepRoll, stSepWeb, stPress, stMark, stKnife, stSepTail;
 
         void BuildStack(Transform g)
         {
@@ -118,6 +118,8 @@ namespace BatteryFactory.App
             stSepWeb = Box(g, Separator);
             stPress = Box(g, Warn, 0.5f);
             stMark = Box(g, Warn);
+            stKnife = Box(g, Steel, 0.8f);
+            stSepTail = Box(g, Separator);
             BuildWeld(g);
         }
 
@@ -197,6 +199,12 @@ namespace BatteryFactory.App
             float rz = Mathf.Lerp(-sh * 0.5f - 0.4f, sh * 0.5f + 0.4f, t);
             stRollA.Put(new Vector3(0, baseY + 0.45f + 0.3f * (1f - Ease(lami)), rz), If(rolling, new Vector3(0.42f, sw * 0.5f + 0.35f, 0.42f))).Rot(0, 0, 90).Paint(hot, 0.6f);
             stRollB.Hide();
+            // 라미 칼: 롤을 지난 뒤 이어진 분리막 띠를 잘라 단위 셀 하나로 (라미 사이클)
+            float lph = Mathf.Min(t, 0.9999f), knifeDown = rolling ? MachineCycle.Tool01("lami", lph) : 0f, sepCut = MachineCycle.DeformOnce("lami", t);
+            float edgeZ = sh * 0.5f + oh * 2f + 0.06f;
+            stKnife.Put(new Vector3(0, baseY + 0.2f + 0.7f * (1f - knifeDown), edgeZ), If(rolling && t > 0.55f, new Vector3(sw + 0.6f, 0.35f, 0.03f)));
+            float away = Phase(t, 0.8f, 1f);
+            stSepTail.Put(new Vector3(0, baseY + 0.01f, edgeZ + 0.45f + 0.1f * sepCut + 0.8f * away), If(rolling && away < 1f, new Vector3(sw + oh * 4f, 0.012f, 0.9f))).Paint(Separator, 0.1f);
             float down = tag == "press" ? Phase(t, 0f, 0.3f) * (1f - Phase(t, 0.85f, 1f)) : 0f;
             stPress.Put(new Vector3(0, topY + 0.1f + 0.9f * (1f - down), 0), If(tag == "press", new Vector3(sw + 0.5f, 0.2f, sh + 0.4f))).Paint(hot, 0.5f);
 
@@ -207,6 +215,7 @@ namespace BatteryFactory.App
             if (rolling)
             {
                 Labels.Add(("음극 · 분리막 · 양극 · 분리막", new Vector3(0, baseY + 0.8f, -sh * 0.5f)));
+                if (sepCut > 0f) Labels.Add(("칼이 분리막을 잘라 단위 셀로", new Vector3(0, baseY + 0.35f, edgeZ + 0.3f)));
             }
             else if (arm)
                 Labels.Add((order[falling] == CellLayers.Kind.Cathode ? "양극" : order[falling] == CellLayers.Kind.Anode ? "음극" : "분리막", fallPos + new Vector3(0, 0.12f, -sh * 0.4f)));
@@ -354,7 +363,8 @@ namespace BatteryFactory.App
 
             // 실링 변: 0 음극 탭 쪽 · 1 양극 탭 쪽 · 2 왼쪽, 네 번째(오른쪽)는 재실링 때
             var sealC = Color.Lerp(Steel, Color.white, 0.15f);
-            float e0 = Phase(sealed_ * 3f, 0.3f, 0.8f), e1 = Phase(sealed_ * 3f, 1.3f, 1.8f), e2 = Phase(sealed_ * 3f, 2.3f, 2.8f);
+            // 세 변을 차례로: 변 k는 실링 사이클 k번째. 바가 닿는 순간 물린 자리가 생긴다
+            float e0 = MachineCycle.DeformOnce("insert_seal", sealed_ * 3f), e1 = MachineCycle.DeformOnce("insert_seal", sealed_ * 3f - 1f), e2 = MachineCycle.DeformOnce("insert_seal", sealed_ * 3f - 2f);
             const float sy = 0.026f;
             seals[0].Put(new Vector3(0, 0, L * 0.5f - seal * 0.5f), new Vector3(W * e0 - 2f * seal * edge, sy, seal)).Paint(sealC, 0.35f);
             seals[1].Put(new Vector3(0, 0, -L * 0.5f + seal * 0.5f), new Vector3(W * e1 - 2f * seal * edge, sy, seal)).Paint(sealC, 0.35f);
@@ -365,17 +375,19 @@ namespace BatteryFactory.App
             seal4.Put(new Vector3(W * 0.5f - seal + fx, fy, 0), new Vector3(seal, sy, L * Phase(re, 0.35f, 0.7f))).Rot(0, 0, fa).Paint(sealC, 0.35f);
             bagSeals[0].Put(new Vector3(W * 0.5f + B * 0.5f, 0, L * 0.5f - seal * 0.5f), new Vector3(B * e0, sy, seal)).Paint(sealC, 0.35f);
             bagSeals[1].Put(new Vector3(W * 0.5f + B * 0.5f, 0, -L * 0.5f + seal * 0.5f), new Vector3(B * e1, sy, seal)).Paint(sealC, 0.35f);
-            bagSeals[2].Put(new Vector3(W * 0.5f + B - seal * 0.5f, 0, 0), new Vector3(seal, sy, L * Phase(s[Ce.Close], 0.25f, 0.75f))).Paint(sealC, 0.35f);
+            bagSeals[2].Put(new Vector3(W * 0.5f + B - seal * 0.5f, 0, 0), new Vector3(seal, sy, L * s[Ce.Close])).Paint(sealC, 0.35f);
 
             var hot = FactoryLine.HeatColor(v.Heat);
             float mid = half + 0.02f;
             // 성형 펀치
-            punch.Put(new Vector3(0, mid + 0.9f * (1f - Bell(t)) + 0.12f, zMid), If(tag == "form", new Vector3(w.SheetW * CellScale, 0.24f, w.SheetH * CellScale)));
+            // 성형 펀치: 닿은 뒤 더 누르는 만큼 컵이 깊어진다 (Ce.Cup도 같은 사이클)
+            float down = MachineCycle.Tool01("forming", Mathf.Min(t, 0.9999f));
+            punch.Put(new Vector3(0, mid + 0.12f + 0.9f * (1f - down) - T * 0.5f * Ease(cup), zMid), If(tag == "form", new Vector3(w.SheetW * CellScale, 0.24f, w.SheetH * CellScale)));
             // 실링 바: 세 변을 차례로 누른다
             if (tag == "seal")
             {
                 int k = Mathf.Min(2, (int)(sealed_ * 3f));
-                float press = Bell(Phase(sealed_ * 3f - k, 0f, 1f));
+                float press = MachineCycle.Tool01("insert_seal", Mathf.Clamp(sealed_ * 3f - k, 0f, 0.9999f));
                 var c = k == 0 ? new Vector3(B * 0.5f, 0, L * 0.5f - seal) : k == 1 ? new Vector3(B * 0.5f, 0, -L * 0.5f + seal) : new Vector3(-W * 0.5f + seal, 0, 0);
                 var size = k < 2 ? new Vector3(W + B + 0.1f, 0.16f, seal * 2.4f) : new Vector3(seal * 2.4f, 0.16f, L + 0.1f);
                 sealBar.Put(new Vector3(c.x, mid + 0.1f + 0.55f * (1f - press), c.z), size).Paint(hot, 0.5f);
@@ -478,22 +490,25 @@ namespace BatteryFactory.App
             shelf.Put(new Vector3(B * 0.4f, 0.0f, 0), If(age, new Vector3(W + B + 0.8f, 0.04f, L + 1.1f)));
             bool degas = tag == "degas";
             var hole = new Vector3(W * 0.5f + B * 0.55f, mid, 0);
-            float n = degas ? Phase(t, 0f, 0.2f) * (1f - Phase(t, 0.9f, 1f)) : 0f;
+            float dph = MachineCycle.StagePhase("degassing", "degas", t);
+            float n = degas ? MachineCycle.Tool01("degassing", dph) : 0f;
             needle.Put(hole + Vector3.up * (0.45f + 0.8f * (1f - Ease(n))), If(degas, new Vector3(0.07f, 0.45f, 0.07f)));
             for (int i = 0; i < gasBalls.Length; i++)
             {
                 float q = Mathf.Repeat(Hash(i) + Clock * 0.6f, 1f);
-                bool on = degas && t > 0.22f && gas > 0.04f;
+                bool on = degas && dph > 0.4f && gas > 0.04f;
                 gasBalls[i].Put(hole + new Vector3((Hash(i + 4) - 0.5f) * (0.2f + q), 0.1f + q * 1.1f, (Hash(i + 5) - 0.5f) * (0.2f + q)), If(on, Vector3.one * (0.06f + 0.12f * q)));
                 gasBalls[i].Paint(new Color(1f, 1f, 1f, 0.55f * (1f - q)), 0.2f);
             }
             bool reseal = tag == "reseal";
-            float press = reseal ? Bell(re) * (re < 1f ? 1f : 0f) : 0f;
+            float press = reseal && re < 1f ? MachineCycle.Tool01("degassing", MachineCycle.StagePhase("degassing", "reseal", re), 1) : 0f;
             resealBar.Put(new Vector3(W * 0.5f - w.SealMm * CellScale * 0.5f, mid + 0.1f + 0.6f * (1f - press), 0), If(reseal && re < 1f, new Vector3(0.16f, 0.18f, L + 0.2f))).Paint(hot, 0.5f);
-            float cut = tag == "trim" ? Bell(Phase(t, 0f, 0.5f)) : 0f;
-            knife.Put(new Vector3(W * 0.5f + 0.02f, mid + 0.75f - 0.6f * cut, 0), If(cut > 0.01f, new Vector3(0.025f, 0.5f, L + 0.3f)));
+            // 트리밍 칼: 닿는 순간 주머니가 잘리고 (Ce.Trim), 그 뒤 조각이 빠진다
+            float cut = tag == "trim" ? MachineCycle.Tool01("trimming", MachineCycle.StagePhase("trimming", "trim", t)) : 0f;
+            knife.Put(new Vector3(W * 0.5f + 0.02f, mid + 0.75f - 0.62f * cut, 0), If(tag == "trim" && t < 0.85f, new Vector3(0.025f, 0.5f, L + 0.3f)));
             if (age && gas > 0.75f) Labels.Add(("가스가 모인 주머니", new Vector3(W * 0.5f + B * 0.5f, mid + 0.3f, 0)));
-            if (degas && t > 0.25f && gas > 0.1f) Labels.Add(("빠지는 가스", hole + Vector3.up * 0.9f));
+            if (degas && dph > 0.3f && dph < 0.42f) Labels.Add(("바늘이 주머니를 뚫음", hole + Vector3.up * 0.6f));
+            if (degas && dph > 0.42f && gas > 0.1f) Labels.Add(("빠지는 가스", hole + Vector3.up * 0.9f));
             if (tag == "trim" && trim > 0.1f && trim < 0.9f) Labels.Add(("잘려 나가는 주머니", new Vector3(W * 0.5f + B * 0.5f + 1.2f * trim, mid + 0.15f, 0)));
             if (tag == "reseal" && re > 0.7f) Labels.Add(("새 실링 선", new Vector3(W * 0.5f, mid + 0.1f, -L * 0.25f)));
             if (tag == "edge" && s[Ce.Edge] > 0.3f) Labels.Add(("접은 가장자리", new Vector3(W * 0.5f, mid + 0.1f, 0)));

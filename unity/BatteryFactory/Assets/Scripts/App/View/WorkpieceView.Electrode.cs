@@ -209,7 +209,8 @@ namespace BatteryFactory.App
         // ── 롤프레스·슬리터 ──────────────────────────────
 
         const float NipX = -0.6f, BladeX = 0.95f;
-        P[] rsThick, rsThin, rsStripA, rsStripB, rsBlades, rsRolls, rsMarks, rsNips;
+        P[] rsThick, rsThin, rsStripA, rsStripB, rsBlades, rsRolls, rsMarks, rsNips, rsEdge, rsBurr;
+        static readonly float[] SlitBladeZ = { -0.55f, 0f, 0.55f };
         P rsRollL, rsRollLCoat;
 
         void BuildPress(Transform g)
@@ -225,6 +226,8 @@ namespace BatteryFactory.App
             rsNips = Many(2, () => Cyl(g, Steel, 0.85f, 0.4f));
             rsMarks = Many(4, () => Box(g, DarkSteel));
             rsBlades = Many(3, () => Cyl(g, Alu, 0.9f, 0.5f));
+            rsEdge = Many(2, () => Box(g, Alu, 0.7f, 0.3f));
+            rsBurr = Many(8, () => Box(g, Warn));
         }
 
         /// <summary>양면 코팅 전극: 아래 코팅 + 호일 + 위 코팅. y는 가운데 높이.</summary>
@@ -249,8 +252,28 @@ namespace BatteryFactory.App
             Sandwich(rsThin, Mathf.Max(tail, NipX), Mathf.Lerp(NipX, BladeX, press), WebY, hP, 0, 1.3f, pressedC, foil, 0.6f);
             float end = Mathf.Lerp(BladeX, 2.6f, slit);
             const float gap = 0.08f;
-            Sandwich(rsStripA, Mathf.Max(tail, BladeX), end, WebY, hP, -0.33f - gap, 0.6f, pressedC, foil, 0.6f);
-            Sandwich(rsStripB, Mathf.Max(tail, BladeX), end, WebY, hP, 0.33f + gap, 0.6f, pressedC, foil, 0.6f);
+            // 칼 뒤에서 갈라진 띠는 서로 벌어지고, 가장자리 자투리는 바깥 아래로 빠진다
+            float x0 = Mathf.Max(tail, BladeX);
+            int lane = 0, edgeK = 0;
+            foreach (var (z0, z1, scrap) in MachineCycle.SlitLanes(SlitBladeZ, -0.65f, 0.65f))
+            {
+                float zc = (z0 + z1) * 0.5f, d = z1 - z0 - 0.02f;
+                if (!scrap)
+                {
+                    Sandwich(lane == 0 ? rsStripA : rsStripB, x0, end, WebY, hP, zc + Mathf.Sign(zc) * gap, d, pressedC, foil, 0.6f);
+                    lane++;
+                    continue;
+                }
+                float len = Mathf.Max(0f, end - x0) * 0.6f;
+                rsEdge[edgeK++].Put(new Vector3(x0 + len * 0.5f, WebY - len * 0.2f, zc + Mathf.Sign(zc) * (gap + len * 0.15f)), If(len > 0.01f, new Vector3(len, 0.02f, d)))
+                    .Rot(0, Mathf.Sign(zc) * -10f, -22f);
+            }
+            bool burr = bad == "burr" || v.Wear > 0.6f;
+            for (int i = 0; i < rsBurr.Length; i++)
+            {
+                float bx = x0 + (i / 2 + 0.5f) * 0.28f;
+                rsBurr[i].Put(new Vector3(bx, WebY + hP + 0.02f, (i % 2 == 0 ? -1f : 1f) * gap * 0.6f), If(burr && bx < end, new Vector3(0.035f, 0.05f, 0.035f))).Rot(0, 45, 20);
+            }
 
             float left = 1.1f * (1f - 0.1f * feed - 0.1f * press - 0.1f * slit) * (1f - 0.75f * rew);
             var lc = new Vector3(-2.6f, WebY - left * 0.5f, 0);
@@ -277,14 +300,18 @@ namespace BatteryFactory.App
                     rsMarks[i * 2 + k].Put(new Vector3(NipX, y, -0.97f), new Vector3(R * 1.5f, 0.07f, 0.04f)).Rot(0, 0, (i == 0 ? -spin : spin) + k * 90f);
             }
             for (int i = 0; i < 3; i++)
-                rsBlades[i].Put(new Vector3(BladeX, WebY + 0.24f, (i - 1) * 0.74f), new Vector3(0.62f, 0.015f, 0.62f)).Rot(90, 0, 0)
+                rsBlades[i].Put(new Vector3(BladeX, WebY + 0.24f, SlitBladeZ[i]), new Vector3(0.62f, 0.015f, 0.62f)).Rot(90, 0, 0)
                     .Paint(Color.Lerp(Alu, new Color(0.6f, 0.38f, 0.2f), v.Wear), 0.8f, 0.5f);
             if (tag == "press")
             {
                 Labels.Add(("압착 전 (두꺼움)", new Vector3(-1.7f, WebY + hT + 0.06f, -0.65f)));
                 if (press > 0.35f) Labels.Add((bad == "particle_crack" ? "압착 후 (입자 균열 주의)" : "압착 후 (얇음)", new Vector3(0.35f, WebY + hP + 0.06f, -0.65f)));
             }
-            if (tag == "slit" && slit > 0.3f) Labels.Add((bad == "burr" ? "가장자리 버(거친 부분)" : "두 줄로 갈라짐", new Vector3(1.5f, WebY + hP + 0.05f, 0)));
+            if (tag == "slit" && slit > 0.3f)
+            {
+                Labels.Add((burr ? "가장자리 버(거친 부분)" : "두 줄로 갈라짐", new Vector3(1.5f, WebY + hP + 0.05f, 0)));
+                Labels.Add(("잘려 나가는 가장자리", new Vector3(BladeX + 0.6f, WebY - 0.2f, -0.95f)));
+            }
         }
 
         // ── 노칭·진공건조: 시트 → 낱장 전극 ───────────────
@@ -317,7 +344,8 @@ namespace BatteryFactory.App
             const float margin = 0.3f, th = 0.05f, trayX = 2.3f;
             float total = pw * NotchPieces;
             float slide = Mathf.Lerp(-5.2f, 0f, Ease(strip)) - 0.6f;
-            float head = notch * (NotchPieces + 0.2f);
+            // 한 장 = 한 사이클. piece i의 사이클 위상 = notch·N − i (0 미만이면 아직, 1 이상이면 다 자름)
+            float head = notch * NotchPieces;
             float frontZ = -ph * 0.5f - 0.1f, backZ = 0.25f + ph * 0.5f;
             for (int row = 0; row < 2; row++)
             {
@@ -329,7 +357,8 @@ namespace BatteryFactory.App
                 {
                     int k = row * NotchPieces + i;
                     float x = slide - total * 0.5f + pw * (i + 0.5f);
-                    float cut = Phase(head, i + 0.1f, i + 0.9f);
+                    float q = head - i;
+                    float cut = MachineCycle.DeformOnce("notching", q);
                     // 낱장 이송: 오른쪽 것부터 들려서 트레이에 쌓인다
                     int turn = NotchPieces - 1 - i;
                     float mv = Ease(Phase(sheets, (float)turn / NotchPieces, (turn + 1f) / NotchPieces));
@@ -342,7 +371,7 @@ namespace BatteryFactory.App
                     float edgeZ = side * (ph * big * 0.5f + margin * 0.5f);
                     ndTab[k].Put(pos + new Vector3(tabX, 0, edgeZ), new Vector3(tabW, 0.018f, margin)).Paint(FoilOf(cat), 0.7f, 0.3f);
                     float lw = pw * 0.5f + tabX - tabW * 0.5f, rw = pw * 0.5f - tabX - tabW * 0.5f;
-                    float drop = Phase(head, i + 0.4f, i + 1.1f);
+                    float drop = q >= 1f ? 1f : Phase(q, 0.58f, 1f);
                     float keep = 1f - Phase(drop, 0.6f, 1f);
                     var fall = new Vector3(0, 0.35f * Bell(drop), 0.5f * drop * side);
                     var b = new Vector3(x, 0.06f, z0 + edgeZ) + fall;
@@ -351,11 +380,15 @@ namespace BatteryFactory.App
                 }
             }
             bool cutting = tag == "notch";
-            float cx = slide - total * 0.5f + notch * total, span = backZ - frontZ + ph + 0.8f, midZ = (frontZ + backZ) * 0.5f;
-            float punch = Mathf.Abs(Mathf.Sin(Clock * 6f));
-            ndBeam.Put(new Vector3(cx, 0.7f, midZ), If(cutting && v.Laser, new Vector3(0.035f, 1.3f, span)));
+            int at = Mathf.Min(NotchPieces - 1, Mathf.FloorToInt(head));
+            float cq = Mathf.Clamp01(head - at), span = backZ - frontZ + ph + 0.8f, midZ = (frontZ + backZ) * 0.5f;
+            float cx = slide - total * 0.5f + pw * (at + 0.5f);
+            // 금형: 사이클대로 내려와 닿는 순간 자른다 · 레이저: 빔이 칸을 가로질러 탭 윤곽을 따라감
+            float punch = 1f - MachineCycle.Tool01("notching", Mathf.Min(cq, 0.9999f));
+            float trace = Phase(cq, 0.35f, 0.6f);
+            ndBeam.Put(new Vector3(cx - pw * 0.5f + pw * trace, 0.7f, midZ), If(cutting && v.Laser && trace > 0f && trace < 1f, new Vector3(0.035f, 1.3f, span)));
             ndBeam.Paint(new Color(1f, 0.25f, 0.2f, 0.28f + 0.2f * Mathf.Abs(Mathf.Sin(Clock * 30f))), 0.1f);
-            ndCutter.Put(new Vector3(cx, v.Laser ? 1.45f : 0.35f + 0.7f * punch, midZ), If(cutting, new Vector3(0.28f, v.Laser ? 0.2f : 0.5f, span)));
+            ndCutter.Put(new Vector3(cx, v.Laser ? 1.45f : 0.3f + 0.75f * punch, midZ), If(cutting, new Vector3(v.Laser ? 0.28f : pw * 0.95f, v.Laser ? 0.2f : 0.5f, span)));
 
             float dome = tag == "dry" ? Ease(Phase(t, 0f, 0.15f)) : 0f;
             ndDome.Put(new Vector3(trayX, 0.75f + 1.6f * (1f - dome), midZ), If(dome > 0f, new Vector3(pw + 0.9f, 1.4f, span + 0.3f)));

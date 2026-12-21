@@ -436,9 +436,16 @@ namespace BatteryFactory.App
             var upper = Part(n, PrimitiveType.Cylinder, new Vector3(-0.6f, 2.0f, 0), new Vector3(0.8f, 1.0f, 0.8f), Steel, new Vector3(90, 0, 0));
             var um = a.Add(upper, MotionKind.Spin, Vector3.up, -200f, 1f, "press");
             var frame = Part(n, PrimitiveType.Cube, new Vector3(-0.6f, 2.6f, 0), new Vector3(1.6f, 0.2f, 2.0f), Accent);
-            // 압착 전(두꺼움)·후(얇음) 전극
-            Part(n, PrimitiveType.Cube, new Vector3(-1.5f, 1.6f, 0), new Vector3(1.2f, 0.09f, 1.4f), foil);
-            var after = Part(n, PrimitiveType.Cube, new Vector3(0.25f, 1.6f, 0), new Vector3(1.0f, 0.05f, 1.4f), foil);
+            // 압착 전(두꺼움)·후(얇음) 전극: 롤 틈(x = -0.6)에서 두께가 바뀌고 슬리터 칼(x = 1.3)까지 이어진다
+            Part(n, PrimitiveType.Cube, new Vector3(-1.35f, 1.6f, 0), new Vector3(1.5f, 0.09f, 1.4f), foil);
+            var after = Part(n, PrimitiveType.Cube, new Vector3(0.35f, 1.6f, 0), new Vector3(1.9f, 0.05f, 1.4f), foil);
+            // 웹이 흐르는 게 보이게 표시 무늬 3개
+            for (int i = 0; i < 3; i++)
+            {
+                var mk = Part(n, PrimitiveType.Cube, new Vector3(-0.6f, 1.64f, 0.55f), new Vector3(0.08f, 0.02f, 0.2f), Accent);
+                var mm = a.Add(mk, MotionKind.Slide, Vector3.right, 0.8f, 1.9f, "press");
+                mm.Phase = i * 1.9f / 3f / 0.8f;
+            }
             // 속 보기: 두꺼운 조각이 롤을 지나며 얇아짐
             var patch = Part(n, PrimitiveType.Cube, new Vector3(-1.5f, 1.7f, 0), new Vector3(0.6f, 0.2f, 1.3f), Slurry);
             float pressed = 0.06f;
@@ -447,31 +454,65 @@ namespace BatteryFactory.App
                 patch.gameObject.SetActive(p >= 0f && p < 0.98f);
                 if (p < 0f) return;
                 float x = Mathf.Lerp(-2.0f, 2.1f, p);
-                float h = Mathf.Lerp(0.24f, pressed, WorkpieceTimeline.Phase(x, -0.9f, -0.4f));
+                float h = MachineCycle.PressThickness(x, -0.6f, 0.24f, pressed, 0.3f);
                 patch.localScale = new Vector3(Mathf.Lerp(0.6f, 0.85f, WorkpieceTimeline.Phase(x, -0.9f, -0.4f)), h, 1.3f);
                 patch.localPosition = new Vector3(x, Mathf.Lerp(1.62f, 1.2f, WorkpieceTimeline.Phase(x, 0.4f, 1.6f)) + h * 0.5f, 0);
             });
-            // 슬리터 (칼날 원판)
+            // 슬리터: 위 칼날 원판 줄. 칼 뒤에서 웹이 띠 여러 줄로 갈라지고, 띠는 위·아래 감김 축으로 번갈아, 가장자리 자투리는 통으로 (12.1)
             Part(n, PrimitiveType.Cube, new Vector3(1.3f, 0.4f, 0), new Vector3(1.2f, 0.8f, 1.6f), Dark);
+            var bladeZ = new[] { -0.45f, 0f, 0.45f };
             var blades = new List<Renderer>();
-            for (int i = -1; i <= 1; i++)
+            foreach (var z in bladeZ)
             {
-                var b = Part(n, PrimitiveType.Cylinder, new Vector3(1.3f, 1.05f, i * 0.45f), new Vector3(0.6f, 0.03f, 0.6f), Steel, new Vector3(90, 0, 0));
+                var b = Part(n, PrimitiveType.Cylinder, new Vector3(1.3f, 1.62f, z), new Vector3(0.6f, 0.03f, 0.6f), Steel, new Vector3(90, 0, 0));
                 a.Add(b, MotionKind.Spin, Vector3.up, 360f, 1f, "slit");
                 blades.Add(b.GetComponent<Renderer>());
             }
-            a.Add(Part(n, PrimitiveType.Cylinder, new Vector3(2.3f, 0.8f, 0), new Vector3(0.7f, 0.4f, 0.7f), foil, new Vector3(90, 0, 0)), MotionKind.Spin, Vector3.up, 120f, 1f, "rewind");
+            Part(n, PrimitiveType.Cylinder, new Vector3(1.3f, 1.62f, 0), new Vector3(0.12f, 0.75f, 0.12f), Dark, new Vector3(90, 0, 0));
+            // 감김 롤 2개 (위·아래) + 자투리 통
+            a.Add(Part(n, PrimitiveType.Cylinder, new Vector3(2.4f, 0.8f, 0), new Vector3(0.7f, 0.4f, 0.7f), foil, new Vector3(90, 0, 0)), MotionKind.Spin, Vector3.up, 120f, 1f, "rewind");
+            a.Add(Part(n, PrimitiveType.Cylinder, new Vector3(2.4f, 2.3f, 0), new Vector3(0.6f, 0.4f, 0.6f), foil, new Vector3(90, 0, 0)), MotionKind.Spin, Vector3.up, -120f, 1f, "rewind");
+            Part(n, PrimitiveType.Cube, new Vector3(1.95f, 0.3f, 0), new Vector3(0.5f, 0.6f, 1.8f), Dark);
+            const float slitX = 1.3f, webY = 1.6f;
+            var targets = new[] { new Vector3(2.4f, 2.0f, 0), new Vector3(2.4f, 1.1f, 0) };
+            int lane = 0;
+            foreach (var (z0, z1, scrap) in MachineCycle.SlitLanes(bladeZ, -0.7f, 0.7f))
+            {
+                float zc = (z0 + z1) * 0.5f, w = z1 - z0 - 0.03f;
+                // 띠 끝: 제품 띠는 감김 롤로, 자투리 띠는 바깥으로 벌어지며 통으로
+                var to = scrap ? new Vector3(1.95f, 0.65f, zc + Mathf.Sign(zc) * 0.15f) : new Vector3(targets[lane % 2].x, targets[lane % 2].y, zc);
+                if (!scrap) lane++;
+                var from = new Vector3(slitX, webY, zc);
+                var d = to - from;
+                var strip = Part(n, PrimitiveType.Cube, (from + to) * 0.5f, new Vector3(d.magnitude, 0.03f, w), foil);
+                strip.localRotation = Quaternion.LookRotation(d.normalized, Vector3.up) * Quaternion.Euler(0, -90, 0);
+                strip.localScale = new Vector3(d.magnitude, scrap ? 0.02f : 0.04f, w);
+            }
+            // 버 표시: 가운데 잘린 선을 따라 작은 톱니
+            var burrs = new List<Transform>();
+            for (int i = 0; i < 5; i++)
+            {
+                var t = Part(n, PrimitiveType.Cube, new Vector3(slitX + 0.12f + i * 0.13f, webY + 0.05f + i * 0.06f, 0), new Vector3(0.04f, 0.05f, 0.04f), new Color(0.9f, 0.45f, 0.2f));
+                t.gameObject.SetActive(false);
+                burrs.Add(t);
+            }
             Hook(n, v =>
             {
                 float gap = Mathf.Lerp(0.0f, 0.3f, v.Gap);
                 upper.localPosition = new Vector3(-0.6f, 2.0f + gap, 0);
                 um.BasePos = upper.localPosition;
                 frame.localPosition = new Vector3(-0.6f, 2.6f + gap, 0);
-                after.localScale = new Vector3(1.0f, Mathf.Lerp(0.035f, 0.08f, v.Gap), 1.4f);
+                after.localScale = new Vector3(1.9f, Mathf.Lerp(0.035f, 0.08f, v.Gap), 1.4f);
                 pressed = after.localScale.y + 0.03f;
                 foreach (var r in blades) n.SetPartColor(r, Color.Lerp(Steel, new Color(0.55f, 0.35f, 0.2f), v.Wear));
+                // 칼이 닳으면 잘린 가장자리에 버(작은 톱니)
+                foreach (var b in burrs) b.gameObject.SetActive(v.Wear > 0.6f || v.ShowDefect && v.RiskId == "burr");
             });
         }
+
+        /// <summary>한 사이클(한 장·한 셀)의 길이 (초, 재생 배율 1 기준). 화면용 과장 값이고 실제 택트 타임이 아니다.</summary>
+        public const float NotchPeriod = 1.0f, LamiPeriod = 1.1f, StackPeriod = 1.2f, WeldPeriod = 1.4f, FormPeriod = 1.2f,
+            SealPeriod = 1.1f, DegasPeriod = 2.0f, TrimPeriod = 1.4f;
 
         void Notcher(string id, string title, Vector3 p)
         {
@@ -481,33 +522,76 @@ namespace BatteryFactory.App
             Part(n, PrimitiveType.Cube, new Vector3(0, 0.5f, 0), new Vector3(1.8f, 1.0f, 2.4f), Dark);
             Part(n, PrimitiveType.Cube, new Vector3(0, 1.9f, 0), new Vector3(1.2f, 0.6f, 1.2f), Accent);
             Part(n, PrimitiveType.Cube, new Vector3(0, 2.3f, 0), new Vector3(0.4f, 0.2f, 0.4f), Warm);
-            // 금형 펀치 또는 레이저 빔 (노칭 방식에 따라 하나만 보임)
-            var punch = Part(n, PrimitiveType.Cube, new Vector3(0, 1.45f, 0), new Vector3(0.5f, 0.3f, 0.5f), Steel);
-            a.Add(punch, MotionKind.Stroke, Vector3.down, 0.3f, 0.5f, "notch");
+            // 금형 펀치 또는 레이저 빔 (노칭 방식에 따라 하나만 보임). 둘 다 노칭 사이클을 따른다 (12.5)
+            var punch = Part(n, PrimitiveType.Cube, new Vector3(0, 1.45f, 0), new Vector3(0.5f, 0.3f, 0.75f), Steel);
+            a.AddCycle(punch, "notching", Vector3.down, 0.33f, NotchPeriod, "notch");
             var beam = Part(n, PrimitiveType.Cylinder, new Vector3(0, 1.3f, 0), new Vector3(0.05f, 0.3f, 0.05f), Red);
             a.AddBlink(beam, Red, new Color(1f, 0.8f, 0.8f), 0.2f, "notch");
-            Part(n, PrimitiveType.Cube, new Vector3(0, 1.02f, 0), new Vector3(1.4f, 0.03f, 0.8f), CathodeFoil);
-            // 낱장 이송 그리퍼
-            a.Add(Part(n, PrimitiveType.Cube, new Vector3(0.5f, 1.35f, 0), new Vector3(0.3f, 0.15f, 0.5f), Warm), MotionKind.Stroke, Vector3.right, 0.6f, 1.0f, "transfer");
+            // 이어진 전극 띠 (가운데 검은 코팅 + 한쪽 가장자리 호일 여백)
+            const float cutX = -0.25f, pitch = 0.5f, coatZ = 0.6f, marginZ = 0.14f, stripY = 1.05f;
+            float marginC = coatZ * 0.5f + marginZ * 0.5f;
+            Part(n, PrimitiveType.Cube, new Vector3((-1.0f + cutX) * 0.5f, stripY, 0), new Vector3(cutX + 1.0f, 0.03f, coatZ), Slurry);
+            Part(n, PrimitiveType.Cube, new Vector3((-1.0f + cutX) * 0.5f, stripY, marginC), new Vector3(cutX + 1.0f, 0.02f, marginZ), CathodeFoil);
+            // 이번 사이클에 금형 아래로 들어온 한 칸 → 잘리면 낱장 (탭만 남고 양옆 여백은 자투리)
+            var lead = Part(n, PrimitiveType.Cube, new Vector3(0, stripY, 0), new Vector3(pitch, 0.03f, coatZ), Slurry);
+            var leadMargin = Part(n, PrimitiveType.Cube, new Vector3(0, stripY, marginC), new Vector3(pitch, 0.02f, marginZ), CathodeFoil);
+            var row = MachineCycle.NotchRow(pitch, pitch * 0.3f);
+            var tabPiece = Part(n, PrimitiveType.Cube, new Vector3(0, stripY, marginC), new Vector3(row.tab, 0.02f, marginZ), CathodeFoil);
+            // 낱장 이송 그리퍼 (잘린 낱장을 집어 오른쪽으로)
+            var gripper = Part(n, PrimitiveType.Cube, new Vector3(0.5f, 1.35f, 0), new Vector3(0.3f, 0.15f, 0.5f), Warm);
+            var scraps = ScrapPool.For(n);
+            int lastCut = int.MinValue;
+            bool laser = true;
+            a.AddCycle(null, "notching", Vector3.zero, 0f, NotchPeriod, "notch", 0, (ph, idx) =>
+            {
+                float feed = MachineCycle.Segment01("notching", "보냄", ph);
+                float cut = MachineCycle.Deform01("notching", ph);
+                float away = WorkpieceTimeline.Phase(ph, 0.62f, 0.95f);
+                // 자르기 전: 띠 끝이 한 칸만큼 나옴 · 자른 뒤: 낱장이 살짝 떨어졌다가 그리퍼에 실려 오른쪽으로
+                float len = cut > 0f ? pitch : pitch * Mathf.Max(0.02f, feed);
+                float x0 = cutX + 0.04f * cut + 0.9f * away;
+                var c = new Vector3(x0 + len * 0.5f, stripY + 0.25f * Mathf.Sin(Mathf.PI * away), 0);
+                bool show = ph < 0.95f;
+                lead.gameObject.SetActive(show);
+                lead.localPosition = c;
+                lead.localScale = new Vector3(len, 0.03f, coatZ);
+                leadMargin.gameObject.SetActive(show && cut <= 0f);
+                leadMargin.localPosition = c + new Vector3(0, 0, marginC);
+                leadMargin.localScale = new Vector3(len, 0.02f, marginZ);
+                tabPiece.gameObject.SetActive(show && cut > 0f);
+                tabPiece.localPosition = c + new Vector3(row.left + row.tab * 0.5f - pitch * 0.5f, 0, marginC);
+                gripper.localPosition = new Vector3(Mathf.Max(0.5f, c.x), 1.35f + 0.2f * (1f - WorkpieceTimeline.Phase(ph, 0.55f, 0.62f)), 0);
+                // 레이저: 빔이 탭 윤곽을 따라 지나감
+                if (laser)
+                {
+                    float trace = WorkpieceTimeline.Phase(ph, 0.35f, 0.6f);
+                    beam.localPosition = new Vector3(cutX + pitch * trace, 1.3f, marginC - marginZ * 0.5f);
+                }
+                // 잘리는 순간 양옆 여백이 자투리로 떨어진다
+                if (cut >= 1f && idx != lastCut)
+                {
+                    lastCut = idx;
+                    var b = new Vector3(cutX, stripY, marginC);
+                    scraps.Spawn(b + new Vector3(row.left * 0.5f, 0, 0), new Vector3(row.left, 0.02f, marginZ), CathodeFoil, new Vector3(-0.3f, 0.4f, 0.8f), new Vector3(200f, 0, 90f));
+                    scraps.Spawn(b + new Vector3(pitch - row.right * 0.5f, 0, 0), new Vector3(row.right, 0.02f, marginZ), CathodeFoil, new Vector3(0.3f, 0.4f, 0.8f), new Vector3(-180f, 0, -70f));
+                }
+            });
             // 진공건조기
             n.AddCover(Part(n, PrimitiveType.Cylinder, new Vector3(0, 0.6f, -2.2f), new Vector3(1.0f, 0.6f, 1.0f), Steel));
-            // 속 보기: 시트 → 탭 달린 낱장 → 진공건조기
-            var sheet = Part(n, PrimitiveType.Cube, new Vector3(0, 1.07f, 0), new Vector3(0.6f, 0.05f, 0.6f), Slurry);
-            var tab = Part(n, PrimitiveType.Cube, new Vector3(0, 1.07f, 0.35f), new Vector3(0.15f, 0.02f, 0.2f), CathodeFoil);
+            // 속 보기: 잘린 낱장이 오른쪽에 쌓여 묶음이 두꺼워짐 → 진공건조기로
+            var sheet = Part(n, PrimitiveType.Cube, new Vector3(0.9f, 1.07f, 0), new Vector3(0.6f, 0.12f, 0.6f), Slurry);
             Pass(n, p =>
             {
                 sheet.gameObject.SetActive(p >= 0f);
-                tab.gameObject.SetActive(p > 0.45f);
                 if (p < 0f) return;
-                var pos = p < 0.7f
-                    ? new Vector3(Mathf.Lerp(-0.6f, 0.6f, p / 0.7f), 1.07f, 0)
-                    : Vector3.Lerp(new Vector3(0.6f, 1.07f, 0), new Vector3(0, 0.75f, -2.2f), WorkpieceTimeline.Phase(p, 0.7f, 0.85f));
-                sheet.localPosition = pos;
-                tab.localPosition = pos + new Vector3(0, 0, 0.35f);
+                float h = Mathf.Lerp(0.02f, 0.14f, WorkpieceTimeline.Phase(p, 0f, 0.7f));
+                sheet.localScale = new Vector3(0.5f, h, 0.6f);
+                sheet.localPosition = Vector3.Lerp(new Vector3(0.95f, 1.0f + h * 0.5f, 0), new Vector3(0, 0.75f, -2.2f), WorkpieceTimeline.Phase(p, 0.7f, 0.85f));
             });
             var lamp = a.AddBlink(Part(n, PrimitiveType.Cube, new Vector3(0, 1.25f, -2.2f), new Vector3(0.3f, 0.1f, 0.3f), LampOff), LampOff, HeatColor(0.5f), 0.7f, "dry");
             Hook(n, v =>
             {
+                laser = v.Laser;
                 punch.gameObject.SetActive(!v.Laser);
                 beam.gameObject.SetActive(v.Laser);
                 lamp.On = HeatColor(v.Heat);
@@ -549,6 +633,25 @@ namespace BatteryFactory.App
                 // 라미 롤러 사이를 지나 들어오는 단위 셀 (라미네이션 공정 중에만 보임)
                 unit = Part(n, PrimitiveType.Cube, new Vector3(-1.5f, 1.15f, 0), new Vector3(1.0f, 0.06f, 1.4f), Color.white);
                 unit.gameObject.SetActive(false);
+                // 롤 앞의 이어진 네 겹 띠 + 롤 뒤 칼 (라미 사이클, 12.5)
+                Part(n, PrimitiveType.Cube, new Vector3(-2.2f, 1.15f, 0), new Vector3(1.1f, 0.05f, 1.3f), Color.white);
+                Part(n, PrimitiveType.Cube, new Vector3(-2.2f, 1.18f, 0), new Vector3(1.1f, 0.02f, 1.0f), Slurry);
+                var knife = Part(n, PrimitiveType.Cube, new Vector3(-0.95f, 1.75f, 0), new Vector3(0.04f, 0.4f, 1.5f), Steel);
+                a.AddCycle(knife, "lami", Vector3.down, 0.42f, LamiPeriod, "lami");
+                var piece = Part(n, PrimitiveType.Cube, new Vector3(-0.9f, 1.15f, 0), new Vector3(0.5f, 0.05f, 1.3f), Color.white);
+                var pieceCoat = Part(n, PrimitiveType.Cube, new Vector3(-0.9f, 1.18f, 0), new Vector3(0.4f, 0.02f, 1.0f), Slurry);
+                a.AddCycle(null, "lami", Vector3.zero, 0f, LamiPeriod, "lami", 0, (ph, idx) =>
+                {
+                    float feed = MachineCycle.Segment01("lami", "롤 통과", ph), cut = MachineCycle.Deform01("lami", ph);
+                    float go = WorkpieceTimeline.Phase(ph, 0.8f, 1f);
+                    // 자르기 전엔 롤 뒤로 띠 끝이 나오고, 잘리면 단위 셀 하나가 떨어져 쌓는 곳으로
+                    float len = cut > 0f ? 0.5f : 0.5f * Mathf.Max(0.05f, feed);
+                    var c = new Vector3(-1.2f + len * 0.5f + 0.06f * cut + 0.9f * go, 1.15f + 0.3f * Mathf.Sin(Mathf.PI * go), 0);
+                    piece.localPosition = c;
+                    piece.localScale = new Vector3(len, 0.05f, 1.3f);
+                    pieceCoat.localPosition = c + new Vector3(0, 0.03f, 0);
+                    pieceCoat.localScale = new Vector3(len * 0.8f, 0.02f, 1.0f);
+                });
                 if (folding)
                 {
                     // 긴 분리막 띠와 말아 접는 팔
@@ -556,7 +659,18 @@ namespace BatteryFactory.App
                     a.Add(Part(n, PrimitiveType.Cube, new Vector3(0, 1.9f, 0), new Vector3(1.5f, 0.08f, 1.5f), Color.white), MotionKind.Spin, Vector3.forward, -180f, 1f, "fold");
                     Part(n, PrimitiveType.Cylinder, new Vector3(0, 1.9f, 0), new Vector3(0.16f, 1.0f, 0.16f), Accent, new Vector3(90, 0, 0));
                 }
-                else a.Add(Part(n, PrimitiveType.Cube, new Vector3(0, 2.2f, 0), new Vector3(0.3f, 0.3f, 1.8f), Accent), MotionKind.Stroke, Vector3.down, 0.7f, 0.9f, "stack");
+                else
+                {
+                    // 쌓기 팔: 집기 → 옮김 → 내려놓기 → 복귀 (스택 사이클)
+                    var arm = Part(n, PrimitiveType.Cube, new Vector3(-0.9f, 2.2f, 0), new Vector3(0.3f, 0.3f, 1.8f), Accent);
+                    a.AddCycle(arm, "stack", Vector3.down, 0.7f, StackPeriod, "stack", 0, (ph, idx) =>
+                    {
+                        float x = Mathf.Lerp(-0.9f, 0f, MachineCycle.Segment01("stack", "옮김", ph)) - 0.9f * MachineCycle.Segment01("stack", "복귀", ph);
+                        // 집을 때 한 번 내려갔다 오고, 내려놓을 때 다시 내려감
+                        float down = Mathf.Max(MachineCycle.Tool01("stack", ph), Mathf.Sin(Mathf.PI * MachineCycle.Segment01("stack", "집기", ph)));
+                        arm.localPosition = new Vector3(x, 2.2f - 0.7f * Mathf.Clamp01(down), 0);
+                    });
+                }
                 heatPart = r1.GetComponent<Renderer>();
             }
             // 속 보기: 진행률만큼만 쌓여 있음
@@ -606,16 +720,41 @@ namespace BatteryFactory.App
             Part(n, PrimitiveType.Cube, new Vector3(0, 0.45f, 0), new Vector3(1.8f, 0.9f, 2.6f), Dark);
             var stack = Part(n, PrimitiveType.Cube, new Vector3(0, 1.05f, 0), new Vector3(0.95f, 0.3f, 1.2f), Slurry);
             var leads = new List<Transform>();
-            var sparks = new List<Motion>();
+            var sparkR = new List<Renderer>();
+            var sparkOn = HeatColor(0.5f);
+            var scraps = ScrapPool.For(n);
             for (int i = 0; i < 2; i++)
             {
                 float z = i == 0 ? -0.75f : 0.75f;
                 var foil = i == 0 ? CathodeFoil : AnodeFoil;
                 // 흩어진 탭 → 모은 탭
                 a.AddBlink(Part(n, PrimitiveType.Cube, new Vector3(0, 1.05f, z), new Vector3(0.45f, 0.06f, 0.3f), foil), foil, Green, 0.6f, "gather");
-                a.Add(Part(n, PrimitiveType.Cube, new Vector3(0, 1.75f, z), new Vector3(0.35f, 0.7f, 0.2f), Accent), MotionKind.Stroke, Vector3.down, 0.3f, 0.6f, "lead");
+                var horn = Part(n, PrimitiveType.Cube, new Vector3(0, 1.75f, z), new Vector3(0.35f, 0.7f, 0.2f), Accent);
+                a.AddCycle(horn, "tab_weld", Vector3.down, 0.55f, WeldPeriod, "lead");
                 leads.Add(Part(n, PrimitiveType.Cube, new Vector3(0, 1.1f, z * 1.35f), new Vector3(0.45f, 0.04f, 0.4f), foil));
-                sparks.Add(a.AddBlink(Part(n, PrimitiveType.Cube, new Vector3(0.3f, 1.14f, z), new Vector3(0.1f, 0.1f, 0.1f), LampOff), LampOff, HeatColor(0.5f), 0.2f, "lead"));
+                var spark = Part(n, PrimitiveType.Cube, new Vector3(0.3f, 1.14f, z), new Vector3(0.1f, 0.1f, 0.1f), LampOff);
+                sparkR.Add(spark.GetComponent<Renderer>());
+                // 모은 탭 묶음 (눌리면 납작) · 탭 끝 (칼이 자름) · 칼
+                var bundle = Part(n, PrimitiveType.Cube, new Vector3(0, 1.12f, z * 1.12f), new Vector3(0.4f, 0.1f, 0.18f), foil);
+                var tip = Part(n, PrimitiveType.Cube, new Vector3(0, 1.12f, z * 1.45f), new Vector3(0.4f, 0.03f, 0.2f), foil);
+                var cutter = Part(n, PrimitiveType.Cube, new Vector3(0, 1.75f, z * 1.32f), new Vector3(0.5f, 0.4f, 0.03f), Steel);
+                a.AddCycle(cutter, "tab_weld", Vector3.down, 0.55f, WeldPeriod, "lead", 1);
+                var tipFoil = foil;
+                int lastCut = int.MinValue;
+                a.AddCycle(null, "tab_weld", Vector3.zero, 0f, WeldPeriod, "lead", 0, (ph, idx) =>
+                {
+                    float press = MachineCycle.Deform01("tab_weld", ph);
+                    bundle.localScale = new Vector3(0.4f, Mathf.Lerp(0.1f, 0.035f, press), 0.18f);
+                    bool on = MachineCycle.InContact("tab_weld", ph) && Mathf.Repeat(ph * 40f, 1f) < 0.5f;
+                    n.SetPartColor(spark.GetComponent<Renderer>(), on ? sparkOn : LampOff);
+                    float cut = MachineCycle.Deform01("tab_weld", ph, 1);
+                    tip.gameObject.SetActive(cut < 1f);
+                    if (cut >= 1f && idx != lastCut)
+                    {
+                        lastCut = idx;
+                        scraps.Spawn(tip.localPosition, tip.localScale, tipFoil, new Vector3(0.2f, 0.3f, Mathf.Sign(z) * 0.7f), new Vector3(160f, 0, 40f));
+                    }
+                });
             }
             Part(n, PrimitiveType.Cube, new Vector3(0.75f, 1.6f, 0), new Vector3(0.2f, 1.4f, 2.2f), Steel);
             // 속 보기: 스택이 들어오고 리드가 양쪽에서 다가와 붙는다
@@ -626,7 +765,7 @@ namespace BatteryFactory.App
                 for (int i = 0; i < leads.Count; i++)
                     leads[i].localPosition = new Vector3(0, 1.1f, (i == 0 ? -1f : 1f) * (1.0f + 0.35f * (1f - join)));
             });
-            Hook(n, v => { foreach (var m in sparks) m.On = HeatColor(v.Heat); });
+            Hook(n, v => sparkOn = HeatColor(v.Heat));
         }
 
         void VacuumSealer(string id, string title, Vector3 p)
@@ -637,7 +776,15 @@ namespace BatteryFactory.App
             n.AddCover(Part(n, PrimitiveType.Cube, new Vector3(0, 1.45f, 0), new Vector3(1.8f, 1.1f, 2.0f), Steel));
             var pouch = Part(n, PrimitiveType.Cube, new Vector3(0, 1.0f, 0), new Vector3(1.2f, 0.12f, 1.5f), PouchColor);
             var bar = Part(n, PrimitiveType.Cube, new Vector3(0.6f, 1.5f, 0), new Vector3(0.16f, 0.2f, 1.6f), Warm);
-            a.Add(bar, MotionKind.Stroke, Vector3.down, 0.35f, 1.0f, "close");
+            a.AddCycle(bar, "vacuum_seal", Vector3.down, 0.38f, SealPeriod, "close");
+            var stripe = Part(n, PrimitiveType.Cube, new Vector3(0.55f, 1.05f, 0), new Vector3(0.12f, 0.012f, 1.5f), Color.white);
+            a.AddCycle(null, "vacuum_seal", Vector3.zero, 0f, SealPeriod, "close", 0, (ph, idx) =>
+            {
+                float d = MachineCycle.Deform01("vacuum_seal", ph);
+                stripe.gameObject.SetActive(d > 0f);
+                stripe.localPosition = new Vector3(0.55f + pouch.localPosition.x, pouch.localPosition.y + pouch.localScale.y * 0.5f + 0.006f, 0);
+                n.SetPartColor(stripe.GetComponent<Renderer>(), Color.Lerp(PouchColor, Color.white, d));
+            });
             Part(n, PrimitiveType.Cylinder, new Vector3(-0.6f, 2.2f, 0.5f), new Vector3(0.5f, 0.3f, 0.5f), Accent);
             a.AddBlink(Part(n, PrimitiveType.Cube, new Vector3(-0.6f, 2.55f, 0.5f), new Vector3(0.25f, 0.1f, 0.25f), LampOff), LampOff, Green, 0.4f, "evacuate");
             // 속 보기: 부푼 파우치가 납작하게 달라붙는다
@@ -686,20 +833,43 @@ namespace BatteryFactory.App
         {
             var n = Node(id, title, p);
             var a = Anim(n);
+            var sealGlow = Color.white;
             Part(n, PrimitiveType.Cube, new Vector3(0, 0.45f, 0), new Vector3(2.0f, 0.9f, 2.2f), Dark);
             var pouch = Part(n, PrimitiveType.Cube, new Vector3(0, 1.0f, 0), new Vector3(1.2f, 0.1f, 1.5f), PouchColor);
+            float pouchTop = 1.05f;
             // 속 보기: 얇은 필름 → 눌러 만든 컵 → 스택이 들어가 두꺼워짐
             Pass(n, p =>
             {
                 float h = p < 0f ? 0.1f : 0.03f + 0.05f * WorkpieceTimeline.Phase(p, 0f, 0.3f) + 0.09f * WorkpieceTimeline.Phase(p, 0.35f, 0.65f);
                 pouch.localScale = new Vector3(1.2f, h, 1.5f);
                 pouch.localPosition = new Vector3(0, 0.95f + h * 0.5f, 0);
+                pouchTop = 0.95f + h;
             });
             // 컵 성형 펀치, 스택 넣기, 실링 바
-            a.Add(Part(n, PrimitiveType.Cube, new Vector3(-0.3f, 1.35f, 0), new Vector3(0.5f, 0.2f, 0.7f), Steel), MotionKind.Stroke, Vector3.down, 0.25f, 0.8f, "form");
+            var formPunch = Part(n, PrimitiveType.Cube, new Vector3(-0.3f, 1.45f, 0), new Vector3(0.5f, 0.2f, 0.7f), Steel);
+            a.AddCycle(formPunch, "forming", Vector3.down, 0.4f, FormPeriod, "form");
+            var cup = Part(n, PrimitiveType.Cube, new Vector3(-0.3f, 1.06f, 0), new Vector3(0.52f, 0.01f, 0.72f), new Color(0.55f, 0.53f, 0.46f));
+            a.AddCycle(null, "forming", Vector3.zero, 0f, FormPeriod, "form", 0, (ph, idx) =>
+            {
+                // 눌린 깊이만큼 어두운 홈 (모서리가 늘어나 얇아지는 것을 색으로 과장)
+                float depth = 0.12f * MachineCycle.Deform01("forming", ph);
+                cup.gameObject.SetActive(depth > 0.002f);
+                cup.localScale = new Vector3(0.52f, depth, 0.72f);
+                cup.localPosition = new Vector3(-0.3f, pouchTop - depth * 0.5f + 0.006f, 0);
+            });
             a.Add(Part(n, PrimitiveType.Cube, new Vector3(0, 1.12f, -1.2f), new Vector3(0.6f, 0.12f, 0.7f), Dark), MotionKind.Stroke, Vector3.forward, 1.1f, 1.2f, "insert");
-            var bar = Part(n, PrimitiveType.Cube, new Vector3(0, 1.8f, 0), new Vector3(1.8f, 0.3f, 0.4f), Warm);
-            a.Add(bar, MotionKind.Stroke, Vector3.down, 0.6f, 1.0f, "seal");
+            var bar = Part(n, PrimitiveType.Cube, new Vector3(0, 1.8f, 0.55f), new Vector3(1.8f, 0.3f, 0.3f), Warm);
+            a.AddCycle(bar, "insert_seal", Vector3.down, 0.6f, SealPeriod, "seal");
+            var stripe = Part(n, PrimitiveType.Cube, new Vector3(0, 1.06f, 0.6f), new Vector3(1.2f, 0.012f, 0.22f), Color.white);
+            var stripeR = stripe.GetComponent<Renderer>();
+            a.AddCycle(null, "insert_seal", Vector3.zero, 0f, SealPeriod, "seal", 0, (ph, idx) =>
+            {
+                // 바가 문 자리만 납작해지고 밝아짐. 실링 온도가 낮으면 덜 밝다
+                float d = MachineCycle.Deform01("insert_seal", ph);
+                stripe.gameObject.SetActive(d > 0f);
+                stripe.localPosition = new Vector3(0, pouchTop + 0.006f, 0.6f);
+                n.SetPartColor(stripeR, Color.Lerp(PouchColor, sealGlow, d));
+            });
             Part(n, PrimitiveType.Cube, new Vector3(0, 1.4f, 0.9f), new Vector3(0.2f, 1.0f, 0.2f), Steel);
             Part(n, PrimitiveType.Cube, new Vector3(0, 1.4f, -0.9f), new Vector3(0.2f, 1.0f, 0.2f), Steel);
             var br = bar.GetComponent<Renderer>();
@@ -707,6 +877,7 @@ namespace BatteryFactory.App
             {
                 a.Rate = v.Rate;
                 n.SetPartColor(br, HeatColor(v.Heat));
+                sealGlow = Color.Lerp(new Color(0.85f, 0.82f, 0.72f), Color.white, v.Heat);
             });
         }
 
@@ -800,11 +971,13 @@ namespace BatteryFactory.App
                     rack.Add(Part(n, PrimitiveType.Cube, new Vector3(-0.65f + c * 0.65f, 0.49f + r * 0.6f, 0), new Vector3(0.5f, 0.12f, 0.8f), PouchColor));
             }
             var moving = rack[7];   // 가운데 선반 오른쪽 셀
+            System.Action<float> setAging = null;
             var home = moving.localPosition;
             var homes = rack.ConvertAll(r => r.localPosition);
             float hotness = 0.5f;
             Pass(n, p =>
             {
+                setAging?.Invoke(p);
                 // 함침(~0.15): 셀이 선반에 들어옴 → 고온(0.15~0.25): 주황으로 데워짐 → 상온(0.25~0.33): 식음
                 float slide = p < 0f ? 1f : WorkpieceTimeline.Phase(p, 0f, 0.12f);
                 float warm = WorkpieceTimeline.Phase(p, 0.15f, 0.22f) - WorkpieceTimeline.Phase(p, 0.25f, 0.32f);
@@ -833,8 +1006,48 @@ namespace BatteryFactory.App
             var days = Part(n, PrimitiveType.Cube, new Vector3(0, 0.22f, -1.06f), new Vector3(1.2f, 0.1f, 0.04f), Green);
             // 디개싱 진공 펌프 + 피스톤, 재실링 바
             Part(n, PrimitiveType.Cylinder, new Vector3(1.6f, 0.5f, 0.4f), new Vector3(0.6f, 0.5f, 0.6f), Steel);
-            a.Add(Part(n, PrimitiveType.Cube, new Vector3(1.6f, 1.1f, 0.4f), new Vector3(0.25f, 0.3f, 0.25f), Accent), MotionKind.Stroke, Vector3.up, 0.3f, 0.6f, "degas");
-            a.Add(Part(n, PrimitiveType.Cube, new Vector3(1.4f, 1.6f, -0.5f), new Vector3(0.5f, 0.15f, 0.6f), Warm), MotionKind.Stroke, Vector3.down, 0.35f, 0.9f, "reseal");
+            // 가스 주머니 (셀 오른쪽): 디개싱 중 부풀었다 쪼그라들고, 트리밍에서 잘려 나간다
+            var pocket = Part(n, PrimitiveType.Cube, new Vector3(1.9f, 1.22f, 0.2f), new Vector3(0.3f, 0.14f, 0.8f), PouchColor);
+            var hole = Part(n, PrimitiveType.Cube, new Vector3(1.9f, 1.3f, 0.2f), new Vector3(0.06f, 0.01f, 0.06f), Dark);
+            var needle = Part(n, PrimitiveType.Cylinder, new Vector3(1.9f, 1.75f, 0.2f), new Vector3(0.05f, 0.25f, 0.05f), Steel);
+            a.AddCycle(needle, "degassing", Vector3.down, 0.38f, DegasPeriod, "degas");
+            var resealBar = Part(n, PrimitiveType.Cube, new Vector3(1.72f, 1.7f, 0.2f), new Vector3(0.1f, 0.15f, 0.9f), Warm);
+            a.AddCycle(resealBar, "degassing", Vector3.down, 0.42f, DegasPeriod, "reseal", 1);
+            var trimKnife = Part(n, PrimitiveType.Cube, new Vector3(1.76f, 1.85f, 0.2f), new Vector3(0.03f, 0.4f, 1.0f), Steel);
+            a.AddCycle(trimKnife, "trimming", Vector3.down, 0.55f, TrimPeriod, "trim");
+            var scraps = ScrapPool.For(n);
+            float agingP = -1f;
+            setAging = v => agingP = v;
+            int lastTrim = int.MinValue;
+            bool Trimming() => agingP >= 0.66f;
+            a.AddCycle(null, "degassing", Vector3.zero, 0f, DegasPeriod, "degas", 0, (ph, idx) =>
+            {
+                if (Trimming()) return;
+                bool on = agingP >= 0.33f;
+                pocket.gameObject.SetActive(on);
+                float pierced = MachineCycle.Deform01("degassing", ph);
+                hole.gameObject.SetActive(on && pierced > 0f && ph < 0.85f);
+                // 바늘이 뚫은 뒤 가스가 빠지며 납작해짐
+                float h = Mathf.Lerp(0.16f, 0.04f, WorkpieceTimeline.Phase(ph, 0.4f, 0.8f));
+                pocket.localScale = new Vector3(0.3f, h, 0.8f);
+                pocket.localPosition = new Vector3(1.9f, 1.15f + h * 0.5f, 0.2f);
+                hole.localPosition = new Vector3(1.9f, 1.15f + h + 0.006f, 0.2f);
+            });
+            a.AddCycle(null, "trimming", Vector3.zero, 0f, TrimPeriod, "trim", 0, (ph, idx) =>
+            {
+                if (!Trimming()) return;
+                hole.gameObject.SetActive(false);
+                float cut = MachineCycle.Deform01("trimming", ph);
+                pocket.gameObject.SetActive(cut < 1f);
+                pocket.localScale = new Vector3(0.3f, 0.04f, 0.8f);
+                pocket.localPosition = new Vector3(1.9f, 1.17f, 0.2f);
+                // 칼이 지나가는 순간 주머니 조각이 잘려 떨어진다
+                if (cut >= 1f && idx != lastTrim)
+                {
+                    lastTrim = idx;
+                    scraps.Spawn(pocket.localPosition, pocket.localScale, PouchColor, new Vector3(0.6f, 0.4f, 0f), new Vector3(0, 0, -160f));
+                }
+            });
             Hook(n, v =>
             {
                 foreach (var m in lamps) m.On = HeatColor(v.Heat);

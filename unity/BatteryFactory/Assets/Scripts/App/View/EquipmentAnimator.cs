@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace BatteryFactory.App
 {
-    public enum MotionKind { Spin, Stroke, Blink, Slide }
+    public enum MotionKind { Spin, Stroke, Blink, Slide, Cycle }
 
     /// <summary>부품 동작 계산. 같은 위상이면 같은 자세가 나오는 순수 함수 (UT-20).</summary>
     public static class MotionMath
@@ -39,6 +39,11 @@ namespace BatteryFactory.App
         public string Stage;
         public Renderer Renderer;
         public Color Off, On;
+
+        /// <summary>Cycle: 사이클 시간표 이름 (MachineCycle) · 도구 번호 · 위상(0~1)과 사이클 번호를 받는 함수.</summary>
+        public string CycleKey;
+        public int Tool;
+        public System.Action<float, int> OnCycle;
 
         public Vector3 BasePos;
         public Quaternion BaseRot;
@@ -82,6 +87,22 @@ namespace BatteryFactory.App
             return m;
         }
 
+        /// <summary>
+        /// 사이클 시간표를 따르는 부품 (docs/design/12_machine_motion.md). t가 null이면 움직이는 부품 없이 onCycle만 부른다.
+        /// amount = 맨 아래까지 이동 거리, period = 한 사이클 초.
+        /// </summary>
+        public Motion AddCycle(Transform t, string key, Vector3 axis, float amount, float period, string stage = null, int tool = 0, System.Action<float, int> onCycle = null)
+        {
+            var m = new Motion
+            {
+                T = t, Kind = MotionKind.Cycle, Axis = axis, Amount = amount, Period = period, Stage = stage,
+                CycleKey = key, Tool = tool, OnCycle = onCycle,
+                BasePos = t != null ? t.localPosition : Vector3.zero, BaseRot = t != null ? t.localRotation : Quaternion.identity,
+            };
+            Motions.Add(m);
+            return m;
+        }
+
         /// <summary>세부 단계 강조 배율: 지금 단계 부품 ×1.8, 다른 단계 부품 ×0.3.</summary>
         public static float StageBoost(string activeStage, string motionStage)
         {
@@ -93,7 +114,7 @@ namespace BatteryFactory.App
         {
             foreach (var m in Motions)
             {
-                if (m.T == null) continue;
+                if (m.T == null && m.Kind != MotionKind.Cycle) continue;
                 m.Phase += dt * Speed * Rate * StageBoost(ActiveStage, m.Stage);
                 Apply(m);
             }
@@ -112,6 +133,15 @@ namespace BatteryFactory.App
                 case MotionKind.Slide:
                     m.T.localPosition = m.BasePos + m.Axis * MotionMath.Slide(m.Phase, m.Amount, m.Period);
                     break;
+                case MotionKind.Cycle:
+                {
+                    float period = Mathf.Max(0.01f, m.Period);
+                    float ph = Mathf.Repeat(m.Phase, period) / period;
+                    int index = Mathf.FloorToInt(m.Phase / period);
+                    if (m.T != null) m.T.localPosition = m.BasePos + m.Axis * (m.Amount * MachineCycle.Tool01(m.CycleKey, ph, m.Tool));
+                    m.OnCycle?.Invoke(ph, index);
+                    break;
+                }
                 case MotionKind.Blink:
                     if (m.Renderer == null) break;
                     if (mpb == null) mpb = new MaterialPropertyBlock();

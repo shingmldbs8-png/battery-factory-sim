@@ -81,14 +81,15 @@ namespace BatteryFactory.App
                 case "tab_weld/gather": C(Ce.Tabs, 1, t); break;
                 case "tab_weld/lead": C(Ce.Weld, 1, t); break;
 
-                case "forming/form": C(Ce.Cup, 1, t); break;
+                // 칼·금형·바가 닿는 순간 변하도록 사이클 시간표를 따른다 (docs/design/12_machine_motion.md)
+                case "forming/form": C(Ce.Cup, 1, MachineCycle.DeformOnce("forming", t)); break;
                 case "insert_seal/insert": C(Ce.Insert, 1, Phase(t, 0f, 0.6f)); C(Ce.Lid, 1, Phase(t, 0.6f, 1f)); break;
                 case "insert_seal/seal": C(Ce.Seal, 1, t); break;
 
                 case "filling/vacuum": C(Ce.Vacuum, 1, t); break;
                 case "filling/inject": C(Ce.Fill, 1, t); break;
                 case "vacuum_seal/evacuate": C(Ce.Evac, 1, t); break;
-                case "vacuum_seal/close": C(Ce.Close, 1, t); break;
+                case "vacuum_seal/close": C(Ce.Close, 1, MachineCycle.DeformOnce("vacuum_seal", t)); break;
                 case "wetting/wet": C(Ce.Wet, 1, t); break;
 
                 case "formation/load": C(Ce.Tray, 1, t); break;
@@ -96,9 +97,15 @@ namespace BatteryFactory.App
 
                 case "hot_aging/hot": C(Ce.Hot, 1, t); C(Ce.Gas, 1, t); break;
                 case "rt_aging/age": C(Ce.Days, 1, t); break;
-                case "degassing/degas": C(Ce.Pierce, 1, Phase(t, 0f, 0.25f)); C(Ce.Gas, 0, Phase(t, 0.25f, 1f)); break;
+                case "degassing/degas":
+                {
+                    float ph = MachineCycle.StagePhase("degassing", "degas", t);
+                    C(Ce.Pierce, 1, t >= 1f ? 1f : MachineCycle.Deform01("degassing", ph));
+                    C(Ce.Gas, 0, t >= 1f ? 1f : Phase(ph, 0.4f, 0.8f));
+                    break;
+                }
                 case "degassing/reseal": C(Ce.Reseal, 1, t); break;
-                case "trimming/trim": C(Ce.Trim, 1, Phase(t, 0.15f, 1f)); break;
+                case "trimming/trim": C(Ce.Trim, 1, t >= 1f ? 1f : Phase(MachineCycle.StagePhase("trimming", "trim", t), 0.38f, 0.7f)); break;
                 case "trimming/edge": C(Ce.Edge, 1, t); break;
 
                 case "cycling/discharge": C(Ce.Charge, 0.05f, t); C(Ce.Measure, 1, t); break;
