@@ -1,0 +1,4 @@
+# 이진 파일: 줄바꿈 변환 금지
+*.hdr binary
+*.fbx binary
+*.png binary

@@ -19,7 +19,10 @@ public static class BuildTool
     [MenuItem("BatteryFactory/Windows 빌드")]
     public static void BuildWindows()
     {
-        Build("Windows", BuildTarget.StandaloneWindows64, WindowsDir + "/BatteryFactory.exe");
+        // -buildDir <폴더>를 주면 평소 배포 폴더를 건드리지 않고 다른 곳에 만든다 (전후 비교용)
+        var args = System.Environment.GetCommandLineArgs();
+        int i = System.Array.IndexOf(args, "-buildDir");
+        Build("Windows", BuildTarget.StandaloneWindows64, (i >= 0 ? args[i + 1] : WindowsDir) + "/BatteryFactory.exe");
     }
 
     /// <summary>태블릿·폰에 직접 설치하는 APK. 빌드할 때마다 버전 코드를 1 올려 설치된 앱 위에 업데이트되게 한다.</summary>

@@ -224,6 +224,7 @@ namespace BatteryFactory.App
         {
             ReleaseTarget();
             foreach (var m in new[] { upper, lower, bagUp, bagLow, fUp, fLow }) m?.Dispose();
+            DisposePress();
         }
 
         static string GroupOf(string stepId)
@@ -251,6 +252,7 @@ namespace BatteryFactory.App
             if (shownGroup == group) return false;
             foreach (var kv in groups) kv.Value.gameObject.SetActive(kv.Key == group);
             shownGroup = group;
+            StageLook.Apply(cam, group == "rs");
             return true;
         }
 
