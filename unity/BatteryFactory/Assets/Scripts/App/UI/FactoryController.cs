@@ -885,9 +885,11 @@ namespace BatteryFactory.App
         {
             var panel = doc?.rootVisualElement?.panel;
             if (panel == null) return;
+            takenLabels.Clear();
             foreach (var kv in nodeLabels)
             {
                 var p = WorldToPanel(panel, kv.Key.LabelAnchor, out bool visible);
+                if (visible) p.y -= LiftOverTaken(kv.Value.name, p);
                 Place(kv.Value.name, p, visible, 0f);
                 // 미리보기 상자는 이름표 바로 위에 (이름을 가리지 않게)
                 float nameH = float.IsNaN(kv.Value.name.resolvedStyle.height) ? 24f : kv.Value.name.resolvedStyle.height;
@@ -926,6 +928,30 @@ namespace BatteryFactory.App
             var s = camComp.WorldToScreenPoint(world);
             visible = s.z > 0;
             return UiKit.ScreenToPanel(panel, new Vector2(s.x, s.y));
+        }
+
+        readonly List<Rect> takenLabels = new List<Rect>();
+
+        /// <summary>설비가 가까이 있으면 이름표가 겹친다. 먼저 놓인 이름표 위로 올릴 높이를 돌려준다.</summary>
+        float LiftOverTaken(VisualElement e, Vector2 p)
+        {
+            float w = e.resolvedStyle.width, h = e.resolvedStyle.height, lift = 0f;
+            if (float.IsNaN(w) || float.IsNaN(h)) return 0f;
+            var r = new Rect(p.x - w * 0.5f, p.y - h, w, h);
+            for (int guard = 0; guard < 4; guard++)
+            {
+                bool hit = false;
+                foreach (var q in takenLabels)
+                {
+                    if (!q.Overlaps(r)) continue;
+                    lift += r.yMax - q.yMin + 2f;
+                    r.y = q.yMin - h - 2f;
+                    hit = true;
+                }
+                if (!hit) break;
+            }
+            takenLabels.Add(r);
+            return lift;
         }
 
         static void Place(VisualElement e, Vector2 p, bool visible, float dy)

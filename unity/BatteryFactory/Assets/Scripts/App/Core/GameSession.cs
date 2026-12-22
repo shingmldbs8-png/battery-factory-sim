@@ -147,9 +147,16 @@ namespace BatteryFactory.App
         /// <summary>제작 보기 방식 (전체 흐름·따라가기·상세).</summary>
         public static ViewMode ViewMode
         {
-            get => (ViewMode)PlayerPrefs.GetInt("bf.viewmode", (int)BatteryFactory.App.ViewMode.Follow);
-            set { PlayerPrefs.SetInt("bf.viewmode", (int)value); PlayerPrefs.Save(); }
+            get => viewMode ?? (ViewMode)PlayerPrefs.GetInt("bf.viewmode", (int)BatteryFactory.App.ViewMode.Follow);
+            set
+            {
+                if (!Persist) { viewMode = value; return; }   // 점검 중에는 사용자의 선택을 덮어쓰지 않는다
+                viewMode = null;
+                PlayerPrefs.SetInt("bf.viewmode", (int)value);
+                PlayerPrefs.Save();
+            }
         }
+        static ViewMode? viewMode;
 
         /// <summary>공정 상세 보기에서 짧게 지나갈 공정 (조건 패널의 체크를 끈 것). 기본은 비어 있음 = 모든 공정을 자세히.</summary>
         public static readonly HashSet<string> BriefSteps = new HashSet<string>();

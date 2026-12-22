@@ -195,7 +195,8 @@ namespace BatteryFactory.App
             idle = 10f;
             closeBtn.text = afterBuild ? "결과 보기 »" : "닫기";
             note.text = !w.IsCylinder ? PouchNote : w.Tabless ? TablessNote : TabNote;
-            title.text = $"완성된 셀 · {(w.IsCylinder ? w.CanSize + " · " : "")}{UiText.CathodeName(GameSession.LastResultRequest?.CathodeMaterial)} 양극";
+            string cathode = UiText.CathodeName(GameSession.LastResultRequest?.CathodeMaterial);
+            title.text = w.IsCylinder ? $"완성된 {w.CanSize} · {cathode}" : $"완성된 셀 · {cathode} 양극";
             table.Clear();
             foreach (var (label, m) in SpecRows(r))
             {

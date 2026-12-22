@@ -199,11 +199,13 @@ namespace BatteryFactory.App
                 if (bad == "can_crack") Labels.Add(("홈이 갈라질 위험 (경향)", new Vector3(D * 0.5f, H * 0.38f, 0)));
             }
 
-            float radius = Mathf.Max((high - low) * 0.5f + 0.12f, D * 0.5f + 0.2f);
+            float radius = new Vector2((high - low) * 0.5f, D * 0.5f).magnitude + 0.12f;   // 굵은 셀은 기울이면 대각선만큼 커 보인다
             float fit = radius / Mathf.Sin(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * 1.08f / Mathf.Min(1f, cam.aspect * 1.4f);
             var rot = Quaternion.Euler(Mathf.Clamp(pitch, -80f, 85f), 0, 0);
             cam.transform.localRotation = rot;
-            cam.transform.localPosition = -(rot * Vector3.forward) * (fit / Mathf.Clamp(zoom, 0.6f, 2.5f));
+            float away = fit / Mathf.Clamp(zoom, 0.6f, 2.5f);
+            float shift = cam.aspect > 0.9f ? 0.11f * 2f * away * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * cam.aspect : 0f;   // 왼쪽 사양표를 피해 오른쪽으로
+            cam.transform.localPosition = -(rot * Vector3.forward) * away - Vector3.right * shift;
         }
 
         void DisposeCylinder()

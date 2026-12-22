@@ -1,12 +1,16 @@
 // 화면 점검 도구 (docs/design/13_visual_pilot.md ST-80~83). 명령줄에 -bench <폴더>를 줬을 때만 켜진다.
 //   BatteryFactory.exe -screen-fullscreen 0 -screen-width 1600 -screen-height 1000 -bench C:/tmp/out [-benchsec 30] [-benchshots]
 // 슬리팅 작동 과정 보기의 평균 fps를 bench.txt에 적고, -benchshots면 주요 화면을 모두 PNG로 남긴다.
+//   [-benchsize 4680]  원통형 규격으로 점검한다 (없으면 파우치)
+//   [-benchstep cyl_wind]  평균 fps를 측정할 공정 (없으면 슬리팅)
+//   [-benchplay]  [제작]을 눌러 공정 상세를 4배속으로 끝까지 재생하고 결과·비교 화면을 찍는다 (14_cylindrical.md ST-90·91)
 // 저장(이어하기)은 건드리지 않는다.
 using System;
 using System.Collections;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using BatteryFactory.Sim;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -16,7 +20,8 @@ namespace BatteryFactory.App
     {
         string dir;
         float seconds = 30f;
-        bool shots;
+        bool shots, play;
+        string size, step;
         int errors;
         readonly StringBuilder report = new StringBuilder();
 
@@ -31,8 +36,16 @@ namespace BatteryFactory.App
             var b = go.AddComponent<ScreenBench>();
             b.dir = args[i + 1];
             b.shots = Array.IndexOf(args, "-benchshots") >= 0;
-            int s = Array.IndexOf(args, "-benchsec");
-            if (s >= 0 && s + 1 < args.Length) float.TryParse(args[s + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out b.seconds);
+            b.play = Array.IndexOf(args, "-benchplay") >= 0;
+            string After(string key)
+            {
+                int k = Array.IndexOf(args, key);
+                return k >= 0 && k + 1 < args.Length ? args[k + 1] : null;
+            }
+            b.size = After("-benchsize");
+            b.step = After("-benchstep");
+            GameSession.Persist = false;
+            if (After("-benchsec") is string sec) float.TryParse(sec, NumberStyles.Float, CultureInfo.InvariantCulture, out b.seconds);
         }
 
         void OnEnable() => Application.logMessageReceived += OnLog;
@@ -50,6 +63,20 @@ namespace BatteryFactory.App
             Directory.CreateDirectory(dir);
             yield return new WaitForSecondsRealtime(1.5f);
             if (shots) yield return Shot("00_menu");
+            if (GameSession.HasSave)
+            {
+                // 저장된 조건이 새 버전에서도 열리고 계산되는지 (읽기만 한다)
+                bool ok = GameSession.Load();
+                var r = GameSession.Backend.Simulate(GameSession.Clone(GameSession.Request)).Result;
+                report.AppendLine($"저장 데이터: {(ok ? "열림" : "실패")}, {GameSession.CellType} {GameSession.Request.StackingMethod}, 용량 {r.Performance.Get("capacity_ah")?.Value:F2} Ah");
+                GameSession.NewGame(Levels.Intermediate, "pouch");
+            }
+            if (size != null)
+            {
+                GameSession.NewGame(Levels.Intermediate, "cylindrical");
+                GameSession.SetStacking(size.StartsWith("46") ? "winding_tabless" : "winding");
+                GameSession.SetCanSize(size);
+            }
             SceneManager.LoadScene(FactoryController.SceneName);
             yield return null;
             yield return new WaitForSecondsRealtime(2f);
@@ -76,7 +103,8 @@ namespace BatteryFactory.App
                 yield return new WaitForSecondsRealtime(2.5f);
                 yield return Shot("40_sei");
             }
-            string slit = ProcessCatalog.Keys().Find(k => DetailCatalog.KindOf(k) == "slit");
+            if (play) yield return PlayAll(f);
+            string slit = step ?? ProcessCatalog.Keys().Find(k => DetailCatalog.KindOf(k) == "slit");
             f.WatchStep(slit);
             f.Director.Paused = false;
             QualitySettings.vSyncCount = 0;
@@ -110,6 +138,44 @@ namespace BatteryFactory.App
                 + $"{SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsDeviceType}, 색 공간 {QualitySettings.activeColorSpace}\n오류 {errors}개\n");
             File.WriteAllText(Path.Combine(dir, "bench.txt"), report.ToString());
             Application.Quit();
+        }
+
+        /// <summary>제작을 처음부터 끝까지 재생한다. 끝나면 완성품, 결과, 파우치와의 비교 화면을 찍는다.</summary>
+        IEnumerator PlayAll(FactoryController f)
+        {
+            GameSession.ViewMode = ViewMode.Detail;
+            f.Build();
+            float limit = Time.realtimeSinceStartup + 10f;
+            while (!f.Producing && Time.realtimeSinceStartup < limit) yield return null;
+            var d = f.Director;
+            d.SetSpeed(4f);
+            int frames = 0, last = d.Index;
+            float t0 = Time.realtimeSinceStartup, worst = 0f;
+            var seen = new System.Collections.Generic.HashSet<int> { last };
+            limit = t0 + 150f;
+            while (f.Producing && Time.realtimeSinceStartup < limit)
+            {
+                yield return null;
+                frames++;
+                worst = Mathf.Max(worst, Time.unscaledDeltaTime);
+                if (d.Index >= 0 && d.Index < d.Segments.Count) seen.Add(d.Index);
+            }
+            float sec = Time.realtimeSinceStartup - t0;
+            report.AppendLine($"전체 재생 {size ?? "파우치"}: {(f.Producing ? "시간 초과" : "완주")}, 단계 {seen.Count}/{d.Segments.Count}, {sec:F0}초, 평균 {frames / sec:F1} fps, 가장 느린 프레임 {worst * 1000f:F0} ms, 오류 {errors}개");
+            yield return new WaitForSecondsRealtime(2f);
+            yield return Shot("50_built");
+            f.CloseFinished(true);
+            yield return new WaitForSecondsRealtime(1f);
+            yield return Shot("51_result");
+            GameSession.PinnedA = new SimulateRequest { CellType = "pouch", Level = GameSession.Level, StackingMethod = ProcessCatalog.MethodsOf("pouch")[0] };
+            f.ShowTab("compare");
+            yield return new WaitForSecondsRealtime(1.5f);
+            yield return Shot("52_compare_pouch");
+            GameSession.PinnedA = new SimulateRequest { CellType = "cylindrical", Level = GameSession.Level, StackingMethod = "winding" };
+            f.ShowTab("compare");
+            yield return new WaitForSecondsRealtime(1.5f);
+            yield return Shot("53_compare_21700");
+            GameSession.PinnedA = null;
         }
 
         /// <summary>핵심 단계(가운데)까지 넘겨 진행률이 at이 되면 멈춘다. 전후 비교가 되게 늘 같은 순간에 찍는다.</summary>

@@ -132,7 +132,7 @@ namespace BatteryFactory.App
                 case ("cyl_bottom", "weld"):
                 case ("cyl_terminal", "weld"): return $"접합 저항 {w.WeldRel:0.00}배 (추천 용접 = 1)";
                 case ("cyl_notch", "notch"): return $"노칭 구간 {s[Cy.Notch] * w.NotchShare * 100f:0} / {w.NotchShare * 100f:0} %";
-                case ("cyl_wind", "wind"): return $"감은 수 {TurnsAt(w, CylinderPath.Feed(s[Cy.Wind], w.SpeedPct)):0.0} / {w.Turns:0.0}바퀴 (그림은 실제보다 적게 감았어요)";
+                case ("cyl_wind", "wind"): return $"감은 수 {TurnsAt(w, CylinderPath.Feed(s[Cy.Wind], w.SpeedPct)):0.0} / {w.Turns:0.0}바퀴";
                 case ("cyl_wind", "finish"):
                 case ("cyl_move", "scan"): return $"젤리롤 지름 {w.RollMm:0.0} mm";
                 case ("cyl_insert", "insert"): return $"캔 {w.DiaMm:0} × {w.HeightMm:0} mm";
