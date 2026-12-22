@@ -60,15 +60,16 @@ namespace BatteryFactory.App
             public CanShape Shape { get; private set; }
             public float Scale { get; private set; }
 
-            public CanView(Transform parent, string name)
+            /// <param name="rollSides">층의 둘레 칸 수. 옆에 놓이는 셀은 적게 해서 삼각형을 줄인다.</param>
+            public CanView(Transform parent, string name, int rollSides = 40)
             {
                 T = new GameObject(name).transform;
                 T.SetParent(parent, false);
                 rollRoot = new GameObject("젤리롤").transform;
                 rollRoot.SetParent(T, false);
-                cathode = new BandMesh(rollRoot, "양극 층", Solid, Turns, false);
-                anode = new BandMesh(rollRoot, "음극 층", Solid, Turns, true);
-                separator = new BandMesh(rollRoot, "분리막 층", Solid, Turns * 2, true);
+                cathode = new BandMesh(rollRoot, "양극 층", Solid, Turns, false, rollSides);
+                anode = new BandMesh(rollRoot, "음극 층", Solid, Turns, true, rollSides);
+                separator = new BandMesh(rollRoot, "분리막 층", Solid, Turns * 2, true, rollSides);
                 discTop = new LatheMesh(rollRoot, "위 집전판", Solid, 2);
                 discLow = new LatheMesh(rollRoot, "아래 집전판", Solid, 2);
                 tabTop = Box(rollRoot, Alu, 0.7f, 0.4f);
@@ -88,12 +89,10 @@ namespace BatteryFactory.App
 
             public bool On { set { if (T.gameObject.activeSelf != value) T.gameObject.SetActive(value); } }
 
-            static int Key(params float[] v)
-            {
-                int h = 17;
-                foreach (float x in v) h = unchecked(h * 486187739 + Mathf.RoundToInt(x * 1000f));
-                return h;
-            }
+            // 매 프레임 부르므로 배열을 만들지 않게 인자를 하나씩 받는다.
+            static int Key(float a, float b, float c, float d, float e, float f = 0, float g = 0, float h = 0) =>
+                Mix(Mix(Mix(Mix(Mix(Mix(Mix(Mix(17, a), b), c), d), e), f), g), h);
+            static int Mix(int key, float x) => unchecked(key * 486187739 + Mathf.RoundToInt(x * 1000f));
 
             public void Draw(WorkpieceSpec w, in CanLook k, float scale)
             {
