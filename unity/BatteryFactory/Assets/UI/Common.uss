@@ -2,7 +2,7 @@
    버튼·슬라이더 최소 44px (터치 대비, docs/design/05_platform.md 5.2) */
 
 :root {
-    --bg: rgba(22, 25, 31, 0.94);
+    --bg: rgba(22, 25, 31, 0.99);
     --bg2: rgb(34, 38, 46);
     --bg3: rgb(48, 54, 64);
     --line: rgb(66, 74, 88);
@@ -99,7 +99,7 @@
 .hint {
     margin: 12px;
     padding: 6px 12px;
-    background-color: rgba(22, 25, 31, 0.70);
+    background-color: rgba(22, 25, 31, 0.87);
     border-radius: 8px;
     color: rgb(220, 226, 236);
     font-size: 16px;
@@ -131,7 +131,7 @@
     font-size: 15px;
     padding: 3px 8px;
     border-radius: 6px;
-    background-color: rgba(22, 25, 31, 0.82);
+    background-color: rgba(22, 25, 31, 0.95);
     color: var(--text);
     border-width: 1px;
     border-color: rgba(255, 255, 255, 0.10);
@@ -262,10 +262,10 @@
 
 /* ── 제작 과정 보기 (07_production_view) ── */
 .line-view { position: relative; }
-.view-bar { align-self: flex-start; margin-top: 6px; flex-direction: row; align-items: center; background-color: rgba(22, 25, 31, 0.80); border-radius: 8px; padding: 4px 8px; }
+.view-bar { align-self: flex-start; margin-top: 6px; flex-direction: row; align-items: center; background-color: rgba(22, 25, 31, 0.94); border-radius: 8px; padding: 4px 8px; }
 .view-bar-label { color: rgb(200, 208, 220); font-size: 15px; margin-right: 6px; }
 .btn-showall { margin-left: 10px; }
-.prod-hud { position: absolute; left: 10px; right: 10px; bottom: 10px; background-color: rgba(18, 20, 25, 0.92); border-radius: 10px; padding: 10px 14px; border-width: 1px; border-color: rgb(60, 66, 78); }
+.prod-hud { position: absolute; left: 10px; right: 10px; bottom: 10px; background-color: rgba(18, 20, 25, 0.99); border-radius: 10px; padding: 10px 14px; border-width: 1px; border-color: rgb(60, 66, 78); }
 .prod-top { flex-direction: row; align-items: center; }
 .prod-counter { color: rgb(130, 185, 250); font-size: 16px; margin-right: 10px; -unity-font-style: bold; }
 .prod-title { color: rgb(240, 244, 250); font-size: 22px; -unity-font-style: bold; }
@@ -307,18 +307,18 @@
 .work-panel { position: absolute; right: 10px; top: 10px; border-radius: 10px; border-width: 1px; border-color: rgb(80, 90, 105); overflow: hidden; background-color: rgb(43, 51, 64); }
 .work-image { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; }
 .work-image-fill { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
-.work-head { flex-direction: row; align-items: center; background-color: rgba(18, 20, 25, 0.72); padding: 6px 12px; flex-wrap: wrap; }
+.work-head { flex-direction: row; align-items: center; background-color: rgba(18, 20, 25, 0.89); padding: 6px 12px; flex-wrap: wrap; }
 .work-tag { color: rgb(130, 185, 250); font-size: 15px; -unity-font-style: bold; margin-right: 10px; }
 .work-name { color: rgb(240, 244, 250); font-size: 21px; -unity-font-style: bold; }
-.work-readout { position: absolute; left: 12px; bottom: 10px; background-color: rgba(18, 20, 25, 0.78); border-radius: 8px; padding: 6px 12px; color: rgb(255, 224, 140); font-size: 22px; -unity-font-style: bold; }
+.work-readout { position: absolute; left: 12px; bottom: 10px; background-color: rgba(18, 20, 25, 0.92); border-radius: 8px; padding: 6px 12px; color: rgb(255, 224, 140); font-size: 22px; -unity-font-style: bold; }
 .work-label { position: absolute; font-size: 15px; padding: 2px 8px; border-radius: 6px; background-color: rgba(245, 247, 250, 0.90); color: rgb(28, 32, 40); white-space: nowrap; }
 .finished { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background-color: rgb(43, 51, 64); }
-.finished-card { position: absolute; left: 14px; top: 14px; width: 380px; background-color: rgba(18, 20, 25, 0.84); border-radius: 10px; padding: 12px 16px; border-width: 1px; border-color: rgb(60, 66, 78); }
+.finished-card { position: absolute; left: 14px; top: 14px; width: 380px; background-color: rgba(18, 20, 25, 0.96); border-radius: 10px; padding: 12px 16px; border-width: 1px; border-color: rgb(60, 66, 78); }
 .finished-title { color: rgb(255, 224, 140); font-size: 26px; -unity-font-style: bold; margin-bottom: 6px; }
 .finished-row { flex-direction: row; align-items: center; min-height: 32px; border-bottom-width: 1px; border-color: rgba(255, 255, 255, 0.07); }
 .finished-label { flex-grow: 1; color: rgb(190, 198, 210); font-size: 16px; }
 .finished-value { color: rgb(240, 244, 250); font-size: 18px; -unity-font-style: bold; }
-.finished-bar { position: absolute; left: 10px; right: 10px; bottom: 10px; flex-direction: row; align-items: center; background-color: rgba(18, 20, 25, 0.84); border-radius: 10px; padding: 6px 10px; }
+.finished-bar { position: absolute; left: 10px; right: 10px; bottom: 10px; flex-direction: row; align-items: center; background-color: rgba(18, 20, 25, 0.96); border-radius: 10px; padding: 6px 10px; }
 .finished-hint { color: rgb(170, 178, 190); font-size: 15px; margin-left: 10px; }
 .btn-finished { align-self: flex-start; margin: 4px 0 8px 0; }
 .portrait .finished-card { width: 260px; }
@@ -326,7 +326,7 @@
 
 /* ── 공정 구분 (10_process_map) ── */
 .line-head { position: absolute; left: 12px; right: 12px; top: 10px; align-items: flex-start; }
-.zone-bar { background-color: rgba(22, 25, 31, 0.86); border-radius: 10px; padding: 6px 8px; }
+.zone-bar { background-color: rgba(22, 25, 31, 0.96); border-radius: 10px; padding: 6px 8px; }
 .zone-top { flex-direction: row; align-items: center; }
 .zone-top .seg { flex-wrap: nowrap; }
 .zone-top .seg-btn { white-space: nowrap; }
@@ -350,7 +350,7 @@
 .ba-pics { flex-direction: row; align-items: center; }
 .ba-pic { flex-grow: 1; flex-shrink: 1; flex-basis: 0; height: 220px; border-radius: 8px; overflow: hidden; background-color: rgb(43, 51, 64); }
 .ba-img { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
-.ba-tag { position: absolute; left: 6px; top: 6px; padding: 2px 10px; border-radius: 6px; font-size: 16px; -unity-font-style: bold; background-color: rgba(18, 20, 25, 0.78); color: rgb(255, 224, 140); }
+.ba-tag { position: absolute; left: 6px; top: 6px; padding: 2px 10px; border-radius: 6px; font-size: 16px; -unity-font-style: bold; background-color: rgba(18, 20, 25, 0.92); color: rgb(255, 224, 140); }
 .ba-arrow { width: 30px; font-size: 24px; -unity-text-align: middle-center; color: rgb(255, 224, 140); }
 .ba-rows { margin-top: 4px; }
 .ba-row { flex-direction: row; align-items: center; min-height: 28px; }
