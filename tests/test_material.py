@@ -193,14 +193,15 @@ def test_it24_golden_has_lfp_cases():
 # ---------- ST-18 추천 세트 × 재료 × 적층 ----------
 
 @needs_lfp
-@pytest.mark.parametrize("preset", PRESETS, ids=lambda p: p["id"])
+@pytest.mark.parametrize("preset,method", [pytest.param(p, m, id=f"{p['id']}-{m}") for p in PRESETS
+                                           for m in CHAINS[p["request"]["cell_type"]]])
 @pytest.mark.parametrize("cathode", list(CATHODES))
-@pytest.mark.parametrize("method", METHODS)
-def test_st18_presets(preset, cathode, method):
+def test_st18_presets(preset, method, cathode):
     r = preset_request(preset, cathode)
     conds = {k: v for k, v in r["conditions"].items() if k not in ("lami_stack", "azs")}
     out = run_full({**r, "stacking_method": method, "conditions": conds})
-    assert out["flat"]["perf.capacity_ah"] > 5
+    # 원통형은 규격이 작아 용량이 작다 (LFP 21700 고출력형이 가장 작음)
+    assert out["flat"]["perf.capacity_ah"] > (5 if r["cell_type"] == "pouch" else 1)
     assert out["state"].cathode_material == cathode and out["state"].stacking_method == method
 
 

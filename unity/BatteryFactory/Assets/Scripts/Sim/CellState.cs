@@ -9,6 +9,9 @@ namespace BatteryFactory.Sim
         public string CellType = "pouch";
         public string StackingMethod = "lami_stack";
         public string CathodeMaterial = Consts.DefaultCathode;
+        /// <summary>원통형 규격 (18650 …). 파우치는 null.</summary>
+        public string CanSize;
+        public bool IsCylinder => CellType == "cylindrical";
         public readonly Dictionary<string, Dictionary<string, double>> Electrodes = new Dictionary<string, Dictionary<string, double>>
         {
             { "cathode", new Dictionary<string, double>() },

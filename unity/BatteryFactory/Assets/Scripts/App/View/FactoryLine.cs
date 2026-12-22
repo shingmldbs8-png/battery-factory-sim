@@ -1,11 +1,12 @@
-// 파우치 공장 라인: 양극 라인(위)·음극 라인(아래) → 조립 → 활성화 순으로 설비를 기본 도형으로 배치한다.
+// 공장 라인: 양극 라인(위)·음극 라인(아래) → 조립 → 활성화 순으로 설비를 기본 도형으로 배치한다.
+// 이 파일은 전극 라인과 파우치 조립·활성화, 원통형 조립·활성화는 FactoryLine.Cylinder.cs.
 // 나중에 Blender 모델로 바꿀 때는 Build*() 함수만 프리팹 생성으로 바꾸면 된다.
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace BatteryFactory.App
 {
-    public sealed class FactoryLine : MonoBehaviour
+    public sealed partial class FactoryLine : MonoBehaviour
     {
         /// <summary>라인 전체를 45° 돌려 로컬 x = 화면 오른쪽, 로컬 z = 화면 안쪽(위)으로 맞춘다.</summary>
         public const float LineYaw = 45f;
@@ -102,6 +103,13 @@ namespace BatteryFactory.App
                     foil, 4, 1.2f, true);
             }
 
+            if (ProcessCatalog.IsCylinder(stackingMethod)) BuildCylinderLine(stackingMethod);
+            else BuildPouchLine(stackingMethod);
+            foreach (var n in Nodes) n.BuildCollider();
+        }
+
+        void BuildPouchLine(string stackingMethod)
+        {
             // 조립 1: 노칭 → 적층 → 탭 용접 → 포밍·1차 실링
             Notcher("nd", "노칭기·진공건조", new Vector3(4.5f, 0, 0f));
             Stacker(stackingMethod, stackingMethod == "azs" ? "Z폴딩 스태커" : stackingMethod == "stack_fold" ? "라미·폴딩기" : "라미·스태커",
@@ -125,8 +133,6 @@ namespace BatteryFactory.App
             Conveyor(new[] { new Vector3(8.5f, 0, ActivationZ), new Vector3(7.2f, 0, ActivationZ) }, PouchColor, 2, 1f, false);
             Conveyor(new[] { new Vector3(3.8f, 0, ActivationZ), new Vector3(1.9f, 0, ActivationZ) }, PouchColor, 2, 1f, false);
             Conveyor(new[] { new Vector3(-0.7f, 0, ActivationZ), new Vector3(-3.0f, 0, ActivationZ) }, PouchColor, 2, 1f, false);
-
-            foreach (var n in Nodes) n.BuildCollider();
         }
 
         static readonly Color PouchColor = new Color(0.75f, 0.72f, 0.62f);
@@ -189,6 +195,15 @@ namespace BatteryFactory.App
         {
             switch (DetailCatalog.KindOf(key))
             {
+                case "cyl_wind": return (0f, 0.65f);
+                case "cyl_move": return (0.65f, 1f);
+                case "cyl_insert": return (0f, 0.6f);
+                case "cyl_bottom":
+                case "cyl_terminal": return (0.6f, 1f);
+                case "cyl_bead":
+                case "cyl_crimp": return (0f, 0.5f);
+                case "cyl_crimp_hole":
+                case "cyl_sleeve": return (0.5f, 1f);
                 case "press": return (0f, 0.5f);
                 case "slit": return (0.5f, 1f);
                 case "notching": return (0f, 0.7f);
@@ -1059,7 +1074,7 @@ namespace BatteryFactory.App
         }
 
         /// <summary>바닥 컨베이어 + 그 위를 움직이는 시트(전극)나 셀.</summary>
-        void Conveyor(Vector3[] localPath, Color itemColor, int count, float speed, bool sheet)
+        void Conveyor(Vector3[] localPath, Color itemColor, int count, float speed, bool sheet, bool round = false)
         {
             var path = new Vector3[localPath.Length];
             for (int i = 0; i < localPath.Length; i++) path[i] = localPath[i];
@@ -1079,7 +1094,7 @@ namespace BatteryFactory.App
             }
             var mover = new GameObject("이동 물체").AddComponent<ItemMover>();
             mover.transform.SetParent(root, false);
-            mover.Init(path, itemColor, count, speed, sheet);
+            mover.Init(path, itemColor, count, speed, sheet, round);
             movers.Add(mover);
         }
     }

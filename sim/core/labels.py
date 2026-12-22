@@ -26,6 +26,17 @@ OUTPUT_LABELS = {
     "n_layers": "양극 적층 수",
     "overhang_margin_mm": "오버행 마진",
     "adhesion_idx": "전극-분리막 접착력 지수",
+    # 와인딩 (원통형)
+    "cathode_length_mm": "양극 길이",
+    "anode_length_mm": "음극 길이",
+    "cathode_height_mm": "양극 높이",
+    "n_turns": "감은 수",
+    "roll_diameter_mm": "젤리롤 지름",
+    "foil_resistance_mohm": "호일 저항",
+    # 캔 조립 (원통형)
+    "cell_diameter_mm": "셀 지름",
+    "cell_height_mm": "셀 높이",
+    "bead_hold_idx": "비딩 고정 지수",
     # 탭 용접
     "weld_area_idx": "용접 면적 지수",
     "weld_resistance_rel": "접합 저항 (추천 용접 대비)",
@@ -47,6 +58,7 @@ OUTPUT_LABELS = {
     "wetting_final_idx": "최종 함침도",
     "ocv_screen_idx": "OCV 불량 선별 신뢰도",
     "residual_gas_idx": "디개싱 후 잔류 가스 지수",
+    "can_gas_idx": "캔 속 가스 지수",
     "aging_capacity_factor_pct": "에이징 후 용량 보정",
     # 충방전·그레이딩·품질검사
     "measured_capacity_ah": "측정 용량 (0.2C)",

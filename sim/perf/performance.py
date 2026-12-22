@@ -132,6 +132,8 @@ def evaluate(design: CellDesign, state: CellState, mode: str = "table") -> dict:
 
     weld = state.assembly.get("weld_factor", 1.0)  # 탭 용접 저항 배율 (trend)
     dcir *= weld
+    foil = state.assembly.get("foil_resistance_mohm", 0.0)  # 원통형: 전류가 호일을 따라 나가는 저항
+    dcir += foil
 
     plating = max((r.score for r in state.merged_risks() if r.id == "lithium_plating"), default=0.0)
     k = life_k(state, plating)
@@ -149,11 +151,12 @@ def evaluate(design: CellDesign, state: CellState, mode: str = "table") -> dict:
         "wh_per_kg": Metric(round(energy02 / (design.cell_mass_g / 1000.0), 2), "Wh/kg", "medium",
                             s_perf + S_DESIGN, "셀 무게는 부품 구성표로 추정"),
         "wh_per_l": Metric(round(energy02 / (design.cell_volume_cm3 / 1000.0), 2), "Wh/L", "medium",
-                           s_perf + S_DESIGN, "실링부 포함 외형 부피 기준"),
+                           s_perf + S_DESIGN, "원통 외형 부피 기준" if state.cell_type == "cylindrical" else "실링부 포함 외형 부피 기준"),
         "ice_pct": Metric(round(ice * 100.0, 2), "%", "trend", S_SEI),
         "retention_2c_pct": Metric(round(retention, 3), "%", conf, s_perf, "2C 용량 / 0.2C 용량"),
-        "dcir_mohm": Metric(round(float(dcir), 4), "mΩ", "medium" if weld == 1.0 else "trend", s_perf,
-                             "0.2C·1C 초기 전압 차로 추정" + ("" if weld == 1.0 else ", 탭 용접 경향식 반영")),
+        "dcir_mohm": Metric(round(float(dcir), 4), "mΩ", "medium" if weld == 1.0 and foil == 0.0 else "trend", s_perf,
+                             "0.2C·1C 초기 전압 차로 추정" + ("" if weld == 1.0 else ", 탭 용접 경향식 반영")
+                             + ("" if foil == 0.0 else ", 호일 저항 더함. 방전 곡선에는 넣지 않음")),
         "cycle_life_80": Metric(round(cycles80, 0), "cycles", "trend", s_life, "SEI √t 성장 경험식"),
         "rate_table": rate_table,
         "curves": curves,

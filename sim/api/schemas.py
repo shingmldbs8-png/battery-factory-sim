@@ -13,7 +13,7 @@ Direction = Literal["up", "down", "flat"]
 class SimulateRequest(BaseModel):
     cell_type: str = "pouch"
     level: Level = "intermediate"
-    stacking_method: str = "lami_stack"
+    stacking_method: str | None = None  # 없으면 형식의 첫 방식 (pouch lami_stack, cylindrical winding)
     cathode_material: str = "nmc811"
     conditions: dict[str, dict[str, Any]] = Field(default_factory=dict)
 

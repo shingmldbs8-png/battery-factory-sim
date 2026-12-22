@@ -126,7 +126,10 @@ namespace BatteryFactory.App
         public float Explode => explode;
         public float Yaw => yaw;
 
-        readonly Label title;
+        readonly Label title, note;
+        const string PouchNote = "양극 탭과 음극 탭이 서로 반대쪽 끝으로 나와요. 가로·세로·두께는 실제 비율이고, 표의 가로는 양옆 실링을 접기 전 값이에요. 분해하면 층을 줄여서 사이를 벌려 보여줘요.";
+        const string TabNote = "위쪽 캡이 ＋, 캔이 －예요. 지름과 높이는 실제 비율이고, 홈과 말린 끝은 잘 보이게 그렸어요. 분해하면 젤리롤을 실제보다 적게 감은 모습으로 꺼내 보여줘요.";
+        const string TablessNote = "바닥 가운데 단자가 ＋, 캡과 캔이 －예요. 지름과 높이는 실제 비율이고, 홈과 말린 끝은 잘 보이게 그렸어요. 분해하면 젤리롤을 실제보다 적게 감은 모습으로 꺼내 보여줘요.";
 
         public FinishedCellPanel()
         {
@@ -141,7 +144,7 @@ namespace BatteryFactory.App
             card.Add(title);
             table = UiKit.Box("finished-table");
             card.Add(table);
-            card.Add(UiKit.Label("양극 탭과 음극 탭이 서로 반대쪽 끝으로 나와요. 가로·세로·두께는 실제 비율이고, 표의 가로는 양옆 실링을 접기 전 값이에요. 분해하면 층을 줄여서 사이를 벌려 보여줘요.", "prod-note"));
+            card.Add(note = UiKit.Label(PouchNote, "prod-note"));
             Root.Add(card);
 
             var bar = UiKit.Box("finished-bar");
@@ -164,16 +167,18 @@ namespace BatteryFactory.App
             var list = new List<(string, Metric)>();
             if (r == null) return list;
             void Add(string label, Metric m) { if (m != null) list.Add((label, m)); }
-            Metric Pkg(string key)
+            Metric Of(string step, string key)
             {
-                var sr = r.Steps.FirstOrDefault(x => x.StepId == "pkg");
+                var sr = r.Steps.FirstOrDefault(x => x.StepId == step);
                 return sr != null && sr.Outputs.TryGetValue(key, out var m) ? m : null;
             }
             foreach (var key in new[] { "capacity_ah", "energy_wh", "wh_per_kg", "wh_per_l" })
                 Add(SimLabels.Metric("perf." + key), r.Performance.Get(key));
-            Add(SimLabels.Metric("pkg.cell_width_mm"), Pkg("cell_width_mm"));
-            Add(SimLabels.Metric("pkg.cell_length_mm"), Pkg("cell_length_mm"));
-            Add(SimLabels.Metric("pkg.cell_thickness_mm"), Pkg("cell_thickness_mm"));
+            Add(SimLabels.Metric("pkg.cell_width_mm"), Of("pkg", "cell_width_mm"));
+            Add(SimLabels.Metric("pkg.cell_length_mm"), Of("pkg", "cell_length_mm"));
+            Add(SimLabels.Metric("pkg.cell_thickness_mm"), Of("pkg", "cell_thickness_mm"));
+            foreach (var key in new[] { "cell_diameter_mm", "cell_height_mm" }) Add(SimLabels.Metric("can_assembly." + key), Of("can_assembly", key));
+            foreach (var method in ProcessCatalog.CylinderMethods) Add(SimLabels.Metric(method + ".n_turns"), Of(method, "n_turns"));
             if (r.Design.TryGetValue("cell_mass_g", out var mass)) Add(SimLabels.Metric("design.cell_mass_g"), mass);
             return list;
         }
@@ -189,7 +194,8 @@ namespace BatteryFactory.App
             zoom = 1f;
             idle = 10f;
             closeBtn.text = afterBuild ? "결과 보기 »" : "닫기";
-            title.text = $"완성된 셀 · {UiText.CathodeName(GameSession.LastResultRequest?.CathodeMaterial)} 양극";
+            note.text = !w.IsCylinder ? PouchNote : w.Tabless ? TablessNote : TabNote;
+            title.text = $"완성된 셀 · {(w.IsCylinder ? w.CanSize + " · " : "")}{UiText.CathodeName(GameSession.LastResultRequest?.CathodeMaterial)} 양극";
             table.Clear();
             foreach (var (label, m) in SpecRows(r))
             {

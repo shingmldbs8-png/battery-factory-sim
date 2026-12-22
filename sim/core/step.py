@@ -21,9 +21,11 @@ class ProcessStep:
     title: str = ""
     after_performance: bool = False  # 성능 계산 뒤에 결과를 채우는 공정 (grading)
 
-    def __init__(self, step_id: str, polarity: str | None = None, cathode: str = DEFAULT_CATHODE):
+    def __init__(self, step_id: str, polarity: str | None = None, cathode: str = DEFAULT_CATHODE,
+                 cell_type: str = "pouch"):
         self.id = step_id
         self.polarity = polarity
+        self.cell_type = cell_type  # 형식마다 설명·방향이 다른 공정에 쓴다
         self.cathode = cathode  # 양극재 id. 범위·기본값이 재료마다 다른 입력에 쓴다
 
     # --- 하위 클래스가 구현 ---

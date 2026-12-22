@@ -71,7 +71,7 @@ namespace BatteryFactory.App
                     if (p.Def.Polar) row.Add(UiKit.Label(p.IsAnode ? "음극" : "양극", "zone-row-label"));
                 }
                 string key = p.Key;
-                var b = UiKit.Button($"{p.Def.No} {p.Def.Name}", () => ProcessSelected?.Invoke(key), "chip");
+                var b = UiKit.Button($"{p.No} {p.Def.Name}", () => ProcessSelected?.Invoke(key), "chip");
                 b.EnableInClassList("selected", key == selectedKey);
                 chipButtons.Add((key, b));
                 row.Add(b);
@@ -140,6 +140,8 @@ namespace BatteryFactory.App
                     Add("공극률", null, Out(pol + ".rs", "porosity"));
                     return list;
                 case "filling":
+                case "cyl_fill":
+                case "cyl_fill_hole":
                     Add("전해액", "0 g", Out("filling", "electrolyte_g"));
                     return list;
                 case "wetting":
@@ -156,6 +158,10 @@ namespace BatteryFactory.App
                 case "fold":
                 case "zfold":
                     Add("양극 장 수", "0", Out(p.EngineId, "n_layers"));
+                    return list;
+                case "cyl_wind":
+                    Add("감은 수", "0", Out(p.EngineId, "n_turns"));
+                    Add("젤리롤 지름", null, Out(p.EngineId, "roll_diameter_mm"));
                     return list;
             }
             foreach (var key in DetailCatalog.KeyOutputs(p.Key))

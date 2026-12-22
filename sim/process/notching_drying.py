@@ -1,11 +1,10 @@
 """N·D (노칭·진공건조): 시트 크기·노칭 방식·진공 건조 → 버·분진 리스크, 잔류 수분."""
-import math
 
 from sim.core.constants import CELL, SHEET_SIZES
 from sim.core.mathutil import sigmoid
 from sim.core.step import ProcessStep
 from sim.core.types import ALL_LEVELS, MID_UP, InputSpec, TrendRow
-from .common import M, R, S_LASER, S_MOIST, S_OVERVIEW, S_TEXT
+from .common import M, R, S_LASER, S_MOIST, S_OVERVIEW, S_TEXT, residual_moisture_ppm
 
 
 class NotchingDrying(ProcessStep):
@@ -41,10 +40,7 @@ class NotchingDrying(ProcessStep):
     def compute(self, state, p):
         temp = float(p["vacuum_dry_temp_c"])
         hours = float(p["vacuum_dry_time_h"])
-        m0 = 600.0
-        m_eq = 50.0 * math.exp(-(temp - 110.0) / 40.0)
-        tau = 5.0 * math.exp(-(temp - 110.0) / 30.0)
-        moisture = m_eq + (m0 - m_eq) * math.exp(-hours / tau)
+        moisture = residual_moisture_ppm(temp, hours)
         laser = p["notching_method"] == "laser"
         burr = 0.12 if laser else 0.30
         dust = 0.30 if laser else 0.15

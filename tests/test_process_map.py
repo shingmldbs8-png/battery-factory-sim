@@ -12,10 +12,11 @@ from sim.tools.export_golden import neutral_conditions
 
 MAP = json.loads((Path(__file__).resolve().parents[1] / "sim/data/process_map.json").read_text(encoding="utf-8"))
 METHODS = list(CHAINS["pouch"])
+CYL_METHODS = list(CHAINS["cylindrical"])
 
 
 def procs(method):
-    ps = [p for p in MAP["processes"] if method in p.get("methods", METHODS)]
+    ps = [p for p in MAP["processes"] if method in p.get("methods", [method])]
     return sorted(ps, key=lambda p: p.get("order", p["no"]))
 
 
@@ -37,20 +38,42 @@ def test_ut32_zones_and_order(method):
     assert ids[i + 1:i + 4] == expect + ["tab_weld"]
 
 
+CYL_ORDER = {
+    "winding": ["cyl_tab", "cyl_wind", "cyl_move", "cyl_insert", "cyl_bottom", "cyl_bead", "cyl_dry", "cyl_fill", "cyl_crimp",
+                "cyl_sleeve"],
+    "winding_tabless": ["cyl_notch", "cyl_wind", "cyl_disc", "cyl_insert", "cyl_terminal", "cyl_bead", "cyl_crimp_hole",
+                        "cyl_dry_hole", "cyl_fill_hole", "cyl_plug"],
+}
+
+
+@pytest.mark.parametrize("method", CYL_METHODS)
+def test_cylinder_zones_and_order(method):
+    """원통형 공정 순서 (14_cylindrical.md 14.4). 탭리스는 크림핑 뒤에 주액한다."""
+    ps = procs(method)
+    ids = {z["id"]: [p["id"] for p in ps if p["zone"] == z["id"]] for z in MAP["zones"]}
+    assert ids["electrode"] == ["mixing", "coating", "press", "slit"]
+    assert ids["assembly"] == CYL_ORDER[method]
+    assert ids["activation"] == ["wetting", "formation", "hot_aging", "rt_aging", "cycling", "grading", "inspection"]
+    # 두 방식이 같은 자리에 같은 번호를 쓴다
+    assert [p["no"] for p in ps if p["zone"] == "assembly"] == list(range(5, 15))
+
+
 def test_ut33_no_blank_text():
     for p in MAP["processes"]:
+        for key, lines in p.get("can", {}).items():
+            assert key in ("what", "why", "change", "wrong") and lines and all(t.strip() for t in lines), (p["id"], key)
         for key in ("what", "why", "change", "wrong"):
             assert 1 <= len(p[key]) <= 3 and all(t.strip() for t in p[key]), (p["id"], key)
 
 
-@pytest.mark.parametrize("method", METHODS)
-def test_it29_every_input_appears_once(method):
+@pytest.mark.parametrize("ct,method", [(ct, m) for ct, ms in CHAINS.items() for m in ms])
+def test_it29_every_input_appears_once(ct, method):
     seen = {}
     for p in procs(method):
         for sid in engine_ids(p, method):
             for name in p["inputs"]:
                 seen[(sid, name)] = seen.get((sid, name), 0) + 1
-    specs = {(s.id, i.name) for s in build_steps("pouch", method) for i in s.input_specs()}
+    specs = {(s.id, i.name) for s in build_steps(ct, method) for i in s.input_specs()}
     assert not [k for k in specs if seen.get(k) != 1]
     # 없는 조건 이름을 적지 않았는지 (양극·음극 중 한쪽에만 있는 조건은 허용)
     names = {n for _, n in specs}

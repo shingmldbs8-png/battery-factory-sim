@@ -25,7 +25,7 @@ namespace BatteryFactory.App
 
     public sealed class ConditionPanel : SidePanel
     {
-        /// <summary>지금 보는 화면 공정 (22공정 중 하나).</summary>
+        /// <summary>지금 보는 화면 공정 (공정표의 한 줄).</summary>
         public ProcessStep Process { get; private set; }
         /// <summary>그 공정을 계산하는 엔진 공정 id.</summary>
         public string StepId => Process?.EngineId;
@@ -143,9 +143,23 @@ namespace BatteryFactory.App
         {
             if (p.Def.Inputs.Count > 0) return $"{UiText.LevelName(GameSession.Level)}에서는 이 공정의 조건이 자동(기본값)으로 정해져요.";
             if (p.Def.Id == "vacuum_seal") return "실링 온도와 시간은 11번 삽입·1차 실링에서 정한 값을 같이 써요.";
+            switch (p.Def.Id)
+            {
+                case "cyl_bottom":
+                    return $"용접 세기는 {NoOf("cyl_tab")}에서 정한 값을 같이 써요.";
+                case "cyl_terminal":
+                    return $"용접 세기는 {NoOf("cyl_disc")}에서 정한 값을 같이 써요.";
+                case "cyl_move":
+                    return "감은 상태를 확인하고 옮기는 공정이라 따로 정할 조건이 없어요.";
+                case "cyl_insert":
+                    return $"캔 크기는 {NoOf("cyl_wind")}에서 고른 규격을 따라가요.";
+            }
             if (p.EngineId == "grading") return "조건을 정하는 공정이 아니라 결과를 확인하는 공정이에요.";
             return "이 공정에는 따로 정할 조건이 없어요.";
         }
+
+        /// <summary>"5번 탭 부착"처럼 번호와 이름.</summary>
+        static string NoOf(string key) => ProcessCatalog.Find(key) is { } p ? $"{p.No}번 {p.Name}" : key;
 
         /// <summary>공정 카드: 구간 · 번호 · 이름 · 설명 네 줄 (R-51).</summary>
         void BuildCard()
@@ -153,9 +167,9 @@ namespace BatteryFactory.App
             var all = ProcessCatalog.Steps();
             int at = all.FindIndex(x => x.Key == Process.Key);
             var zone = ProcessCatalog.Zone(Process.Def.Zone);
-            var inZone = ProcessCatalog.OfZone(zone.Id).Select(x => x.Def.No).Distinct().ToList();
+            var inZone = ProcessCatalog.OfZone(zone.Id).Select(x => x.No).Distinct().ToList();
             var nav = UiKit.Box("card-nav");
-            nav.Add(UiKit.Label($"{zone.Name} {inZone.IndexOf(Process.Def.No) + 1} / {inZone.Count}", "card-zone", "card-zone-" + zone.Id));
+            nav.Add(UiKit.Label($"{zone.Name} {inZone.IndexOf(Process.No) + 1} / {inZone.Count}", "card-zone", "card-zone-" + zone.Id));
             nav.Add(UiKit.Box("spacer"));
             var prev = UiKit.Button("‹ 이전", () => ProcessRequested?.Invoke(all[at - 1].Key), "btn", "btn-nav");
             prev.SetEnabled(at > 0);
@@ -164,7 +178,7 @@ namespace BatteryFactory.App
             nav.Add(prev);
             nav.Add(next);
             header.Add(nav);
-            header.Add(UiKit.Label($"{Process.Def.No}. {Process.Name}", "panel-title"));
+            header.Add(UiKit.Label($"{Process.No}. {Process.Name}", "panel-title"));
             foreach (var (title, text) in ProcessCatalog.Lines(Process.Def, GameSession.Level))
             {
                 var row = UiKit.Box("card-line");

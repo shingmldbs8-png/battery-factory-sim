@@ -6,9 +6,10 @@ from sim.process.registry import all_steps
 from sim.tools import export_steps
 
 STEPS = all_steps("pouch")
+ALL = [*STEPS, *all_steps("cylindrical")]
 
 
-@pytest.mark.parametrize("step", STEPS, ids=lambda s: s.id)
+@pytest.mark.parametrize("step", ALL, ids=lambda s: f"{s.cell_type}-{s.id}")
 def test_ut1_input_specs(step):
     if step.after_performance:
         return  # 결과만 정리하는 공정 (grading)은 입력이 없다
@@ -25,19 +26,19 @@ def test_ut1_input_specs(step):
 @pytest.mark.parametrize("level", LEVELS)
 def test_ut1_every_step_has_input_for_each_level(level):
     """초급에서도 공정마다 최소 하나는 조절할 수 있어야 한다."""
-    for step in STEPS:
+    for step in ALL:
         if step.after_performance:
             continue
         assert any(level in s.levels for s in step.input_specs()), f"{step.id}: {level} 입력 없음"
 
 
-@pytest.mark.parametrize("step", STEPS, ids=lambda s: s.id)
+@pytest.mark.parametrize("step", ALL, ids=lambda s: f"{s.cell_type}-{s.id}")
 def test_ut5_explain_all_levels(step):
     for level in LEVELS:
         assert len(step.explain(level)) > 20
 
 
-@pytest.mark.parametrize("step", STEPS, ids=lambda s: s.id)
+@pytest.mark.parametrize("step", ALL, ids=lambda s: f"{s.cell_type}-{s.id}")
 def test_trend_rows_reference_real_inputs(step, source_ids):
     if step.after_performance:
         return

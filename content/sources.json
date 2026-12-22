@@ -82,6 +82,24 @@
      "doi": "10.1016/j.est.2015.04.001", "url": "https://doi.org/10.1016/j.est.2015.04.001", "used_for": "용접부 접촉 저항이 셀 저항에 더해진다는 방향. 초록만 확인", "verified": false},
     {"id": "shin2021", "type": "paper", "authors": "Shin 외", "year": 2021,
      "title": "구리 호일 40겹과 탭의 초음파 용접 연구 (Metals 11(8), 1195)", "venue": "Metals 11(8), 1195",
-     "doi": "", "url": "https://mdpi.com/2075-4701/11/8/1195", "used_for": "용접 부족·적정·과다 구간이 있다는 방향. 검색 요약만 확인", "verified": false}
+     "doi": "", "url": "https://mdpi.com/2075-4701/11/8/1195", "used_for": "용접 부족·적정·과다 구간이 있다는 방향. 검색 요약만 확인", "verified": false},
+    {"id": "ank2023", "type": "paper", "authors": "Ank, M.; Sommer, A.; Abo Gamra, K. 외", "year": 2023,
+     "title": "Lithium-Ion Cells in Automotive Applications: Tesla 4680 Cylindrical Cell Teardown and Characterization", "venue": "Journal of The Electrochemical Society 170, 120536",
+     "doi": "10.1149/1945-7111/ad14d0", "url": "https://doi.org/10.1149/1945-7111/ad14d0", "used_for": "46시리즈 캔 두께·젤리롤 크기·집전판, 조립 순서(크림핑 뒤 구멍으로 주액), 계산 검산. 본문에서 해당 값 확인", "verified": true},
+    {"id": "baazouzi2023", "type": "paper", "authors": "Baazouzi, S.; Feistel, N.; Wanner, J.; Landwehr, I.; Fill, A.; Birke, K. P.", "year": 2023,
+     "title": "Design, Properties, and Manufacturing of Cylindrical Li-Ion Battery Cells - A Generic Overview", "venue": "Batteries 9(6), 309",
+     "doi": "10.3390/batteries9060309", "url": "https://doi.org/10.3390/batteries9060309", "used_for": "나선 근사, 감은 수·전극 길이 검산, 탭·탭리스 구조와 용접 위치, 노칭하지 않은 구간. 본문에서 해당 값 확인", "verified": true},
+    {"id": "lges_cyl2023", "type": "web", "authors": "LG에너지솔루션 배터리인사이드", "year": 2023,
+     "title": "(인포그래픽#6) 배터리 만들기 STEP. 2 - 조립 공정: 원통형 배터리 편", "venue": "배터리인사이드",
+     "doi": "", "url": "https://inside.lgensol.com/2023/02/", "used_for": "탭 방식 원통형의 조립 순서. 순서만 사용하고 수치는 쓰지 않음", "verified": true},
+    {"id": "lges_46series", "type": "web", "authors": "LG에너지솔루션 배터리인사이드", "year": 2026,
+     "title": "What Is a 46-Series Battery?", "venue": "배터리인사이드",
+     "doi": "", "url": "https://inside.lgensol.com/en/2026/10/", "used_for": "18650·21700·4680·4695·46120의 지름과 높이", "verified": true},
+    {"id": "lges_video", "type": "web", "authors": "LG에너지솔루션 공식 유튜브", "year": null,
+     "title": "배터리 제조 공정 엿보기 5편, Making Every Possibility Ep.1", "venue": "YouTube",
+     "doi": "", "url": "https://www.youtube.com/playlist?list=PLLmpPPUB5VEsVWhPrBEr_SxtCZEX-LTwF", "used_for": "원통형 설비의 움직임 순서만 참고. 화면·로고·수치는 쓰지 않음", "verified": true},
+    {"id": "batterydesign", "type": "web", "authors": "batterydesign.net", "year": null,
+     "title": "Cylindrical Cells", "venue": "batterydesign.net",
+     "doi": "", "url": "https://www.batterydesign.net/cylindrical-cells/", "used_for": "18650·21700 캔 벽 두께의 대표 범위. 요약만 확인", "verified": false}
   ]
 }

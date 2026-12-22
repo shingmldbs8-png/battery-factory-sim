@@ -1,5 +1,5 @@
 // 블렌더로 만든 설비 모델 불러오기 (docs/design/13_visual_pilot.md 13.3).
-// 모델은 tools/blender/build_slitter.py가 만든다. 파일이 없거나 이름이 없으면 null → 부르는 쪽이 기본 도형을 쓴다.
+// 모델은 tools/blender의 스크립트가 만든다 (Models 폴더의 모든 파일을 읽는다. 이름이 겹치면 안 된다). 파일이 없거나 이름이 없으면 null → 부르는 쪽이 기본 도형을 쓴다.
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -19,7 +19,7 @@ namespace BatteryFactory.App
             if (meshes == null)
             {
                 meshes = new Dictionary<string, Mesh>();
-                foreach (var m in Resources.LoadAll<Mesh>("Models/slitter")) meshes[m.name] = m;
+                foreach (var m in Resources.LoadAll<Mesh>("Models")) meshes[m.name] = m;
             }
             return meshes.TryGetValue(name, out var mesh) && mesh != null ? mesh : null;
         }

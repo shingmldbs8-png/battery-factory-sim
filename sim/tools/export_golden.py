@@ -9,7 +9,7 @@ import json
 import random
 from pathlib import Path
 
-from sim.core.constants import CATHODES, DEFAULT_CATHODE
+from sim.core.constants import CAN_SIZES, CATHODES, DEFAULT_CATHODE
 from sim.engine import run_full
 from sim.process.registry import CHAINS, build_steps
 
@@ -25,10 +25,12 @@ def neutral_conditions() -> dict:
     return {k: dict(v) for k, v in NEUTRAL.items()}
 
 
-def random_request(rng: random.Random, method: str, cathode: str = DEFAULT_CATHODE, extended: bool = False) -> dict:
-    """추천 범위 안 무작위 조건. extended가 아니면 새 조건은 중립값으로 두고 난수를 쓰지 않는다."""
+def random_request(rng: random.Random, method: str, cathode: str = DEFAULT_CATHODE, extended: bool = False,
+                   cell_type: str = "pouch", wide: bool = False) -> dict:
+    """추천 범위 안 무작위 조건. extended가 아니면 새 조건은 중립값으로 두고 난수를 쓰지 않는다.
+    wide면 추천 범위 밖까지 고른다."""
     conds = {}
-    for step in build_steps("pouch", method, cathode):
+    for step in build_steps(cell_type, method, cathode):
         p = {}
         for s in step.input_specs():
             if not extended and s.name in NEUTRAL.get(step.id, {}):
@@ -39,15 +41,16 @@ def random_request(rng: random.Random, method: str, cathode: str = DEFAULT_CATHO
             elif s.kind == "int":
                 p[s.name] = rng.randint(int(s.rec_min), int(s.rec_max))
             else:
-                p[s.name] = round(rng.uniform(s.rec_min, s.rec_max), 4)
+                p[s.name] = round(rng.uniform(s.min, s.max) if wide else rng.uniform(s.rec_min, s.rec_max), 4)
         conds[step.id] = p
-    req = {"cell_type": "pouch", "level": "advanced", "stacking_method": method, "conditions": conds}
+    req = {"cell_type": cell_type, "level": "advanced", "stacking_method": method, "conditions": conds}
     if cathode != DEFAULT_CATHODE:
         req["cathode_material"] = cathode
     return req
 
 
-def build(n: int, seed: int = 20261214, n_material: int = 40, n_new: int = 36) -> dict:
+def build(n: int, seed: int = 20261214, n_material: int = 40, n_new: int = 36,
+          n_cylinder: int = 48) -> dict:
     rng = random.Random(seed)
     methods = LEGACY_METHODS
     cases = [{"name": "defaults_lami_stack", "request": {"cell_type": "pouch", "stacking_method": "lami_stack",
@@ -79,6 +82,20 @@ def build(n: int, seed: int = 20261214, n_material: int = 40, n_new: int = 36) -
             req["conditions"]["aging_degassing"]["hot_days"] = round(nrng.uniform(0, 3), 3)
             req["conditions"]["aging_degassing"]["hot_temp_c"] = round(nrng.uniform(30, 60), 3)
         cases.append({"name": f"new_random_{i:03d}", "request": req})
+    # 원통형 (IT-91): 규격 다섯 가지의 기본값 + 무작위. 마지막 1/4은 조립·건조 조건을 전체 범위에서 고른다
+    yrng = random.Random(seed + 3)
+    for size, can in CAN_SIZES.items():
+        m = "winding_tabless" if can["tabless"] else "winding"
+        cases.append({"name": f"cyl_defaults_{size}", "request": {
+            "cell_type": "cylindrical", "stacking_method": m, "conditions": {m: {"can_size": size}}}})
+    cyl_methods = list(CHAINS["cylindrical"])
+    for i in range(n_cylinder):
+        m, mat = cyl_methods[i % 2], mats[i // 2 % len(mats)]
+        req = random_request(yrng, m, mat, extended=True, cell_type="cylindrical")
+        if i >= n_cylinder * 3 // 4:
+            wide = random_request(yrng, m, mat, extended=True, cell_type="cylindrical", wide=True)["conditions"]
+            req["conditions"].update({k: wide[k] for k in (m, "tab_weld", "can_assembly", "cell_drying")})
+        cases.append({"name": f"cyl_random_{i:03d}", "request": req})
     for c in cases:
         r = run_full(c["request"], "table")
         c["expected"] = {k: round(v, 8) for k, v in sorted(r["flat"].items())}

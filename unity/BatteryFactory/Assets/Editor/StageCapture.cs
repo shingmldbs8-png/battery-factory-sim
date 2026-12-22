@@ -49,6 +49,120 @@ public static class StageCapture
         Run();
     }
 
+    /// <summary>
+    /// 원통형 장면을 단계마다 찍는다 (docs/design/14_cylindrical.md). 이름표 자리는 같은 이름의 .txt에 남긴다.
+    /// 명령줄: -executeMethod StageCapture.RunCylinder -shotDir &lt;폴더&gt; [-shotSize 21700,4680] [-shotStep cyl_wind,cyl_bead] [-shotT 0.15,0.6,1]
+    /// 단계 이름 대신 finished(완성품)와 line(공장 라인)도 쓸 수 있다.
+    /// </summary>
+    public static void RunCylinder()
+    {
+        var args = Environment.GetCommandLineArgs();
+        string Arg(string name, string fallback)
+        {
+            int a = Array.IndexOf(args, name);
+            return a >= 0 && a + 1 < args.Length ? args[a + 1] : fallback;
+        }
+        string dir = Arg("-shotDir", "Temp/cylinder");
+        var only = Arg("-shotStep", "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+        var times = Array.ConvertAll(Arg("-shotT", "0.6").Split(','), x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture));
+        bool Want(string id) => only.Length == 0 || Array.IndexOf(only, id) >= 0;
+        Directory.CreateDirectory(dir);
+        EditorSceneManager.OpenScene("Assets/Scenes/Factory.unity");
+        QualitySettings.SetQualityLevel(0, true);
+        RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
+        RenderSettings.customReflectionTexture = Resources.Load<Cubemap>("Stage/studio_env");
+        GameSession.Backend.Initialize();
+        GameSession.Persist = false;
+        int count = 0;
+        foreach (var size in Arg("-shotSize", "21700,4680").Split(','))
+        {
+            string method = size.StartsWith("46") ? "winding_tabless" : "winding";
+            GameSession.CellType = "cylindrical";
+            GameSession.Request = new SimulateRequest { CellType = "cylindrical", StackingMethod = method }.With(method, "can_size", size);
+            var spec = WorkpieceSpec.From(GameSession.Backend.Simulate(GameSession.Request).Result, GameSession.Request);
+            var chain = ProcessCatalog.Keys();
+            var go = new GameObject("capture");
+            var v = go.AddComponent<WorkpieceView>();
+            v.Ensure();
+            v.Resize(960, 600);
+            v.Visible = true;
+            for (int i = 0; i < chain.Count; i++)
+            {
+                if (chain[i].Contains(".") || !Want(chain[i])) continue;
+                var vp = VisualParams.Current(ProcessCatalog.Find(chain[i]).EngineId);
+                var stages = DetailCatalog.For(chain[i]);
+                for (int k = 0; k < stages.Length; k++)
+                    foreach (float t in times)
+                    {
+                        var state = WorkpieceTimeline.At(chain, i, k, t);
+                        for (int f = 0; f < 40; f++) v.Show(state, spec, chain[i], stages[k].Tag, t, vp, 0.05f);
+                        Save(v, Path.Combine(dir, $"{size}_{i:00}_{chain[i]}_{k}{stages[k].Tag}_{t:0.00}"));
+                        count++;
+                    }
+            }
+            if (Want("finished"))
+                foreach (float e in new[] { 0f, 0.5f, 1f })
+                {
+                    for (int f = 0; f < 3; f++) v.ShowFinished(spec, e, -35f, e > 0f ? 18f : 25f, 1f);
+                    Save(v, Path.Combine(dir, $"{size}_90_finished_{e:0.0}"));
+                    count++;
+                }
+            UnityEngine.Object.DestroyImmediate(go);
+            if (Want("line")) { Line(method, Path.Combine(dir, size + "_99_line.png")); count++; }
+        }
+        Debug.Log($"원통형 촬영 완료: {count}장 → {dir}");
+    }
+
+    static void Save(WorkpieceView v, string path)
+    {
+        v.Cam.Render();
+        v.Cam.Render();
+        Write(v.Target, path + ".png");
+        File.WriteAllLines(path + ".txt", v.Labels.ConvertAll(l =>
+        {
+            var p = v.LabelViewport(l.pos);
+            return FormattableString.Invariant($"{p.x:F4}\t{p.y:F4}\t{l.text}");
+        }));
+    }
+
+    static void Write(RenderTexture rt, string path)
+    {
+        var old = RenderTexture.active;
+        RenderTexture.active = rt;
+        var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, tex.width, tex.height), 0, 0);
+        RenderTexture.active = old;
+        File.WriteAllBytes(path, tex.EncodeToPNG());
+        UnityEngine.Object.DestroyImmediate(tex);
+    }
+
+    /// <summary>공장 라인 전체를 게임 시점(아이소메트릭)으로 찍는다.</summary>
+    static void Line(string method, string path)
+    {
+        var go = new GameObject("line");
+        var line = go.AddComponent<FactoryLine>();
+        line.Build(method);
+        line.ApplyVisuals(id => VisualParams.Current(id));
+        var cg = new GameObject("cam");
+        var cam = cg.AddComponent<Camera>();
+        cam.orthographic = true;
+        cam.orthographicSize = 11f;
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.17f, 0.20f, 0.25f);
+        cam.farClipPlane = 200f;
+        cam.transform.rotation = Quaternion.Euler(CameraController.Pitch, 45f, 0);
+        cam.transform.position = line.Center() - cam.transform.forward * 60f;
+        var rt = new RenderTexture(1800, 1100, 24);
+        cam.targetTexture = rt;
+        cam.Render();
+        cam.Render();
+        Write(rt, path);
+        cam.targetTexture = null;
+        UnityEngine.Object.DestroyImmediate(cg);
+        UnityEngine.Object.DestroyImmediate(go);
+        rt.Release();
+    }
+
     static void Capture(string dir, System.Collections.Generic.List<string> chain)
     {
         Directory.CreateDirectory(dir);

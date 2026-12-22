@@ -14,16 +14,16 @@ namespace BatteryFactory.Sim
         public readonly List<ProcessStepCs> Steps = new List<ProcessStepCs>();
         readonly HashSet<string> knownIds = new HashSet<string>();
 
-        public ProcessChainCs(SimDataSet data, string cellType = "pouch", string stackingMethod = "lami_stack",
+        public ProcessChainCs(SimDataSet data, string cellType = "pouch", string stackingMethod = null,
             string cathodeMaterial = Consts.DefaultCathode)
         {
             CathodeMaterial = cathodeMaterial ?? Consts.DefaultCathode;
             Consts.Cathode(CathodeMaterial); // 모르는 재료면 여기서 오류
             cellType = cellType ?? "pouch";
-            stackingMethod = stackingMethod ?? "lami_stack";
             if (!data.Chains.TryGetValue(cellType, out var methods))
-                throw new SimError("not_implemented", $"'{cellType}' 형식은 아직 준비 중입니다 (05_formats 단계)", "cell_type",
+                throw new SimError("not_implemented", $"'{cellType}' 형식은 아직 준비 중입니다", "cell_type",
                     data.Chains.Keys.ToList());
+            stackingMethod = stackingMethod ?? methods.Keys.First(); // 형식의 첫 방식이 기본값
             if (!methods.TryGetValue(stackingMethod, out var ids))
                 throw new SimError("unknown_step", $"적층 방식 '{stackingMethod}'을(를) 모릅니다", "stacking_method",
                     methods.Keys.ToList());
@@ -149,6 +149,7 @@ namespace BatteryFactory.Sim
         /// <summary>셀 무게 [g] = 코팅 + 집전체 + 분리막 + 전해액 + 탭 + 파우치.</summary>
         public static double CellMassG(CellState state)
         {
+            if (state.IsCylinder) return CylinderMass.Grams(state);
             var c = state.Electrodes["cathode"];
             var a = state.Electrodes["anode"];
             var s = state.Assembly;

@@ -46,6 +46,8 @@ namespace BatteryFactory.App
                 case "S": return "소형";
                 case "M": return "중형";
                 case "L": return "대형";
+                case "winding": return "탭";
+                case "winding_tabless": return "탭리스";
                 default: return c;
             }
         }
@@ -101,11 +103,11 @@ namespace BatteryFactory.App
             return v.ToString(fmt, CultureInfo.InvariantCulture);
         }
 
-        /// <summary>결과값 하나를 화면 글로: 등급은 A·B·C, 세는 단위(장·개)는 정수로, 나머지는 유효숫자에 맞춰.</summary>
+        /// <summary>결과값 하나를 화면 글로: 등급은 A·B·C, 세는 단위(장·개·바퀴)는 정수로, 나머지는 유효숫자에 맞춰.</summary>
         public static string Value(BatteryFactory.Sim.Metric m, string output = null)
         {
             if (output == "grade") return m.Value >= 2.5 ? "A" : m.Value >= 1.5 ? "B" : "C";
-            string n = m.Unit == "장" || m.Unit == "개" ? m.Value.ToString("F0", CultureInfo.InvariantCulture) : Num(m.Value);
+            string n = m.Unit == "장" || m.Unit == "개" || m.Unit == "바퀴" ? m.Value.ToString("F0", CultureInfo.InvariantCulture) : Num(m.Value);
             return $"{n} {m.Unit}".Trim();
         }
 

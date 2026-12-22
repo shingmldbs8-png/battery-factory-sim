@@ -1,4 +1,4 @@
-// 파우치 공정 모듈 14단계 (양극·음극 믹싱·코팅·RS, N·D, 라미·스택/폴딩/AZS, 탭 용접, PKG, 주액, 포메이션, 에이징·디개싱, 그레이딩).
+// 파우치와 공용 공정 모듈. 원통형 전용은 CylinderSteps.cs. 14단계 (양극·음극 믹싱·코팅·RS, N·D, 라미·스택/폴딩/AZS, 탭 용접, PKG, 주액, 포메이션, 에이징·디개싱, 그레이딩).
 // 경험식은 Python sim/process/*.py와 같다. 입력 사양·방향표·설명은 steps.json에서 읽는다.
 using System;
 using System.Collections.Generic;
@@ -18,6 +18,8 @@ namespace BatteryFactory.Sim
         public static readonly string[] Laser = { "lutey2015" };
         public static readonly string[] Text = { "korthauer2018" };
         public static readonly string[] Weld = { "brand2015", "shin2021" };
+        public static readonly string[] Cyl = { "lges_cyl2023", "baazouzi2023" };
+        public static readonly string[] CylGeom = { "baazouzi2023", "ank2023" };
         public static readonly string[] SeiMoist = { "an2016", "stich2018", "wood2015" };
     }
 
@@ -84,6 +86,10 @@ namespace BatteryFactory.Sim
                 case "stack_fold": return new LamiStackStep(id, polarity); // 폴딩은 라미·스택과 같은 식
                 case "azs": return new AzsStep(id, polarity);
                 case "tab_weld": return new TabWeldStep(id, polarity);
+                case "winding": return new WindingStep(id, polarity, false);
+                case "winding_tabless": return new WindingStep(id, polarity, true);
+                case "can_assembly": return new CanAssemblyStep(id, polarity);
+                case "cell_drying": return new CellDryingStep(id, polarity);
                 case "packaging": return new PackagingStep(id, polarity);
                 case "filling": return new FillingStep(id, polarity);
                 case "formation": return new FormationStep(id, polarity);
@@ -276,15 +282,21 @@ namespace BatteryFactory.Sim
     {
         public NotchingDryingStep(string id, string pol) : base(id, pol) { }
 
+        /// <summary>진공 건조 뒤 남은 수분 [ppm] (지수 감소 경험식). 셀 건조도 같이 쓴다.</summary>
+        public static double ResidualMoisturePpm(double temp, double hours)
+        {
+            const double m0 = 600.0;
+            double mEq = 50.0 * Math.Exp(-(temp - 110.0) / 40.0);
+            double tau = 5.0 * Math.Exp(-(temp - 110.0) / 30.0);
+            return mEq + (m0 - mEq) * Math.Exp(-hours / tau);
+        }
+
         protected override void Compute(CellState state, Dictionary<string, object> p, Dictionary<string, Metric> o,
             List<Risk> r)
         {
             double temp = Num(p, "vacuum_dry_temp_c");
             double hours = Num(p, "vacuum_dry_time_h");
-            const double m0 = 600.0;
-            double mEq = 50.0 * Math.Exp(-(temp - 110.0) / 40.0);
-            double tau = 5.0 * Math.Exp(-(temp - 110.0) / 30.0);
-            double moisture = mEq + (m0 - mEq) * Math.Exp(-hours / tau);
+            double moisture = ResidualMoisturePpm(temp, hours);
             bool laser = Str(p, "notching_method") == "laser";
             double burr = laser ? 0.12 : 0.30;
             double dust = laser ? 0.30 : 0.15;
@@ -450,7 +462,7 @@ namespace BatteryFactory.Sim
             Check("qc_voltage", "short_circuit");
             Check("qc_resistance", "weld_damage", "poor_wetting");
             Check("qc_thickness", "gas");
-            Check("qc_visual", "seal_insulation");
+            Check("qc_visual", state.IsCylinder ? "can_crack" : "seal_insulation"); // 캔은 실링부가 없어 홈의 균열을 본다
             Check("qc_leak", "leak");
             o["qc_pass_count"] = M(passed, "개", "trend", Src.Text, Note);
         }
@@ -529,11 +541,12 @@ namespace BatteryFactory.Sim
             var s = state.Assembly;
             var cell = Consts.Cell;
             double n = s["n_layers"];
+            double nA = state.IsCylinder ? 1 : n + 1; // 원통형은 음극도 긴 띠 한 장
             double areaC = s["sheet_width_mm"] * s["sheet_height_mm"] / 100.0;
             double areaA = s["anode_width_mm"] * s["anode_height_mm"] / 100.0;
             return (2 * n * c["thickness_um"] * c["porosity"] * areaC
-                    + 2 * (n + 1) * a["thickness_um"] * a["porosity"] * areaA
-                    + (2 * n + 2) * cell["separator_um"] * cell["separator_porosity"] * areaA) * 1e-4;
+                    + 2 * nA * a["thickness_um"] * a["porosity"] * areaA
+                    + 2 * nA * cell["separator_um"] * cell["separator_porosity"] * areaA) * 1e-4;
         }
 
         protected override void Compute(CellState state, Dictionary<string, object> p, Dictionary<string, Metric> o,
@@ -550,6 +563,7 @@ namespace BatteryFactory.Sim
             double thick = (c["thickness_um"] + a["thickness_um"]) / 2.0;
             double eps = (c["porosity"] + a["porosity"]) / 2.0;
             double areaCm2 = state.Assembly["sheet_width_mm"] * state.Assembly["sheet_height_mm"] / 100.0;
+            if (state.IsCylinder) areaCm2 = Math.Pow(state.Assembly["sheet_height_mm"] / 10.0, 2); // 전해액은 위아래 끝면으로 스며든다
             double tau = 8.0 * Math.Pow(thick / 70.0, 2) * Math.Pow(0.3 / eps, 1.5) * Math.Sqrt(areaCm2 / 200.0);
             double wetting = Math.Min(1.0, fill) * (1.0 - Math.Exp(-hours * (0.5 + 0.5 * Math.Min(fill, 2.0)) / tau));
             var act = state.Activation;
@@ -623,7 +637,7 @@ namespace BatteryFactory.Sim
             double loss = SeiLoss(days, temp) + SeiLoss(hotDays, hotTemp);
             double wetFactor = 1.0 - 0.5 * Math.Max(0.0, 0.97 - wFinal);
             double capFactor = (1.0 - loss) * wetFactor;
-            double residualGas = CellState.Get(act, "gas", 0.5) * 0.15;
+            double residualGas = CellState.Get(act, "gas", 0.5) * (state.IsCylinder ? 1.0 : 0.15); // 캔은 가스를 빼지 않는다
             double ice = CellState.Get(act, "ice", Consts.Cell["ice_ref"]);
             double iceScale = ice / Consts.Cell["ice_ref"] * capFactor;
             act["wetting_final"] = wFinal;
@@ -634,7 +648,7 @@ namespace BatteryFactory.Sim
 
             o["wetting_final_idx"] = M(wFinal, "", "trend", Src.Proc);
             o["ocv_screen_idx"] = M(screen, "", "trend", Src.Proc);
-            o["residual_gas_idx"] = M(residualGas, "", "trend", Src.Text);
+            o[state.IsCylinder ? "can_gas_idx" : "residual_gas_idx"] = M(residualGas, "", "trend", Src.Text);
             o["aging_capacity_factor_pct"] = M(capFactor * 100.0, "%", "trend", Src.Text);
             r.Add(R("poor_wetting", SimMath.Sigmoid((0.85 - wFinal) / 0.05), "에이징 후에도 함침이 덜 됨", Src.Proc));
         }

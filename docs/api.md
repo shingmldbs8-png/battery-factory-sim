@@ -90,7 +90,13 @@
 - `press_mode`: `line_load`(선압 입력) 또는 `density`(목표 밀도 입력)
 - 음극 코팅은 로딩 대신 **목표 N/P 비**를 입력하고, 음극 로딩은 양극 로딩으로부터 계산한다 (실제 설계 방식, 출력 `anode.coating.loading_mg_cm2`)
 - 양극 믹싱에만 `particle_d50_um`(고급)이 있다. 음극 입자 크기는 Chen2020 값으로 고정
-- `cell_type`이 `prismatic`·`cylindrical`이면 조립 공정 키가 바뀐다 (`winding`, `can_assembly`, `cell_drying` 등, 05_formats 단계에서 이 문서에 추가). 전극·활성화 공정 키는 같다
+- `cell_type`이 `cylindrical`이면 조립 공정 키가 바뀐다. 전극·활성화 공정 키는 같다. `prismatic`은 준비 중(`not_implemented`)
+  - `stacking_method`: `winding`(탭 방식) · `winding_tabless`(탭리스). 없으면 형식의 첫 방식(`lami_stack`, `winding`)
+  - `"winding": { "can_size": "21700", "tension_pct", "align_tol_mm", "speed_pct", "core_mm" }`, 규격은 `18650` · `21700`
+  - `"winding_tabless"`: 위 입력 + `notch_share_pct`, 규격은 `4680` · `4695` · `46120`
+  - `"can_assembly": { "bead_depth_pct", "crimp_pressure_pct" }`, `"cell_drying": { "dry_temp_c", "dry_time_h" }`, `tab_weld`는 파우치와 같음
+  - 출력: `winding*.cathode_length_mm`·`anode_length_mm`·`cathode_height_mm`·`n_turns`·`roll_diameter_mm`·`overhang_margin_mm`·`foil_resistance_mohm`, `can_assembly.cell_diameter_mm`·`cell_height_mm`·`cell_volume_cm3`·`bead_hold_idx`·`seal_strength_idx`, `aging_degassing.can_gas_idx`(파우치의 `residual_gas_idx` 자리)
+  - 새 리스크: `electrode_break`(전극 끊어짐), `can_crack`(캔 균열)
 
 ## 엔드포인트
 

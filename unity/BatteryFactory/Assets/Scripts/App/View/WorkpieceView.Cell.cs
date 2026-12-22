@@ -231,7 +231,8 @@ namespace BatteryFactory.App
         // ── 파우치 셀: 실링 → 주액 → 포메이션 → 에이징 ─────
 
         const int WetX = 10, WetZ = 16, PackCathodes = 3;
-        Transform cellRoot, packRoot, bagRoot, microRoot;
+        /// <summary>확대 그림과 그래프·검사 부품은 원통형 장면이 빌려 쓴다 (WorkpieceView.CylinderCell.cs).</summary>
+        Transform cellRoot, packRoot, bagRoot, microRoot, extrasRoot;
         FilmMesh upper, lower, bagUp, bagLow;
         P[] packLayer, leads, seals, bagSeals, wetTiles, air, gasBalls, clamps, lamps, fillDrops;
         P punch, sealBar, nozzle, bagLiquid, tray, needle, chamber, knife, resealBar, seal4, shelf;
@@ -272,7 +273,9 @@ namespace BatteryFactory.App
             knife = Box(g, Alu, 0.9f, 0.4f);
             resealBar = Box(g, Warn, 0.5f);
             BuildMicro(g);
-            BuildExtras(g);
+            extrasRoot = new GameObject("그래프·검사 부품").transform;
+            extrasRoot.SetParent(g, false);
+            BuildExtras(extrasRoot);
         }
 
         static float CellThick(WorkpieceSpec w) => Mathf.Clamp(w.CellT * CellScale * 2.2f, 0.07f, 0.62f);
@@ -297,6 +300,8 @@ namespace BatteryFactory.App
 
         void DrawCell(WorkpieceState s, WorkpieceSpec w, string kind, string tag, float t, VisualParams v)
         {
+            if (microRoot.parent != cellRoot.parent) microRoot.SetParent(cellRoot.parent, false);
+            if (extrasRoot.parent != cellRoot.parent) extrasRoot.SetParent(cellRoot.parent, false);
             float W = w.CellW * CellScale, L = w.CellL * CellScale, seal = w.SealMm * CellScale, B = W * 0.5f;
             float T = CellThick(w), half = T * 0.5f;
             float cup = s[Ce.Cup], insert = s[Ce.Insert], lid = s[Ce.Lid], sealed_ = s[Ce.Seal];
@@ -596,10 +601,15 @@ namespace BatteryFactory.App
         public void ShowFinished(WorkpieceSpec w, float explode, float yaw, float pitch, float zoom)
         {
             Ensure();
-            Switch("finished");
+            Switch(w.IsCylinder ? "cylFinished" : "finished");
             lastStep = null;
             Labels.Clear();
             explode = Mathf.Clamp01(explode);
+            if (w.IsCylinder)
+            {
+                ShowFinishedCylinder(w, explode, yaw, pitch, zoom);
+                return;
+            }
             float W = w.CellW * CellScale, L = w.CellL * CellScale, seal = w.SealMm * CellScale;
             float T = Mathf.Max(0.04f, w.CellT * CellScale), half = T * 0.5f;   // 실제 비율
             bool bloated = w.Defect("formation") == "gas";

@@ -24,6 +24,14 @@ class AgingDegassing(ProcessStep):
     stage = "activation"
     title = "에이징·디개싱"
 
+    @property
+    def is_can(self) -> bool:
+        return self.cell_type == "cylindrical"
+
+    @property
+    def name(self) -> str:
+        return "에이징 (밀봉 상태)" if self.is_can else self.title
+
     def input_specs(self):
         return [
             InputSpec("hot_days", "고온 에이징 기간", "일", 1.0, 0.0, 3.0, 0.0, 2.0, MID_UP,
@@ -46,6 +54,12 @@ class AgingDegassing(ProcessStep):
         ]
 
     def explain_texts(self):
+        if self.is_can:
+            return {
+                "beginner": "첫 충전 뒤 셀을 따뜻한 곳과 상온에 며칠 보관하며 안정시키는 공정이에요. 캔은 이미 막혀 있어서 가스를 따로 빼지 않아요. 전압이 이상하게 떨어지는 불량 셀도 골라내요.",
+                "intermediate": "에이징이 길수록 함침이 완성되고 불량 선별이 정확해지지만 생산 시간이 늘어요. 파우치처럼 가스를 빼는 단계가 없어서, 앞에서 수분을 잘 말리고 천천히 충전해 가스를 적게 만드는 것이 중요해요.",
+                "advanced": "함침도와 용량 보정 식은 파우치와 같습니다. 캔 속 가스 지수 = 포메이션 가스 지수 (빼내는 단계가 없어 줄이지 않음). 실제 포메이션과 밀봉의 앞뒤는 회사마다 다를 수 있습니다 (확인 필요).",
+            }
         return {
             "beginner": "첫 충전 뒤 셀을 따뜻한 곳과 상온에 며칠 보관(에이징)하며 안정시키고, 첫 충전 때 생긴 가스를 빼내고 다시 밀봉(디개싱)하는 공정이에요. 이때 전압이 이상하게 떨어지는 불량 셀도 골라내요.",
             "intermediate": "에이징이 길수록 함침이 완성되고 불량 선별이 정확해지지만 생산 시간이 늘어요. 고온 에이징은 빠르지만 SEI가 더 자라 용량이 조금 줄 수 있어요.",
@@ -62,7 +76,8 @@ class AgingDegassing(ProcessStep):
         loss = sei_loss(days, temp) + sei_loss(hot_days, hot_temp)
         wet_factor = 1.0 - 0.5 * max(0.0, 0.97 - w_final)
         cap_factor = (1.0 - loss) * wet_factor
-        residual_gas = state.activation.get("gas", 0.5) * 0.15
+        gas_key = "can_gas_idx" if self.is_can else "residual_gas_idx"
+        residual_gas = state.activation.get("gas", 0.5) * (1.0 if self.is_can else 0.15)  # 캔은 가스를 빼지 않는다
         ice = state.activation.get("ice", CELL["ice_ref"])
         ice_scale = ice / CELL["ice_ref"] * cap_factor
         state.activation.update({"wetting_final": w_final, "ocv_screen": screen, "aging_factor": cap_factor,
@@ -70,7 +85,7 @@ class AgingDegassing(ProcessStep):
         outputs = {
             "wetting_final_idx": M(w_final, "", "trend", S_PROC),
             "ocv_screen_idx": M(screen, "", "trend", S_PROC),
-            "residual_gas_idx": M(residual_gas, "", "trend", S_TEXT),
+            gas_key: M(residual_gas, "", "trend", S_TEXT),
             "aging_capacity_factor_pct": M(cap_factor * 100.0, "%", "trend", S_TEXT),
         }
         risks = [R("poor_wetting", sigmoid((0.85 - w_final) / 0.05), "에이징 후에도 함침이 덜 됨", S_PROC)]

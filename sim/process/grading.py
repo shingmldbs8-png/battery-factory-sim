@@ -19,6 +19,10 @@ QC_RISKS = {
 NOTE = "학습용 기준 (업체 기준 아님)"
 
 
+# 캔은 실링부가 없으므로 외관 검사에서 비딩 홈의 균열을 본다
+QC_RISKS_CAN = {**QC_RISKS, "qc_visual": ("can_crack",)}
+
+
 def grade_of(capacity_ratio_pct: float, weld_factor: float) -> int:
     """3 = A, 2 = B, 1 = C."""
     for grade, (cap, res) in ((3, GRADE_A), (2, GRADE_B)):
@@ -56,7 +60,7 @@ class Grading(ProcessStep):
             "grade": M(grade_of(ratio, weld), "", "trend", S_TEXT, "3 = A, 2 = B, 1 = C. " + NOTE),
         }
         passed = 0
-        for key, ids in QC_RISKS.items():
+        for key, ids in (QC_RISKS_CAN if state.cell_type == "cylindrical" else QC_RISKS).items():
             ok = all(scores.get(i, 0.0) < QC_LIMIT for i in ids)
             if key == "qc_resistance" and weld > GRADE_A[1]:
                 ok = False  # 용접이 덜 붙어 저항이 커진 셀

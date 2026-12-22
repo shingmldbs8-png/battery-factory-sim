@@ -152,5 +152,27 @@ SHEET_SIZES = {
     "L": (100.0, 300.0),
 }
 
+# 원통형 (docs/design/14_cylindrical.md 14.4). 외형: 이름 = 지름·높이. 벽 두께·집전판: batterydesign, ank2023
+# height_loss_mm: 셀 높이 − 양극 높이. 21700은 Chen2020 전극 높이 65 mm, 46시리즈는 젤리롤 71 mm에서 접힌 끝단을 뺀 가정
+# 캡 무게와 46시리즈 바닥 두께, 18650·21700의 틈은 가정 (확인 필요)
+def _can(d, h, wall, base, loss, gap, cap, disc, tabless):
+    return {"diameter_mm": d, "height_mm": h, "wall_mm": wall, "base_mm": base, "height_loss_mm": loss, "gap_mm": gap,
+            "cap_g": cap, "disc_mm": disc, "tabless": tabless}
+
+
+CAN_SIZES = {
+    "18650": _can(18.0, 65.0, 0.22, 0.3, 5.0, 0.20, 1.5, 0.0, False),
+    "21700": _can(21.0, 70.0, 0.22, 0.3, 5.0, 0.20, 2.0, 0.0, False),
+    "4680": _can(46.0, 80.0, 0.5, 0.6, 13.0, 0.25, 10.0, 0.2, True),
+    "4695": _can(46.0, 95.0, 0.5, 0.6, 13.0, 0.25, 10.0, 0.2, True),
+    "46120": _can(46.0, 120.0, 0.5, 0.6, 13.0, 0.25, 10.0, 0.2, True),
+}
+CYLINDER = {
+    "can_density": 7.9,  # 니켈 도금 강 [g/cm3]
+    "overhang_mm": 0.5,  # 음극 > 양극, 분리막 > 음극 (한쪽)
+    "al_resistivity": 1.0 / 36914000.0,  # [Ω·m] PyBaMM Chen2020 집전체 전도도의 역수
+    "cu_resistivity": 1.0 / 58411000.0,
+}
+
 SRC_CHEN = ["pybamm_chen2020"]
 SRC_PYBAMM = ["pybamm_sulzer2021", "pybamm_chen2020"]

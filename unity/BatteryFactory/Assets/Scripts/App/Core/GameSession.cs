@@ -46,7 +46,7 @@ namespace BatteryFactory.App
         public static string Cathode => Request.CathodeMaterial ?? Consts.DefaultCathode;
 
         static SimulateRequest NewRequest() =>
-            new SimulateRequest { CellType = CellType, Level = Level, StackingMethod = "lami_stack" };
+            new SimulateRequest { CellType = CellType, Level = Level, StackingMethod = ProcessCatalog.MethodsOf(CellType)[0] };
 
         public static void NewGame(string level, string cellType)
         {
@@ -54,7 +54,8 @@ namespace BatteryFactory.App
             CellType = cellType;
             Request = NewRequest();
             LastResult = PrevResult = null;
-            LastResultRequest = PrevResultRequest = PinnedA = null;
+            LastResultRequest = PrevResultRequest = null;   // 고정한 A는 남겨 두어 파우치와 원통형을 비교할 수 있다 (ST-91)
+            PresetId = null;
             Save();
         }
 
@@ -66,8 +67,22 @@ namespace BatteryFactory.App
             Changed?.Invoke();
         }
 
+        /// <summary>적층·와인딩 방식을 바꾼다. 전극 조건은 그대로, 원통형 규격은 그 방식의 기본값으로 (14_cylindrical 14.2).</summary>
         public static void SetStacking(string method)
         {
+            var old = Request.StackingMethod;
+            if (ProcessCatalog.IsCylinder(method) && old != method)
+            {
+                var next = Clone(Request);
+                next.Conditions.Remove(method);
+                if (old != null && next.Conditions.TryGetValue(old, out var from) && from != null)
+                {
+                    var shared = from.Where(kv => SharedStackInputs.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
+                    if (shared.Count > 0) next.Conditions[method] = shared;
+                    next.Conditions.Remove(old);
+                }
+                Request = next;
+            }
             Request.StackingMethod = method;
             Save();
             Changed?.Invoke();
@@ -102,10 +117,29 @@ namespace BatteryFactory.App
             ValueChanged?.Invoke();
         }
 
-        /// <summary>적층 세 방식이 같이 가진 입력 (sim/process/stacking.py StackBase.common_specs).</summary>
-        static readonly HashSet<string> SharedStackInputs = new HashSet<string> { "n_layers", "align_tol_mm" };
+        /// <summary>방식끼리 같이 가진 입력 (적층: stacking.py StackBase.common_specs · 와인딩: winding.py WindingBase).</summary>
+        static readonly HashSet<string> SharedStackInputs = new HashSet<string> { "n_layers", "align_tol_mm", "tension_pct", "speed_pct" };
 
-        static bool IsStackStep(string id) => Array.IndexOf(ProcessCatalog.Methods, id) >= 0;
+        /// <summary>원통형 규격 (18650 …). 파우치면 null.</summary>
+        public static string CanSize
+        {
+            get
+            {
+                if (!ProcessCatalog.IsCylinder(Request.StackingMethod)) return null;
+                if (Request.Conditions.TryGetValue(Request.StackingMethod, out var d) && d != null && d.TryGetValue("can_size", out var v) && v != null)
+                    return Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture);
+                return VisualParams.SpecsOf(Request.StackingMethod).TryGetValue("can_size", out var spec) ? Convert.ToString(spec.DefaultValue()) : null;
+            }
+        }
+
+        /// <summary>규격을 바꾼다. 나머지 조건은 그대로.</summary>
+        public static void SetCanSize(string size)
+        {
+            if (size == CanSize) return;
+            Request = Request.With(Request.StackingMethod, "can_size", size);
+            Save();
+            Changed?.Invoke();
+        }
 
         /// <summary>제작 연출 중: 결과는 계산됐지만 아직 보여주지 않음 (IT-16).</summary>
         public static bool RevealPending;
@@ -125,16 +159,18 @@ namespace BatteryFactory.App
 
         public static void ApplyPreset(Preset p)
         {
-            // 적층 방식과 양극재는 사용자가 고른 것을 유지한다 (세트가 되돌리지 않게)
+            // 적층 방식·원통형 규격·양극재는 사용자가 고른 것을 유지한다 (세트가 되돌리지 않게)
             var cathode = Cathode;
             var r = p.RequestFor(cathode);
-            var method = Request.StackingMethod ?? "lami_stack";
+            var method = ProcessCatalog.MethodFor(CellType, Request.StackingMethod);
+            object size = null;
+            if (Request.Conditions.TryGetValue(method, out var stack)) stack?.TryGetValue("can_size", out size);
             Request = new SimulateRequest { CellType = CellType, Level = Level, StackingMethod = method, CathodeMaterial = cathode };
             foreach (var kv in r.Conditions)
             {
                 var step = kv.Key;
                 var values = new Dictionary<string, object>(kv.Value);
-                if (IsStackStep(step) && step != method)
+                if (ProcessCatalog.IsMethod(step) && step != method)
                 {
                     // 다른 적층 방식의 조건은 두 방식에 공통인 입력만 옮긴다
                     foreach (var k in values.Keys.ToList())
@@ -143,6 +179,7 @@ namespace BatteryFactory.App
                 }
                 if (values.Count > 0) Request.Conditions[step] = values;
             }
+            if (size != null) Request = Request.With(method, "can_size", size);
             PresetId = p.Id;
             Save();
             Changed?.Invoke();
@@ -242,6 +279,7 @@ namespace BatteryFactory.App
                 Request = s.request ?? NewRequest();
                 Request.Level = Level;
                 Request.CellType = CellType;
+                Request.StackingMethod = ProcessCatalog.MethodFor(CellType, Request.StackingMethod);
                 // 양극재가 없던 때의 저장 데이터는 NMC811 (UT-31)
                 Request.CathodeMaterial = Request.CathodeMaterial ?? Consts.DefaultCathode;
                 PinnedA = s.pinned_a;

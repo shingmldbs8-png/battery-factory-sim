@@ -56,6 +56,23 @@ namespace BatteryFactory.Sim
         [JsonProperty("switch_trends")] public List<TrendRow> SwitchTrends;
     }
 
+    /// <summary>원통형 캔 규격 하나 (steps.json constants.can_sizes).</summary>
+    public sealed class CanConst
+    {
+        [JsonProperty("diameter_mm")] public double DiameterMm;
+        [JsonProperty("height_mm")] public double HeightMm;
+        [JsonProperty("wall_mm")] public double WallMm;
+        [JsonProperty("base_mm")] public double BaseMm;
+        [JsonProperty("height_loss_mm")] public double HeightLossMm;
+        [JsonProperty("gap_mm")] public double GapMm;
+        [JsonProperty("cap_g")] public double CapG;
+        [JsonProperty("disc_mm")] public double DiscMm;
+        [JsonProperty("tabless")] public bool Tabless;
+
+        /// <summary>젤리롤 평균 바깥지름.</summary>
+        public double RollDiameterMm => DiameterMm - 2 * WallMm - 2 * GapMm;
+    }
+
     /// <summary>재료·셀 상수 (steps.json constants). 엔진 전체가 같은 값을 쓴다.</summary>
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class Consts
@@ -65,6 +82,8 @@ namespace BatteryFactory.Sim
         public static Dictionary<string, MaterialConst> Materials;
         public static Dictionary<string, double> Cell;
         public static Dictionary<string, double[]> SheetSizes;
+        public static Dictionary<string, CanConst> CanSizes;
+        public static Dictionary<string, double> Cylinder;
         public static bool Loaded => Chen != null;
         public const string DefaultCathode = "nmc811";
         public static Dictionary<string, CathodeConst> Cathodes;
@@ -76,12 +95,20 @@ namespace BatteryFactory.Sim
             throw new SimError("unknown_input", $"양극재 '{id}'을(를) 모릅니다", "cathode_material", Cathodes.Keys.ToList());
         }
 
+        public static CanConst Can(string size)
+        {
+            if (size != null && CanSizes.TryGetValue(size, out var c)) return c;
+            throw new SimError("unknown_input", $"셀 규격 '{size}'을(를) 모릅니다", "can_size", CanSizes.Keys.ToList());
+        }
+
         public static void Load(JObject constants)
         {
             Chen = constants["chen"].ToObject<ChenConst>();
             Materials = constants["materials"].ToObject<Dictionary<string, MaterialConst>>();
             Cell = constants["cell"].ToObject<Dictionary<string, double>>();
             Cathodes = constants["cathodes"].ToObject<Dictionary<string, CathodeConst>>();
+            CanSizes = constants["can_sizes"].ToObject<Dictionary<string, CanConst>>();
+            Cylinder = constants["cylinder"].ToObject<Dictionary<string, double>>();
             SheetSizes = constants["sheet_sizes"].ToObject<Dictionary<string, double[]>>();
         }
     }

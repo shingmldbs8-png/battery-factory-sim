@@ -6,29 +6,32 @@ from sim.engine import run_full
 from sim.process.registry import CHAINS, build_steps
 
 
+FORMS = [(ct, m) for ct, methods in CHAINS.items() for m in methods]
+
+
 def trend_cases():
     cases, seen = [], set()
-    for method in CHAINS["pouch"]:
-        for step in build_steps("pouch", method):
+    for ct, method in FORMS:
+        for step in build_steps(ct, method):
             specs = {s.name: s for s in step.input_specs()}
             for t in step.trends():
-                key = (step.id, t.input, t.metric)
+                key = (ct, step.id, t.input, t.metric)
                 if key in seen:
                     continue
                 seen.add(key)
-                cases.append(pytest.param(method, step.id, specs[t.input], t, id=f"{step.id}:{t.input}->{t.metric}"))
+                cases.append(pytest.param(ct, method, step.id, specs[t.input], t, id=f"{ct}-{step.id}:{t.input}->{t.metric}"))
     return cases
 
 
-def value_at(method, step_id, name, value, metric):
-    r = run_full({"cell_type": "pouch", "stacking_method": method, "conditions": {step_id: {name: value}}})
+def value_at(ct, method, step_id, name, value, metric):
+    r = run_full({"cell_type": ct, "stacking_method": method, "conditions": {step_id: {name: value}}})
     return r["flat"][metric]
 
 
-@pytest.mark.parametrize("method,step_id,spec,trend", trend_cases())
-def test_ut2_trend_direction(method, step_id, spec, trend):
-    lo = value_at(method, step_id, spec.name, spec.rec_min, trend.metric)
-    hi = value_at(method, step_id, spec.name, spec.rec_max, trend.metric)
+@pytest.mark.parametrize("ct,method,step_id,spec,trend", trend_cases())
+def test_ut2_trend_direction(ct, method, step_id, spec, trend):
+    lo = value_at(ct, method, step_id, spec.name, spec.rec_min, trend.metric)
+    hi = value_at(ct, method, step_id, spec.name, spec.rec_max, trend.metric)
     tol = 1e-6 * max(1.0, abs(lo))
     if trend.direction == "up":
         assert hi > lo + tol, f"{trend.metric}: {lo} → {hi} (기대 ↑)"
@@ -67,9 +70,9 @@ def test_ut3_vacuum_dry_time_up():
     assert b["nd.residual_moisture_ppm"] < a["nd.residual_moisture_ppm"]
 
 
-@pytest.mark.parametrize("method", list(CHAINS["pouch"]))
-def test_ut4_risks_valid(method):
-    state = ProcessChain("pouch", method).run({})
+@pytest.mark.parametrize("ct,method", FORMS)
+def test_ut4_risks_valid(ct, method):
+    state = ProcessChain(ct, method).run({})
     for risks in state.step_risks.values():
         for r in risks:
             assert 0.0 <= r.score <= 1.0

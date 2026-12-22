@@ -103,6 +103,22 @@ namespace BatteryFactory.App
                     p.Pressure = kind == "azs" ? N("heat_press_pressure_mpa") : N("lami_pressure_mpa");
                     if (kind == "azs") p.Gap = N("separator_tension_n");
                     break;
+                case "winding":
+                case "winding_tabless":
+                    p.Rate = Lerp(0.5f, 2f, N("speed_pct"));
+                    p.Gap = N("tension_pct");
+                    p.Pressure = N("tension_pct");
+                    p.Misalign = N("align_tol_mm");
+                    p.Fill = N("notch_share_pct");
+                    break;
+                case "can_assembly":
+                    p.Pressure = N("crimp_pressure_pct");
+                    p.Gap = 1f - N("bead_depth_pct");
+                    break;
+                case "cell_drying":
+                    p.Heat = N("dry_temp_c");
+                    p.Fill = N("dry_time_h");
+                    break;
                 case "tab_weld":
                     p.Heat = N("weld_energy_pct");
                     break;

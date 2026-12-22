@@ -26,12 +26,13 @@ def pore_volume_cm3(state) -> float:
     c, a = state.electrodes["cathode"], state.electrodes["anode"]
     s = state.assembly
     n = s["n_layers"]
+    n_a = 1 if state.cell_type == "cylindrical" else n + 1  # 원통형은 음극도 긴 띠 한 장
     area_c = s["sheet_width_mm"] * s["sheet_height_mm"] / 100.0  # cm2
     area_a = s["anode_width_mm"] * s["anode_height_mm"] / 100.0
     um_cm = 1e-4
     v = (2 * n * c["thickness_um"] * c["porosity"] * area_c
-         + 2 * (n + 1) * a["thickness_um"] * a["porosity"] * area_a
-         + (2 * n + 2) * CELL["separator_um"] * CELL["separator_porosity"] * area_a) * um_cm
+         + 2 * n_a * a["thickness_um"] * a["porosity"] * area_a
+         + 2 * n_a * CELL["separator_um"] * CELL["separator_porosity"] * area_a) * um_cm
     return v
 
 
@@ -58,7 +59,7 @@ class Filling(ProcessStep):
 
     def explain_texts(self):
         return {
-            "beginner": "파우치 안에 전해액(리튬 이온이 다니는 길)을 넣고, 전극 구석구석 스며들 때까지 기다리는 공정이에요.",
+            "beginner": f"{'캔' if self.cell_type == 'cylindrical' else '파우치'} 안에 전해액(리튬 이온이 다니는 길)을 넣고, 전극 구석구석 스며들 때까지 기다리는 공정이에요.",
             "intermediate": "전해액이 기공 부피보다 적으면 마른 부분이 생겨 용량·수명이 줄어요. 많으면 수명엔 좋지만 무게가 늘어 Wh/kg가 떨어져요. 공극률이 낮고 전극이 두꺼울수록 함침이 오래 걸려요.",
             "advanced": "함침도 = min(1, 충전비)·(1 − exp(−t·(0.5+0.5·min(충전비,2))/τ)), τ = 8h·(두께/70µm)²·(0.3/ε)^1.5·√(면적/200cm²). 충전비 = 전해액 부피 / 전체 기공 부피.",
         }
@@ -74,6 +75,8 @@ class Filling(ProcessStep):
         thick = (c["thickness_um"] + a["thickness_um"]) / 2.0
         eps = (c["porosity"] + a["porosity"]) / 2.0
         area_cm2 = state.assembly["sheet_width_mm"] * state.assembly["sheet_height_mm"] / 100.0
+        if state.cell_type == "cylindrical":
+            area_cm2 = (state.assembly["sheet_height_mm"] / 10.0) ** 2  # 전해액은 위아래 끝면으로 스며든다
         tau = 8.0 * (thick / 70.0) ** 2 * (0.3 / eps) ** 1.5 * math.sqrt(area_cm2 / 200.0)
         wetting = min(1.0, fill) * (1.0 - math.exp(-hours * (0.5 + 0.5 * min(fill, 2.0)) / tau))
         state.activation.update({"electrolyte_g": electrolyte_g, "fill_ratio": fill, "wetting": wetting,

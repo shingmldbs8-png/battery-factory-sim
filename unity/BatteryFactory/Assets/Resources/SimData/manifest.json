@@ -1,15 +1,15 @@
 {
   "Assets\\Resources\\SimData\\steps.json": {
     "source": "sim\\data\\steps.json",
-    "sha256": "47a9b65920cb232c25bdd2998e7588e07bf2d272f098a795ac687bad64cda124"
+    "sha256": "372ed50d4fcbf01e2e6fab1197c0083a98352208072cf534857c84fdac083cc8"
   },
   "Assets\\Resources\\SimData\\presets.json": {
     "source": "sim\\data\\presets.json",
-    "sha256": "727634f366f3e591505c6aba45309587ffd5736a048e5da978542c4214e82d9c"
+    "sha256": "38d0a6156950601000bc80934437951478c90565c135a2605c90be87bdd91bfc"
   },
   "Assets\\Resources\\SimData\\process_map.json": {
     "source": "sim\\data\\process_map.json",
-    "sha256": "ecae12efd4d7774057bb0f5e422f73aee7fb33a7cbcb0537e05b6ae573cc96fb"
+    "sha256": "d1f15e6ef1c0af6a4c398448be394e2a7c0d334f398a82dff7b7487e5ca5f2ec"
   },
   "Assets\\Resources\\SimData\\perf_table_v1.meta.json": {
     "source": "sim\\data\\tables\\perf_table_v1.meta.json",
@@ -29,10 +29,10 @@
   },
   "Assets\\Resources\\SimData\\content\\sources.json": {
     "source": "content\\sources.json",
-    "sha256": "cdcfebe5b8d8548aae86bfae35abadf39c15f862ab8100ab8cf86693698768eb"
+    "sha256": "a3cd8c0593328c20d1d7f3e4c02176b49693fba5b943b2ae7d4707cb783cb15a"
   },
   "Assets\\Tests\\Data\\golden_vectors.json": {
     "source": "sim\\data\\golden\\golden_vectors.json",
-    "sha256": "957661a9822a86034fc958ee057cecdccba0d7de9968797f5ecdb2e2f21c70bf"
+    "sha256": "f4a3b288732b8ebf54b4c511563153851761a5e37fca152b14492357782ea386"
   }
 }

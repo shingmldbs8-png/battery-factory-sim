@@ -119,6 +119,8 @@ namespace BatteryFactory.Sim
 
             double weld = CellState.Get(state.Assembly, "weld_factor", 1.0); // 탭 용접 저항 배율 (trend)
             dcir *= weld;
+            double foil = CellState.Get(state.Assembly, "foil_resistance_mohm", 0.0); // 원통형: 전류가 호일을 따라 나가는 저항
+            dcir += foil;
 
             double plating = state.MergedRisks().Where(r => r.Id == "lithium_plating").Select(r => r.Score).DefaultIfEmpty(0.0).Max();
             double kLife = LifeK(state, plating);
@@ -131,11 +133,12 @@ namespace BatteryFactory.Sim
             perf.EnergyWh = Mt(energy02, 3, "Wh", conf, sPerf, "0.2C 방전 곡선 적분");
             perf.MeanVoltageV = Mt(cap02 > 0 ? energy02 / cap02 : 0.0, 4, "V", conf, sPerf, "0.2C 방전 에너지 / 용량");
             perf.WhPerKg = Mt(energy02 / (design.CellMassG / 1000.0), 2, "Wh/kg", "medium", sPerfDesign, "셀 무게는 부품 구성표로 추정");
-            perf.WhPerL = Mt(energy02 / (design.CellVolumeCm3 / 1000.0), 2, "Wh/L", "medium", sPerfDesign, "실링부 포함 외형 부피 기준");
+            perf.WhPerL = Mt(energy02 / (design.CellVolumeCm3 / 1000.0), 2, "Wh/L", "medium", sPerfDesign, state.IsCylinder ? "원통 외형 부피 기준" : "실링부 포함 외형 부피 기준");
             perf.IcePct = Mt(ice * 100.0, 2, "%", "trend", SSei);
             perf.Retention2CPct = Mt(retention, 3, "%", conf, sPerf, "2C 용량 / 0.2C 용량");
-            perf.DcirMohm = Mt(dcir, 4, "mΩ", weld == 1.0 ? "medium" : "trend", sPerf,
-                "0.2C·1C 초기 전압 차로 추정" + (weld == 1.0 ? "" : ", 탭 용접 경향식 반영"));
+            perf.DcirMohm = Mt(dcir, 4, "mΩ", weld == 1.0 && foil == 0.0 ? "medium" : "trend", sPerf,
+                "0.2C·1C 초기 전압 차로 추정" + (weld == 1.0 ? "" : ", 탭 용접 경향식 반영")
+                + (foil == 0.0 ? "" : ", 호일 저항 더함. 방전 곡선에는 넣지 않음"));
             perf.CycleLife80 = Mt(cycles80, 0, "cycles", "trend", sLife, "SEI √t 성장 경험식");
             perf.CycleTrend = new Curve
             {

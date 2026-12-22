@@ -1,9 +1,10 @@
 """ProcessChain: 공정 조건 → 공정별 결과 + CellDesign."""
 from __future__ import annotations
 
+import math
 from typing import Any
 
-from .constants import CATHODES, CELL, DEFAULT_CATHODE
+from .constants import CAN_SIZES, CATHODES, CELL, CYLINDER, DEFAULT_CATHODE
 from .electrochem import q_neg_total_ah_m2, q_pos_window_ah_m2
 from .state import CellDesign, CellState
 
@@ -20,12 +21,13 @@ class SimError(Exception):
 
 
 class ProcessChain:
-    def __init__(self, cell_type: str = "pouch", stacking_method: str = "lami_stack",
+    def __init__(self, cell_type: str = "pouch", stacking_method: str | None = None,
                  cathode_material: str = DEFAULT_CATHODE):
         from sim.process.registry import CHAINS, all_step_ids, build_steps
         if cell_type not in CHAINS:
             raise SimError("not_implemented", f"'{cell_type}' 형식은 아직 준비 중입니다 (05_formats 단계)", "cell_type",
                            list(CHAINS))
+        stacking_method = stacking_method or next(iter(CHAINS[cell_type]))  # 형식의 첫 방식이 기본값
         if stacking_method not in CHAINS[cell_type]:
             raise SimError("unknown_step", f"적층 방식 '{stacking_method}'을(를) 모릅니다", "stacking_method",
                            list(CHAINS[cell_type]))
@@ -112,6 +114,8 @@ class ProcessChain:
 def cell_mass_g(state: CellState) -> float:
     """셀 무게 [g] = 코팅 + 집전체 + 분리막 + 전해액 + 탭 + 파우치."""
     c, a, s = state.electrodes["cathode"], state.electrodes["anode"], state.assembly
+    if state.cell_type == "cylindrical":
+        return cylinder_mass_g(state)
     n = s["n_layers"]
     area_c = s["sheet_width_mm"] * s["sheet_height_mm"] / 100.0  # cm2
     area_a = s["anode_width_mm"] * s["anode_height_mm"] / 100.0
@@ -124,6 +128,23 @@ def cell_mass_g(state: CellState) -> float:
     pouch_area = s["cell_width_mm"] * s["cell_length_mm"] / 100.0
     pouch = 2 * pouch_area * CELL["pouch_foil_mm"] / 10.0 * CELL["pouch_density"]
     return coat + foils + sep + state.activation["electrolyte_g"] + tabs + pouch
+
+
+def cylinder_mass_g(state: CellState) -> float:
+    """원통형 셀 무게 [g] = 코팅 + 집전체 + 분리막 + 전해액 + 캔 + 캡 + 집전판(탭리스). 전극은 양면 띠 한 장씩."""
+    c, a, s = state.electrodes["cathode"], state.electrodes["anode"], state.assembly
+    can = CAN_SIZES[s["can_size"]]
+    area_c = s["sheet_width_mm"] * s["sheet_height_mm"] / 100.0  # cm2
+    area_a = s["anode_width_mm"] * s["anode_height_mm"] / 100.0
+    area_s = s["anode_width_mm"] * s["separator_height_mm"] / 100.0
+    um = 1e-4  # cm
+    coat = 2 * (c["loading_mg_cm2"] * area_c + a["loading_mg_cm2"] * area_a) / 1000.0
+    foils = (CELL["al_foil_um"] * um * CELL["al_density"] * area_c + CELL["cu_foil_um"] * um * CELL["cu_density"] * area_a)
+    sep = 2 * CELL["separator_um"] * um * (1 - CELL["separator_porosity"]) * CELL["separator_density"] * area_s
+    r = can["diameter_mm"] / 2.0
+    shell = math.pi * (r ** 2 - (r - can["wall_mm"]) ** 2) * can["height_mm"] + math.pi * r ** 2 * can["base_mm"]  # mm3
+    discs = math.pi * (s["roll_diameter_mm"] / 2.0) ** 2 * can["disc_mm"] * (CELL["al_density"] + CELL["cu_density"]) / 1000.0
+    return coat + foils + sep + state.activation["electrolyte_g"] + shell * CYLINDER["can_density"] / 1000.0 + can["cap_g"] + discs
 
 
 def flatten_state(state: CellState) -> dict[str, float]:

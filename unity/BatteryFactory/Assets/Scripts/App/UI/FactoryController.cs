@@ -147,6 +147,7 @@ namespace BatteryFactory.App
             router.OnDrag += d => { if (finished.Open) finished.Drag(d); };
             router.OnZoom += (f, _) => { if (finished.Open) finished.Zoom(f); };
             GameSession.Changed += OnSessionChanged;
+            GameSession.ValueChanged += SelectSize;
             SelectProcess(ProcessCatalog.Keys()[0], false);
             ShowTab("condition");
             if (!dataOk)
@@ -156,6 +157,7 @@ namespace BatteryFactory.App
         void OnDestroy()
         {
             GameSession.Changed -= OnSessionChanged;
+            GameSession.ValueChanged -= SelectSize;
             condition?.Change.Dispose();
         }
 
@@ -171,9 +173,29 @@ namespace BatteryFactory.App
             if (showAllBtn != null) showAllBtn.style.display = DisplayStyle.None;
             UiKit.SelectSegment(doc.rootVisualElement.Q("level-group"), GameSession.Level);
             UiKit.SelectSegment(doc.rootVisualElement.Q("stack-group"), GameSession.Request.StackingMethod);
+            BuildSizeGroup();
             RebuildLine();
             RefreshAll();
         }
+
+        VisualElement sizeHost;
+        string sizeMethod;
+
+        void BuildSizeGroup()
+        {
+            string method = GameSession.Request.StackingMethod;
+            bool on = ProcessCatalog.IsCylinder(method);
+            sizeHost.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            if (on && sizeMethod != method && VisualParams.SpecsOf(method).TryGetValue("can_size", out var spec))
+            {
+                sizeMethod = method;
+                sizeHost.Clear();
+                sizeHost.Add(UiKit.Segmented(spec.Choices.ConvertAll(c => (c.ToString(), c.ToString(), true)), GameSession.CanSize, GameSession.SetCanSize));
+            }
+            else SelectSize();
+        }
+
+        void SelectSize() => UiKit.SelectSegment(sizeHost, GameSession.CanSize);
 
         void RebuildLine()
         {
@@ -191,7 +213,7 @@ namespace BatteryFactory.App
             if (selectedKey == null) return;
             // 적층 방식이 바뀌어 없어진 공정이면 같은 자리의 공정으로
             var now = ProcessCatalog.Find(selectedKey)
-                ?? ProcessCatalog.Steps().Find(x => x.Def.No == selectedNo) ?? ProcessCatalog.Steps()[0];
+                ?? ProcessCatalog.Steps().Find(x => x.No == selectedNo) ?? ProcessCatalog.Steps()[0];
             SelectProcess(now.Key, false);
             if (zoneFocus != null) AimZone(0f);
         }
@@ -223,10 +245,15 @@ namespace BatteryFactory.App
                 (Levels.Beginner, "초급", true), (Levels.Intermediate, "중급", true), (Levels.Advanced, "고급", true),
             }, GameSession.Level, GameSession.SetLevel));
             var stackHost = root.Q("stack-group");
-            stackHost.Add(UiKit.Segmented(new List<(string, string, bool)>
-            {
-                ("lami_stack", "라미·스택", true), ("stack_fold", "라미·폴딩", true), ("azs", "Z폴딩", true),
-            }, GameSession.Request.StackingMethod, GameSession.SetStacking));
+            stackHost.Add(UiKit.Segmented(GameSession.CellType == "cylindrical"
+                ? new List<(string, string, bool)> { ("winding", "탭", true), ("winding_tabless", "탭리스", true) }
+                : new List<(string, string, bool)> { ("lami_stack", "라미·스택", true), ("stack_fold", "라미·폴딩", true), ("azs", "Z폴딩", true) },
+                GameSession.Request.StackingMethod, GameSession.SetStacking));
+            // 원통형 규격: 방식마다 고를 수 있는 크기가 다르다 (14_cylindrical.md 14.2)
+            sizeHost = UiKit.Box("group");
+            sizeHost.name = "size-group";
+            stackHost.parent.Insert(stackHost.parent.IndexOf(stackHost) + 1, sizeHost);
+            BuildSizeGroup();
 
             condition = new ConditionPanel();
             result = new ResultDashboard();
@@ -577,7 +604,7 @@ namespace BatteryFactory.App
             var zone = ProcessCatalog.Zone(proc.Def.Zone);
             var inZone = ProcessCatalog.OfZone(zone.Id);
             string counterText = $"{zone.Name} {inZone.FindIndex(x => x.Key == proc.Key) + 1} / {inZone.Count}";
-            string titleText = $"{proc.Def.No}. {proc.Name}";
+            string titleText = $"{proc.No}. {proc.Name}";
             string caption = ProcessCatalog.Text(proc.Def.What, GameSession.Level);
             if (seg.Stage != null)
             {
@@ -701,7 +728,7 @@ namespace BatteryFactory.App
             if (p == null) return;
             if (openConditions && watchMode && key != selectedKey) StopDirector();
             selectedKey = key;
-            selectedNo = p.Def.No;
+            selectedNo = p.No;
             var node = line.Find(p.NodeId);
             if (selected != null) selected.SetSelected(false);
             selected = node;

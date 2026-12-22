@@ -332,14 +332,15 @@ namespace BatteryFactory.Sim.Tests
         {
             foreach (var p in data.Presets)
             foreach (var cathode in Consts.Cathodes.Keys)
-            foreach (var method in new[] { "lami_stack", "stack_fold", "azs" })
+            foreach (var method in p.Request.CellType == "cylindrical" ? new[] { "winding", "winding_tabless" } : new[] { "lami_stack", "stack_fold", "azs" })
             {
                 var r = p.RequestFor(cathode);
                 r.StackingMethod = method;
                 r.Conditions.Remove("lami_stack");
                 r.Conditions.Remove("azs");
+                r.Conditions.Remove("winding");
                 var run = engine.RunFull(r);
-                Assert.Greater(run.Perf.Performance.CapacityAh.Value, 5, $"{p.Id}/{cathode}/{method}");
+                Assert.Greater(run.Perf.Performance.CapacityAh.Value, method == "winding" ? 2 : 5, $"{p.Id}/{cathode}/{method}");
                 Assert.AreEqual(cathode, run.State.CathodeMaterial);
             }
         }

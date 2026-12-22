@@ -64,7 +64,7 @@ def test_errors():
         ProcessChain().run({"pkg": {"bad_key": 1}})
     assert e.value.code == "unknown_input"
     with pytest.raises(SimError) as e:
-        ProcessChain("cylindrical")
+        ProcessChain("prismatic")
     assert e.value.code == "not_implemented"
 
 

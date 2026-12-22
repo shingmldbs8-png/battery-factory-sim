@@ -51,15 +51,20 @@ namespace BatteryFactory.App
         {
             "mixing/stir", "coating/dry", "press/press", "stack/stack", "fold/fold", "zfold/stack", "tab_weld/lead",
             "wetting/wet", "formation/charge", "cycling/discharge", "inspection/check",
+            "cyl_notch/notch", "cyl_disc/fold", "cyl_disc/weld", "cyl_insert/insert", "cyl_bead/bead",
+            "cyl_fill/inject", "cyl_fill_hole/inject", "cyl_crimp/crimp", "cyl_crimp_hole/crimp",
         };
 
         /// <summary>첫 충전은 SEI 2~5장면을 보여주므로 더 길게 (11_sei_animation).</summary>
         public const float SeiStageSeconds = 8f;
+        /// <summary>와인딩은 원통형에서 가장 중요한 장면이라 길게 (14_cylindrical).</summary>
+        public const float WindSeconds = 8f;
 
         public static float SecondsOf(string stepId, string tag)
         {
             string k = KindOf(stepId) + "/" + tag;
             if (k == "formation/charge") return SeiStageSeconds;
+            if (k == "cyl_wind/wind") return WindSeconds;
             return keyStages.Contains(k) ? KeyStageSeconds : StageSeconds;
         }
 
@@ -151,6 +156,87 @@ namespace BatteryFactory.App
                 new DetailStage("evacuate", "공기 빼기", "진공 챔버에서 남은 공기를 빼면 파우치가 스택에 달라붙어요", new Vector3(0, 1.2f, 0), 1.8f, "seal"),
                 new DetailStage("close", "마지막 변 실링", "열려 있던 한 변을 붙여 완전히 닫아요", new Vector3(0, 1.4f, 0), 1.8f, "seal"),
             },
+            // ── 원통형 조립 (14_cylindrical.md 14.4 장면표). 순서는 회사마다 다르고 여기서는 대표 순서로 보여준다
+            ["cyl_tab"] = new[]
+            {
+                new DetailStage("weld", "탭 용접", "코팅이 없는 자리에 양극 알루미늄 탭과 음극 탭을 눌러 붙여요", new Vector3(0, 1.4f, 0), 1.8f, "weld"),
+                new DetailStage("tape", "테이프 덮기", "탭 가장자리가 분리막을 찌르지 않게 테이프로 덮어요", new Vector3(0.5f, 1.3f, 0), 1.8f, null),
+            },
+            ["cyl_notch"] = new[]
+            {
+                new DetailStage("notch", "끝단 노칭", "레이저가 지나가며 코팅 없는 끝단을 여러 조각 탭으로 잘라요", new Vector3(0, 1.4f, 0), 1.8f, "notch"),
+            },
+            ["cyl_wind"] = new[]
+            {
+                new DetailStage("thread", "심에 물리기", "양극 · 분리막 · 음극 · 분리막 네 겹의 끝을 가운데 심에 물려요", new Vector3(0.6f, 1.5f, 0), 2.2f, null),
+                new DetailStage("wind", "감기", "심이 돌며 네 겹을 팽팽하게 감아요. 감길수록 굵어져요", new Vector3(0.6f, 1.5f, 0), 2.0f, null),
+                new DetailStage("finish", "자르고 고정", "띠를 자르고 끝을 테이프로 붙여 풀리지 않게 해요", new Vector3(0.6f, 1.5f, 0), 1.8f, null),
+            },
+            ["cyl_move"] = new[]
+            {
+                new DetailStage("scan", "돌려서 검사", "붉은 빛 아래에서 한 바퀴 돌리며 감긴 모양을 확인해요", new Vector3(1.4f, 1.3f, 0), 1.8f, null),
+                new DetailStage("pick", "집어 옮기기", "한 줄로 늘어선 집게가 젤리롤 여러 개를 한꺼번에 옮겨요", new Vector3(1.4f, 1.6f, 0), 2.0f, null),
+            },
+            ["cyl_disc"] = new[]
+            {
+                new DetailStage("fold", "끝단 눕히기", "조각난 끝단을 안쪽으로 눕혀 평평한 면을 만들어요", new Vector3(0, 1.3f, 0), 1.8f, null),
+                new DetailStage("weld", "집전판 용접", "평평해진 양 끝에 동그란 집전판을 놓고 레이저로 붙여요", new Vector3(0, 1.5f, 0), 1.8f, null),
+                new DetailStage("pick", "집어 옮기기", "집게가 젤리롤을 들어 캔 삽입기로 옮겨요", new Vector3(0.4f, 1.6f, 0), 2.0f, null),
+            },
+            ["cyl_insert"] = new[]
+            {
+                new DetailStage("insert", "캔에 넣기", "회전판이 돌며 젤리롤을 빈 캔에 하나씩 넣어요", new Vector3(0, 1.4f, 0), 2.0f, null),
+            },
+            ["cyl_bottom"] = new[]
+            {
+                new DetailStage("weld", "바닥 용접", "가운데 빈 곳으로 용접봉을 넣어 음극 탭을 캔 바닥에 붙여요", new Vector3(0.9f, 1.4f, 0), 1.8f, null),
+            },
+            ["cyl_terminal"] = new[]
+            {
+                new DetailStage("weld", "단자 용접", "양극 집전판의 탭을 바닥 가운데 단자에 붙여요. 절연판이 캔과 닿지 않게 막아요", new Vector3(0.9f, 1.4f, 0), 1.8f, null),
+            },
+            ["cyl_bead"] = new[]
+            {
+                new DetailStage("bead", "목 만들기", "캔을 돌리며 옆에서 롤러로 눌러 목에 홈을 파요. 홈이 젤리롤을 잡고 캡을 받쳐요", new Vector3(-0.5f, 1.4f, 0), 1.8f, null),
+            },
+            ["cyl_crimp_hole"] = new[]
+            {
+                new DetailStage("cap", "캡 덮기", "가운데 구멍이 있는 캡을 홈 위에 올려요", new Vector3(0.6f, 1.6f, 0), 1.8f, null),
+                new DetailStage("crimp", "끝 말아 닫기", "금형이 내려와 캔 끝을 안으로 말아 캡을 꽉 물어요. 음극 집전판도 함께 눌려 캔과 이어져요", new Vector3(0.6f, 1.6f, 0), 1.8f, null),
+            },
+            ["cyl_dry"] = new[]
+            {
+                new DetailStage("dry", "진공 건조", "셀을 데우고 공기를 빼서 남은 수분을 날려요. 수분은 전해액과 만나 가스를 만들어요", new Vector3(0, 1.2f, 0), 2.0f, "wetting"),
+            },
+            ["cyl_dry_hole"] = new[]
+            {
+                new DetailStage("dry", "진공 건조", "셀을 데우고 공기를 빼서 남은 수분을 날려요. 수분은 전해액과 만나 가스를 만들어요", new Vector3(0, 1.2f, 0), 2.0f, "wetting"),
+            },
+            ["cyl_fill"] = new[]
+            {
+                new DetailStage("vacuum", "진공", "캔 속 공기를 빼서 전해액이 잘 들어가게 해요", new Vector3(0, 1.5f, 0), 1.8f, "wetting"),
+                new DetailStage("inject", "주입", "노즐이 한 줄로 내려와 정해진 양의 전해액을 넣어요", new Vector3(0, 1.4f, 0), 1.8f, "wetting"),
+            },
+            ["cyl_fill_hole"] = new[]
+            {
+                new DetailStage("vacuum", "진공", "캔 속 공기를 빼서 전해액이 잘 들어가게 해요", new Vector3(0, 1.5f, 0), 1.8f, "wetting"),
+                new DetailStage("inject", "주입", "노즐이 한 줄로 내려와 캡 가운데 구멍으로 정해진 양의 전해액을 넣어요", new Vector3(0, 1.4f, 0), 1.8f, "wetting"),
+            },
+            ["cyl_crimp"] = new[]
+            {
+                new DetailStage("cap", "캡 용접·덮기", "양극 탭을 캡에 붙이고 홈 위에 캡을 올려요", new Vector3(-0.6f, 1.6f, 0), 1.8f, null),
+                new DetailStage("crimp", "끝 말아 닫기", "금형이 내려와 캔 끝을 안으로 말아 닫아요. 고무 고리가 전기와 전해액을 막아요", new Vector3(-0.6f, 1.6f, 0), 1.8f, null),
+            },
+            ["cyl_sleeve"] = new[]
+            {
+                new DetailStage("sleeve", "튜브 씌우기", "얇은 튜브를 씌우고 데워 줄이면 캔 겉면이 절연돼요", new Vector3(0.7f, 1.4f, 0), 1.8f, null),
+                new DetailStage("out", "다음 공정으로", "회전판과 S자 통로를 지나 활성화 공정으로 가요", new Vector3(1.2f, 1.2f, 0), 2.0f, null),
+            },
+            ["cyl_plug"] = new[]
+            {
+                new DetailStage("plug", "구멍 막기", "주액 구멍을 금속 마개로 막아 완전히 닫아요", new Vector3(0, 1.5f, 0), 1.8f, null),
+                new DetailStage("out", "다음 공정으로", "회전판과 S자 통로를 지나 활성화 공정으로 가요", new Vector3(1.0f, 1.2f, 0), 2.0f, null),
+            },
             ["wetting"] = new[]
             {
                 new DetailStage("wet", "함침", "전해액이 전극 구멍 속으로 스며들 때까지 상온에서 기다려요", new Vector3(0, 1.2f, -1.0f), 2.2f, "wetting"),
@@ -226,6 +312,23 @@ namespace BatteryFactory.App
                 case "cycling": return new[] { "measured_capacity_ah", "capacity_ratio_pct" };
                 case "grading": return new[] { "grade", "capacity_ratio_pct" };
                 case "inspection": return new[] { "qc_pass_count" };
+                case "cyl_tab":
+                case "cyl_disc":
+                case "cyl_bottom":
+                case "cyl_terminal": return new[] { "weld_area_idx", "weld_resistance_rel" };
+                case "cyl_notch": return new[] { "foil_resistance_mohm" };
+                case "cyl_wind": return new[] { "n_turns", "roll_diameter_mm" };
+                case "cyl_move": return new[] { "roll_diameter_mm", "overhang_margin_mm" };
+                case "cyl_insert": return new[] { "cell_diameter_mm", "cell_height_mm" };
+                case "cyl_bead": return new[] { "bead_hold_idx" };
+                case "cyl_dry":
+                case "cyl_dry_hole": return new[] { "residual_moisture_ppm" };
+                case "cyl_fill":
+                case "cyl_fill_hole": return new[] { "electrolyte_g", "fill_ratio" };
+                case "cyl_crimp":
+                case "cyl_crimp_hole": return new[] { "seal_strength_idx" };
+                case "cyl_sleeve":
+                case "cyl_plug": return new[] { "cell_volume_cm3" };
             }
             return Array.Empty<string>();
         }
@@ -246,6 +349,10 @@ namespace BatteryFactory.App
                 case "hot_aging":
                 case "rt_aging": return ((0, 0f), (0, 0.9f));
                 case "cycling": return ((0, 0f), (0, 1f));
+                case "cyl_wind": return ((0, 1f), (2, 1f));     // 심에 물린 띠 → 다 감은 젤리롤
+                case "cyl_disc": return ((0, 0f), (1, 1f));     // 선 끝단 → 집전판을 붙인 끝
+                case "cyl_sleeve":
+                case "cyl_plug": return ((0, 0f), (0, 1f));
             }
             return ((0, 0f), (last, 1f));
         }

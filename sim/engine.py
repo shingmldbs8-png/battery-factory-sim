@@ -33,7 +33,7 @@ def design_metrics(d: CellDesign) -> dict[str, Metric]:
 
 def run_full(request: dict, mode: str = "table") -> dict:
     """요청 → 내부 결과 묶음 (state, design, perf, flat)."""
-    chain = ProcessChain(request.get("cell_type", "pouch"), request.get("stacking_method", "lami_stack"),
+    chain = ProcessChain(request.get("cell_type", "pouch"), request.get("stacking_method"),
                          request.get("cathode_material") or DEFAULT_CATHODE)
     state = chain.run(request.get("conditions"))
     design = chain.to_design(state)

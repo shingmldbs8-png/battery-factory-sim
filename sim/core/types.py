@@ -74,6 +74,8 @@ RISK_LABELS = {
     "separator_damage": "분리막 기공 막힘·수축",
     "separator_wrinkle": "분리막 주름",
     "weld_damage": "탭 용접 손상",
+    "electrode_break": "전극 끊어짐",
+    "can_crack": "캔 균열",
     "leak": "누액",
     "seal_insulation": "실링부 절연 손상",
     "poor_wetting": "함침 부족",

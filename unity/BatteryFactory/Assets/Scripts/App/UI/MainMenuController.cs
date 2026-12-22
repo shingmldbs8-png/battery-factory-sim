@@ -1,4 +1,4 @@
-// 메인 메뉴: 난이도, 셀 형식(지금은 파우치만), 새로 시작·이어하기, 버전 표시.
+// 메인 메뉴: 난이도, 셀 형식(파우치·원통형), 새로 시작·이어하기, 버전 표시.
 using System.Collections.Generic;
 using BatteryFactory.Sim;
 using UnityEngine;
@@ -36,6 +36,7 @@ namespace BatteryFactory.App
             {
                 GameSession.Load();
                 level = GameSession.Level;
+                cellType = GameSession.CellType;
             }
 
             var desc = root.Q<Label>("level-desc");
@@ -47,7 +48,7 @@ namespace BatteryFactory.App
 
             root.Q("type-group").Add(UiKit.Segmented(new List<(string, string, bool)>
             {
-                ("pouch", "파우치", true), ("prismatic", "각형 (준비 중)", false), ("cylindrical", "원통형 (준비 중)", false),
+                ("pouch", "파우치", true), ("prismatic", "각형 (준비 중)", false), ("cylindrical", "원통형", true),
             }, cellType, id => cellType = id));
 
             root.Q<Button>("btn-new").clicked += () =>

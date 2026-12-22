@@ -8,7 +8,7 @@ namespace BatteryFactory.Sim
     {
         [JsonProperty("cell_type")] public string CellType = "pouch";
         [JsonProperty("level")] public string Level = Levels.Beginner;
-        [JsonProperty("stacking_method")] public string StackingMethod = "lami_stack";
+        [JsonProperty("stacking_method")] public string StackingMethod; // 없으면 형식의 첫 방식
         [JsonProperty("cathode_material")] public string CathodeMaterial = Consts.DefaultCathode;
         [JsonProperty("conditions")] public Dictionary<string, Dictionary<string, object>> Conditions =
             new Dictionary<string, Dictionary<string, object>>();

@@ -135,6 +135,7 @@ namespace BatteryFactory.App
         RenderTexture target;
         Transform root;
         readonly Dictionary<string, Transform> groups = new Dictionary<string, Transform>();
+        readonly Dictionary<string, System.Action<Transform>> lazy = new Dictionary<string, System.Action<Transform>>();
         string shownGroup, lastStep;
         bool built;
 
@@ -186,6 +187,12 @@ namespace BatteryFactory.App
             cam.enabled = false;
             camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = false;
 
+            // 원통형 묶음은 처음 보여줄 때 만든다 (파우치만 볼 때는 비용이 없게)
+            lazy["cylinder"] = BuildCylinder;
+            lazy["cylinderSeal"] = BuildCylinderSeal;
+            lazy["cylCell"] = BuildCylinderCell;
+            lazy["cylFinished"] = BuildCylinderFinished;
+
             BuildMixing(Group("mixing"));
             BuildCoating(Group("coating"));
             BuildPress(Group("rs"));
@@ -225,10 +232,22 @@ namespace BatteryFactory.App
             ReleaseTarget();
             foreach (var m in new[] { upper, lower, bagUp, bagLow, fUp, fLow }) m?.Dispose();
             DisposePress();
+            DisposeCylinder();
+            DisposeCylinderScenes();
+            DisposeCylinderSealScenes();
         }
 
-        static string GroupOf(string stepId)
+        static string GroupOf(string stepId, bool cylinder)
         {
+            switch (stepId)
+            {
+                case "cyl_tab":
+                case "cyl_notch":
+                case "cyl_wind":
+                case "cyl_move":
+                case "cyl_disc": return "cylinder";
+            }
+            if (CylinderTimeline.Owns(stepId)) return "cylinderSeal";
             switch (DetailCatalog.KindOf(stepId))
             {
                 case "press":
@@ -243,16 +262,27 @@ namespace BatteryFactory.App
                 case "fold": return "fold";
                 case "mixing":
                 case "coating": return DetailCatalog.KindOf(stepId);
-                default: return "cell";
+                default: return cylinder ? "cylCell" : "cell";
             }
         }
+
+        /// <summary>무대용 빛과 반사를 쓰는 묶음 (13_visual_pilot.md, 원통형은 14_cylindrical.md).</summary>
+        static bool StageLit(string group) => group == "rs" || group.StartsWith("cyl");
 
         bool Switch(string group)
         {
             if (shownGroup == group) return false;
+            if (lazy.TryGetValue(group, out var build))
+            {
+                lazy.Remove(group);
+                var g = Group(group);
+                build(g);
+                StageLook.BuildLights(g);
+                StageLook.BindReflection(root, g);
+            }
             foreach (var kv in groups) kv.Value.gameObject.SetActive(kv.Key == group);
             shownGroup = group;
-            StageLook.Apply(cam, group == "rs");
+            StageLook.Apply(cam, StageLit(group));
             return true;
         }
 
@@ -265,11 +295,12 @@ namespace BatteryFactory.App
             State = s;
             Clock += dt;
             Labels.Clear();
-            bool cut = Switch(GroupOf(stepId));
+            string group = GroupOf(stepId, w.IsCylinder);
+            bool cut = Switch(group);
             bool cat = !stepId.StartsWith("anode");
-            string scene = GroupOf(stepId) + (cat ? "" : "/anode");
+            string scene = group + (cat ? "" : "/anode");
             if (lastStep != scene) { cut = true; lastStep = scene; }
-            switch (GroupOf(stepId))
+            switch (group)
             {
                 case "mixing": DrawMixing(s.Electrode(cat), cat, tag, t, v); break;
                 case "coating": DrawCoating(s.Electrode(cat), w, cat, tag, v); break;
@@ -277,6 +308,9 @@ namespace BatteryFactory.App
                 case "nd": DrawNotch(s, w, tag, t, v); break;
                 case "stack": DrawStack(s, w, w.Azs, tag, t, v); break;
                 case "fold": DrawFold(s, w, tag); break;
+                case "cylinder": DrawCylinder(s, w, stepId, tag, t, v); break;
+                case "cylinderSeal": DrawCylinderSeal(s, w, stepId, tag, t, v); break;
+                case "cylCell": DrawCylinderCell(s, w, DetailCatalog.KindOf(stepId), tag, t, v); break;
                 default: DrawCell(s, w, DetailCatalog.KindOf(stepId), tag, t, v); break;
             }
             Aim(PoseOf(stepId, poseTag ?? tag, w), cut, Time.unscaledDeltaTime);
@@ -301,6 +335,12 @@ namespace BatteryFactory.App
 
         static Pose PoseOf(string stepId, string tag, WorkpieceSpec w)
         {
+            switch (GroupOf(stepId, w.IsCylinder))
+            {
+                case "cylinder": return CylinderPose(stepId, tag, w);
+                case "cylinderSeal": return CylinderSealPose(stepId, tag, w);
+                case "cylCell": return CylinderCellPose(DetailCatalog.KindOf(stepId), tag);
+            }
             float len = w.CellL * CellScale;
             float sheet = SheetLen(w) * 0.6f;
             switch (DetailCatalog.KindOf(stepId) + "/" + tag)

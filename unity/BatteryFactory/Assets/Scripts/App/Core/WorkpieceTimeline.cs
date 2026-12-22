@@ -26,11 +26,15 @@ namespace BatteryFactory.App
         public readonly float[] Anode = new float[(int)El.Count];
         public readonly float[] Cell = new float[(int)Ce.Count];
 
+        /// <summary>원통형 조립의 변화 (CylinderTimeline).</summary>
+        public readonly float[] Cylinder = new float[(int)Cy.Count];
+
         public float[] Electrode(bool cathode) => cathode ? Cathode : Anode;
         public float this[Ce k] => Cell[(int)k];
+        public float this[Cy k] => Cylinder[(int)k];
 
         /// <summary>모든 값을 한 줄로 (테스트·비교용).</summary>
-        public IEnumerable<float> All() => Cathode.Concat(Anode).Concat(Cell);
+        public IEnumerable<float> All() => Cathode.Concat(Anode).Concat(Cell).Concat(Cylinder);
     }
 
     public static class WorkpieceTimeline
@@ -42,6 +46,7 @@ namespace BatteryFactory.App
         public static void Apply(WorkpieceState s, string stepId, string tag, float t)
         {
             t = Mathf.Clamp01(t);
+            if (CylinderTimeline.Owns(stepId)) { CylinderTimeline.Apply(s, stepId, tag, t); return; }
             var e = s.Electrode(stepId == null || !stepId.StartsWith("anode"));
             var c = s.Cell;
             void E(El k, float to, float p) => e[(int)k] = Mathf.Lerp(e[(int)k], to, p);
@@ -145,6 +150,7 @@ namespace BatteryFactory.App
 
         public static string NameOf(string stepId, string tag)
         {
+            if (CylinderTimeline.Owns(stepId)) return CylinderTimeline.NameOf(stepId, tag);
             string p = stepId != null && stepId.StartsWith("anode") ? "음극" : "양극";
             switch (DetailCatalog.KindOf(stepId) + "/" + tag)
             {
@@ -202,6 +208,7 @@ namespace BatteryFactory.App
         /// <summary>작업물 화면에 크게 보여줄 숫자 한 줄. 계산값과 사용자가 정한 조건만 쓴다 (없으면 진행 정도).</summary>
         public static string Readout(WorkpieceState s, WorkpieceSpec w, string stepId, string tag)
         {
+            if (CylinderTimeline.Owns(stepId)) return CylinderTimeline.Readout(s, w, stepId, tag);
             bool cat = stepId == null || !stepId.StartsWith("anode");
             var e = s.Electrode(cat);
             string Pct(float v) => Mathf.RoundToInt(v * 100f) + "%";
@@ -246,7 +253,25 @@ namespace BatteryFactory.App
         /// <summary>정렬 공차 (mm).</summary>
         public float TolMm = 0.3f;
         public int Layers = 20;
-        /// <summary>적층 방식 (lami_stack · stack_fold · azs).</summary>
+        // ── 원통형 (mm). 와인딩·캔 조립 결과와 조건에서 온다 ──
+        public bool IsCylinder => ProcessCatalog.IsCylinder(Method);
+        public bool Tabless => Method == "winding_tabless";
+        public string CanSize = "21700";
+        public float DiaMm = 21f, HeightMm = 70f, WallMm = 0.22f, BaseMm = 0.3f;
+        /// <summary>젤리롤 바깥지름 · 가운데 빈 곳 지름 · 네 겹 한 바퀴의 두께.</summary>
+        public float RollMm = 20.16f, CoreMm = 4f, LayerMm = 0.33f;
+        /// <summary>계산한 감은 수 (화면에는 최대 ShownTurns바퀴만 그린다).</summary>
+        public float Turns = 24f;
+        public float CathodeLenMm = 900f, AnodeLenMm = 960f, CathodeHighMm = 65f, FoilMohm;
+        /// <summary>조건 (추천 대비 %). 노칭 구간 비율은 0~1.</summary>
+        public float TensionPct = 100f, SpeedPct = 100f, BeadPct = 100f, CrimpPct = 100f, WeldPct = 100f, NotchShare = 0.75f;
+        public float DryTempC = 90f, DryHours = 24f;
+        /// <summary>크림핑 밀봉 정도 (0~1).</summary>
+        public float CrimpSeal = 1f;
+        public const int MaxShownTurns = 14;
+        public int ShownTurns => Mathf.Clamp(Mathf.RoundToInt(Turns), 1, MaxShownTurns);
+
+        /// <summary>합치는 방식 (적층 lami_stack · stack_fold · azs / 와인딩 winding · winding_tabless).</summary>
         public string Method = "lami_stack";
         public bool Azs => Method == "azs";
         public float HotDays = 1f, HotTemp = 45f, AgingTemp = 25f, WeldRel = 1f, WeldArea = 0.9f, CapacityAh;
@@ -284,7 +309,7 @@ namespace BatteryFactory.App
 
         public static WorkpieceSpec From(SimulateResponse r, SimulateRequest req)
         {
-            var w = new WorkpieceSpec { Method = req?.StackingMethod ?? "lami_stack" };
+            var w = new WorkpieceSpec { Method = ProcessCatalog.IsMethod(req?.StackingMethod) ? req.StackingMethod : ProcessCatalog.MethodsOf(req?.CellType)[0] };
             if (Consts.Loaded)
             {
                 w.SeparatorUm = (float)Consts.Cell["separator_um"];
@@ -299,12 +324,14 @@ namespace BatteryFactory.App
                 return sr != null && sr.Outputs.TryGetValue(key, out var m) ? (float)m.Value : fallback;
             }
             string stack = w.Method;
+            if (w.IsCylinder) w.OverhangMm = (float)Consts.Cylinder["overhang_mm"];
             w.WetC = Out("cathode.coating", "wet_thickness_um", w.WetC);
             w.DryC = Out("cathode.coating", "dry_thickness_um", w.DryC);
             w.PressC = Out("cathode.rs", "thickness_um", w.PressC);
             w.WetA = Out("anode.coating", "wet_thickness_um", w.WetA);
             w.DryA = Out("anode.coating", "dry_thickness_um", w.DryA);
             w.PressA = Out("anode.rs", "thickness_um", w.PressA);
+            if (w.IsCylinder) w.ReadCylinder(Out, req);
             w.SheetW = Out("nd", "sheet_width_mm", w.SheetW);
             w.SheetH = Out("nd", "sheet_height_mm", w.SheetH);
             w.Layers = Mathf.Max(1, Mathf.RoundToInt(Out(stack, "n_layers", w.Layers)));
@@ -330,19 +357,54 @@ namespace BatteryFactory.App
                 var top = sr.Risks.OrderByDescending(x => x.Score).FirstOrDefault();
                 if (top != null) w.Risks[sr.StepId] = (top.Id, top.Score);
             }
-            float In(string key, float fallback)
-            {
-                if (!VisualParams.SpecsOf("aging_degassing").TryGetValue(key, out var spec)) return fallback;
-                object v = null;
-                if (req != null && req.Conditions.TryGetValue("aging_degassing", out var d) && d != null) d.TryGetValue(key, out v);
-                try { return Convert.ToSingle(v ?? spec.DefaultValue(), CultureInfo.InvariantCulture); }
-                catch (Exception) { return fallback; }
-            }
-            w.AgingDays = In("aging_days", 7f);
-            w.AgingTemp = In("aging_temp_c", 25f);
-            w.HotDays = In("hot_days", 1f);
-            w.HotTemp = In("hot_temp_c", 45f);
+            w.AgingDays = In(req, "aging_degassing", "aging_days", 7f);
+            w.AgingTemp = In(req, "aging_degassing", "aging_temp_c", 25f);
+            w.HotDays = In(req, "aging_degassing", "hot_days", 1f);
+            w.HotTemp = In(req, "aging_degassing", "hot_temp_c", 45f);
             return w;
+        }
+
+        /// <summary>요청에 적힌 조건 값, 없으면 사양의 기본값.</summary>
+        static object InRaw(SimulateRequest req, string step, string key)
+        {
+            if (req != null && req.Conditions.TryGetValue(step, out var d) && d != null && d.TryGetValue(key, out var v) && v != null) return v;
+            return VisualParams.SpecsOf(step).TryGetValue(key, out var spec) ? spec.DefaultValue() : null;
+        }
+
+        static float In(SimulateRequest req, string step, string key, float fallback)
+        {
+            var v = InRaw(req, step, key);
+            if (v == null) return fallback;
+            try { return Convert.ToSingle(v, CultureInfo.InvariantCulture); }
+            catch (Exception) { return fallback; }
+        }
+
+        void ReadCylinder(Func<string, string, float, float> Out, SimulateRequest req)
+        {
+            CanSize = Convert.ToString(InRaw(req, Method, "can_size"), CultureInfo.InvariantCulture);
+            if (string.IsNullOrEmpty(CanSize)) CanSize = Tabless ? "4680" : "21700";
+            var can = Consts.Can(CanSize);
+            DiaMm = (float)can.DiameterMm;
+            HeightMm = (float)can.HeightMm;
+            WallMm = (float)can.WallMm;
+            BaseMm = (float)can.BaseMm;
+            CoreMm = In(req, Method, "core_mm", Tabless ? 5f : 4f);
+            RollMm = Out(Method, "roll_diameter_mm", (float)can.RollDiameterMm);
+            Turns = Out(Method, "n_turns", Turns);
+            LayerMm = (RollMm - CoreMm) / Mathf.Max(0.1f, 2f * Turns);
+            CathodeLenMm = Out(Method, "cathode_length_mm", CathodeLenMm);
+            AnodeLenMm = Out(Method, "anode_length_mm", AnodeLenMm);
+            CathodeHighMm = Out(Method, "cathode_height_mm", CathodeHighMm);
+            FoilMohm = Out(Method, "foil_resistance_mohm", 0f);
+            TensionPct = In(req, Method, "tension_pct", 100f);
+            SpeedPct = In(req, Method, "speed_pct", 100f);
+            NotchShare = In(req, Method, "notch_share_pct", 75f) / 100f;
+            WeldPct = In(req, "tab_weld", "weld_energy_pct", 100f);
+            BeadPct = In(req, "can_assembly", "bead_depth_pct", 100f);
+            CrimpPct = In(req, "can_assembly", "crimp_pressure_pct", 100f);
+            CrimpSeal = Out("can_assembly", "seal_strength_idx", 1f);
+            DryTempC = In(req, "cell_drying", "dry_temp_c", 90f);
+            DryHours = In(req, "cell_drying", "dry_time_h", 24f);
         }
     }
 
