@@ -159,14 +159,16 @@
 - 2026-12-20 **영상 참고 비교** (LG에너지솔루션 공정 소개 영상, 자막 없음 → 화면 글자로 확인): 믹싱 → 코팅 → 롤프레스 → 슬리팅 → 진공 건조 → 노칭 → 스태킹(와인딩과 비교) → 주액 → 활성화(충방전·에이징·디개싱·검사, SEI 설명) → 모듈·팩. **셀 공정은 게임 22공정에 모두 있음**. 게임에 없는 것: 모듈·팩 공정(셀 표면 처리, 모듈 조립, BMS, 팩 형태), 리튬 이온이 오가며 SEI가 생기는 애니메이션. 범위 밖이라 설계 승인 전 구현 안 함
 - 2026-12-20 **SEI 애니메이션** (`docs/design/11_sei_animation.md` 승인·구현): 장면 5개(준비 → 첫 충전 → 전해액 분해 → 막 완성 → 이온만 통과), 엔진의 ICE·SEI 품질·가스 지표로 막 고르기·틈·거품·갇힌 리튬이 바뀜. 제작 연출 포메이션 첫 충전(4 → 8초)과 포메이션 카드 [SEI 생기는 모습 보기] 창(일시정지·장면 넘기기·추천 조건과 나란히, 중급↑ 값 카드). `Core/SeiScene.cs`, `UI/SeiAnimationView.cs`. EditMode 82개 통과, 에디터 플레이 화면 확인 (스크린샷 26·27). 한글 글꼴 에셋 다시 만듦
 - 2026-12-22 **화면 품질 시범: 슬리팅·롤프레스 확대 장면** (`docs/design/13_visual_pilot.md` 승인·구현): A 빛·재질(리니어 색 공간, 무대 반사, 틈새 그림자, 강철·도장·코팅·호일 재질) → B 휘는 띠(`WebPath`·`RibbonMesh`, 위아래로 갈라져 감김) → C 블렌더 설비 모델(`tools/blender/build_slitter.py`). EditMode 102개 통과, Windows 30초 평균 58 fps(원래 56). 저장된 품질 값 때문에 이 PC의 실행 파일이 휴대 기기용 품질로 돌던 문제도 수정(`QualityChoice`)
+- 2026-12-22 **원통형 설계안** (`docs/design/14_cylindrical.md`, **승인 대기**): LG에너지솔루션 공식 유튜브 6편의 움직임을 정리하고 46시리즈(4680·4695·46120)를 추가. 탭 방식(18650·21700)과 탭리스 방식은 순서가 다름(탭리스는 크림핑 뒤 구멍으로 주액). 임시 계산을 공개 실측과 대조: 21700 감은 수 24.4(논문 24.5), 4680 음극 길이 3,397 mm(실측 3,370~3,403). 장면은 코덱스가 만들며 지시서는 `prompts/10_codex_cylinder_scenes.md`. 기능 코드는 아직 없음
 
 ## 다음 할 일
+- **원통형 설계 승인** (`docs/design/14_cylindrical.md`): 승인되면 14.5 순서로 진행 (Claude 엔진·연결부 → 코덱스 장면 → Claude 검사). 사용자 요청으로 각형보다 먼저 한다
 - **화면 품질 시범 판단** (`docs/design/13_visual_pilot.md` 13.9): 슬리팅·롤프레스 장면 구현 완료. 그림 4장(`docs/screenshots/31_visual_pilot.png`)을 보고 다른 공정으로 넓힘 / 일부만 / 중단을 정하면 이어서 설계
 - **갤럭시탭 앱**: 태블릿에 설치해 확인 (켜지는지, 조건·결과가 나오는지(JSON 코드 제거 문제), 터치 감각, 글자 크기, S펜, 프레임, 저장 유지)
 - 앱에 인터넷 권한이 들어 있음 (Unity가 넣음, 게임은 오프라인 동작) — 뺄 수 있는지 확인 필요
 - Android 서명 키: 지금은 이 PC의 디버그 키(사용자 폴더 `.android/debug.keystore`)로 서명됨. 키가 바뀌면 위에 덮어 설치할 수 없으니, 여러 사람에게 나눠 주기 전에 전용 키를 정하기 (키는 git에 올리지 않음)
 - 영상 참고 남은 후보: 모듈·팩 구간(범위 확장), 스태킹 vs 와인딩 비교 카드
-- `docs/design/06_formats.md` (각형·원통형) 승인 여부 결정 → 승인되면 구현. 새 공정표(`process_map.json`) 구조에 맞춰 와인딩·캔 공정을 넣는다
+- `docs/design/06_formats.md` (각형만, 원통형은 14번 문서) 승인 여부 결정 → 승인되면 구현. 새 공정표(`process_map.json`) 구조에 맞춰 와인딩·캔 공정을 넣는다
 0. 집 PC: 아래 "PC에서 확인할 것"의 화면 직접 확인 (마우스로 실제 조작)
 1. (선택) 계산표 2C 오차 개선: 입자 반경 축을 5 → 8점으로 늘려 재생성 (약 1.5시간, 클라우드). 남은 오차는 반경 축 사이 과소평가가 원인
 2. `prompts/03_content.md` (학습 콘텐츠, 클라우드) — `/content/{process}`는 지금 404 `content_not_ready`
@@ -212,7 +214,8 @@
 
 ## 다음 세션 시작 명령
 - 클라우드: "prompts/03_content.md 진행해줘"
-- 05_formats: `docs/design/06_formats.md` 승인 후 구현 시작 ("06_formats 설계 승인, 구현 진행해줘"). PC에서 하려면 Python 3.12 + numpy 환경 필요
+- 원통형: "14_cylindrical 설계 승인, 구현 진행해줘"
+- 각형: `docs/design/06_formats.md` 승인 후 구현 시작 ("06_formats 설계 승인, 구현 진행해줘"). PC에서 하려면 Python 3.12 + numpy 환경 필요
 - 집 PC에서 PyBaMM 실행: `uv run --no-project --python 3.15 --with-requirements sim/requirements.txt python -m ...` (2026-12-15 확인, 사용 통계는 `PYBAMM_DISABLE_TELEMETRY=true`)
 - 집 PC: 화면 확인 뒤 고칠 점을 말해주면 이어서 수정
 - 엔진 확인(PC 선택): `python -m venv .venv` → `pip install -r sim/requirements.txt` → `pytest -q -m "not slow"` / 개발 서버 `uvicorn sim.app:app --reload`
