@@ -44,7 +44,7 @@
 | 파일 | 묶음 | 내용 |
 |---|---|---|
 | (저장소 루트) `tools/blender/build_cylinder_frames.py` (새로) | 1~4 | 새 모델 전부. 묶음마다 부품을 더한다. 결과는 `Resources/Models/cylinder_frames.fbx` |
-| `Scripts/App/View/MachineRig.cs` (새로) | 1 | 틀을 놓고, 움직이는 부품의 축·실린더 길이를 도구 위치에 맞춰 늘리는 도우미 |
+| `Scripts/App/View/MachineRig.cs` (새로) | 1~4 | 묶음마다 부품을 더한다. 틀을 놓고, 움직이는 부품의 축·실린더 길이를 도구 위치에 맞춰 늘리는 도우미 |
 | `Scripts/App/Core/WinderLayout.cs` (새로) | 1 | 롤 위치와 띠 네 줄의 길. Unity 화면과 무관한 순수 계산 |
 | `Scripts/App/View/SpiralMesh.cs` | 1 | 띠가 처지는 방향, 띠의 칸 수 |
 | `Scripts/App/View/WorkpieceView.Cylinder.cs` | 1, 2 | 장면 |
@@ -160,6 +160,10 @@
 - 앞뒤로 기다리는 캔이 한 줄로 서 있는 공급 레일을 둔다
 
 ### 2묶음
+
+- 1묶음은 사용자가 확인하고 다음으로 넘어가기로 했다. 유니티 결과는 `docs/screenshots/37_cylinder_batch1.png`의 오른쪽 열이다. **먼저 열어 보고** 뒤판, 틀, 볼트, 색, 밝기를 같은 수준으로 맞춘다. `MachineRig`와 `cylinder_frames.fbx`의 부품을 먼저 다시 쓰고, 없는 것만 새로 만든다
+- 와인딩과 비딩 장면의 모습은 바꾸지 않는다. `CanView`가 바뀌어 비딩의 캔이 함께 좋아지는 것은 괜찮다
+- 붙이고 자르는 순간과 용접선이 도구에 가리지 않아야 한다. 새 장면에도 `CylinderRealismTests`의 가림 검사와 크기 검사를 더한다
 
 **셀 부품 (`CanView`)**
 - [확인] 4680: ＋ 단자 지름은 캔 지름의 16/46, 1 mm 솟음. 양극 집전판과 캔 바닥 사이에 플라스틱 절연판. 주액구 마개는 구리 리벳
