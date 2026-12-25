@@ -100,6 +100,9 @@
      "doi": "", "url": "https://www.youtube.com/playlist?list=PLLmpPPUB5VEsVWhPrBEr_SxtCZEX-LTwF", "used_for": "원통형 설비의 움직임 순서만 참고. 화면·로고·수치는 쓰지 않음", "verified": true},
     {"id": "batterydesign", "type": "web", "authors": "batterydesign.net", "year": null,
      "title": "Cylindrical Cells", "venue": "batterydesign.net",
-     "doi": "", "url": "https://www.batterydesign.net/cylindrical-cells/", "used_for": "18650·21700 캔 벽 두께의 대표 범위. 요약만 확인", "verified": false}
+     "doi": "", "url": "https://www.batterydesign.net/cylindrical-cells/", "used_for": "18650·21700 캔 벽 두께의 대표 범위. 요약만 확인", "verified": false},
+    {"id": "us12424652", "type": "web", "authors": "Kim, Y. H.", "year": 2025,
+     "title": "Winding Apparatus for Cylindrical Battery (US 12,424,652 B2)", "venue": "USPTO",
+     "doi": "", "url": "https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/12424652", "used_for": "와인딩 설비의 구조(롤과 심의 자리, 장력 롤, 칼) 참고. 도면과 본문 확인, 모양은 직접 만듦", "verified": true}
   ]
 }
