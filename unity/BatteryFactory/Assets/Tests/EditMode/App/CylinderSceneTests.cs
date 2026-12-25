@@ -201,8 +201,8 @@ namespace BatteryFactory.App.Tests
                                     Assert.IsFalse(float.IsNaN(m.bounds.size.sqrMagnitude), at);
                                     Assert.IsNotNull(f.GetComponent<Renderer>().sharedMaterial, at);
                                 }
-                                Assert.LessOrEqual(ribbons, 12000, at);
-                                Assert.LessOrEqual(total, 60000, at);
+                                Assert.LessOrEqual(ribbons, 16000, at);
+                                Assert.LessOrEqual(total, 120000, at);
                                 if (id != "cyl_wind") Assert.AreEqual(0, ribbons, at);
                             }
                 }
@@ -302,14 +302,14 @@ namespace BatteryFactory.App.Tests
                 w.TensionPct = 40f;
                 w.TolMm = 0.05f;
                 Show("cyl_wind", "wind", 0.5f);
-                float low = Shape("cyl_feed_0").bounds.min.y;
+                float low = -Shape("cyl_feed_0").bounds.max.z;
                 var looseMesh = Shape("cyl_spiral_0");
                 float looseWidth = Vector3.Distance(looseMesh.vertices[0], looseMesh.vertices[3]);
                 w.TensionPct = 100f;
                 Show("cyl_wind", "wind", 0.5f);
                 var tightMesh = Shape("cyl_spiral_0");
                 Assert.Greater(Vector3.Distance(tightMesh.vertices[0], tightMesh.vertices[3]), looseWidth);
-                Assert.Greater(Shape("cyl_feed_0").bounds.min.y, low);
+                Assert.Greater(-Shape("cyl_feed_0").bounds.max.z, low);
                 float end = Shape("cyl_spiral_0").bounds.max.y;
                 float radius = Shape("cyl_spiral_0").bounds.size.x;
                 w.TolMm = 0.8f;

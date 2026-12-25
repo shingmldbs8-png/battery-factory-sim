@@ -32,6 +32,7 @@ namespace BatteryFactory.App
             cyDie = new LatheMesh(g, "cyl_die", StageSteel, 3);
             cyBase = Block(g, "cyl_bed", BedPaint, Vector3.zero, Vector3.one);
             cyDrop = Ball(g, Liquid, 0.88f);
+            BuildBeader(g);
         }
 
         // 공용 부품과 같은 캡 단면. 캡 가운데 구멍과 리벳의 위치를 찾는다.
@@ -68,7 +69,8 @@ namespace BatteryFactory.App
             look.Cut = closed || action == Cy.Bead ? 0f : SealLayout.Cut;
             if (!closed) look.Liquid *= PoolLevel(w);
             cyDie.On = action == Cy.Crimp;
-            cyBase.On = action != Cy.Joint && action != Cy.Insert && action != Cy.Out;
+            beader.Show(action == Cy.Bead);
+            cyBase.On = action != Cy.Bead && action != Cy.Joint && action != Cy.Insert && action != Cy.Out;
             if (cyBase.On) cyBase.Put(new Vector3(0, -0.11f, 0), new Vector3(4.4f, 0.20f, 2.6f));
             if (!fill) foreach (var cell in cyFillCells) cell.On = false;
 
@@ -177,20 +179,72 @@ namespace BatteryFactory.App
                     cyBack.Mark(joint + CyRadial(i * 2.4f) * size * (1f + Hash(i)), Vector3.one * 0.012f, CarbonBlack);
         }
 
+        MachineRig beader;
+        Transform beadSlide, beadFork, beadTable;
+        readonly Transform[] beadRails = new Transform[2], supportRolls = new Transform[2], supportPosts = new Transform[2];
+        CanView[] waitingCans;
+        P driveScrew, topPlate, clampStem;
+
+        void BuildBeader(Transform g)
+        {
+            beader = new MachineRig(g, "cyf_beader");
+            beader.Mount("bead", Vector3.zero);
+            beadSlide = beader.Mount("slide", Vector3.zero);
+            beadFork = beader.Mount("fork", Vector3.zero);
+            beadTable = beader.Mount("table", Vector3.down*.05f);
+            driveScrew = beader.Rod();
+            topPlate = Round(beader.Root, "cyl_spool", ShaftSteel, .68f, 1f, 1f);
+            clampStem = beader.Rod();
+            for (int i = 0; i < 2; i++)
+            {
+                beadRails[i] = beader.Mount("rail", Vector3.zero);
+                supportRolls[i] = beader.Mount("support", Vector3.zero);
+                supportPosts[i] = beader.Mount("post", Vector3.zero);
+            }
+            waitingCans = new CanView[4];
+            for (int i = 0; i < waitingCans.Length; i++)
+                waitingCans[i] = new CanView(beader.Root, "cyf_wait_" + i, 14);
+        }
+
         Quaternion DrawGroove(WorkpieceSpec w, CanShape c, CylinderCycle cycle, CanLook look)
         {
-            float k = CanScale(w), r = c.R * k, y = c.GrooveY * k;
-            float depth = CanProfile.GrooveAt(c, c.GrooveY, look.Bead) * k;
-            float x = r - depth + SealLayout.Roller + (1f - cycle.Reach) * SealLayout.Lift;
-            float angle = 720f * cycle.Change;
-            cyBack.Drum(new Vector3(x, y, 0), SealLayout.Roller, c.GrooveHalf * 1.6f * k, SteelBright, -angle * r / SealLayout.Roller);
-            cyBack.Pin(new Vector3(x, y, 0), SealLayout.Roller * 0.36f, 0.34f, ShaftSteel);
-            cyBack.BlockAt(new Vector3(x + 0.15f, y + 0.19f, 0), new Vector3(0.45f, 0.08f, 0.18f), FramePaint);
-            cyBack.Drum(Vector3.down * 0.035f, r + 0.05f, 0.07f, ShaftSteel, angle);
-            cyBack.Mark(CyRadial(-angle * Mathf.Deg2Rad) * (r + 0.003f) + Vector3.up * (y - 0.14f),
-                new Vector3(0.025f, 0.10f, 0.006f), ToolBlue).Rot(0, angle, 0);
-            Labels.Add(("홈을 누르는 롤러", new Vector3(x, y, 0)));
-            Labels.Add((w.Tabless ? "돌아가는 캔 (홈은 추정)" : "돌아가는 캔", new Vector3(-r, y - 0.22f, 0)));
+            // 대표 구성. 두 받침 롤과 위아래 고정대로 잡고 뒤 레일에서 다음 캔이 기다린다.
+            float k = CanScale(w), r = c.R*k, y = c.GrooveY*k;
+            float depth = CanProfile.GrooveAt(c, c.GrooveY, look.Bead)*k;
+            float x = r-depth + SealLayout.Roller + (1f-cycle.Reach)*SealLayout.Lift;
+            float angle = 720f*cycle.Change;
+            cyBack.Drum(new Vector3(x, y, 0), SealLayout.Roller, c.GrooveHalf*1.6f*k, SteelBright,
+                -angle*(r-depth*.5f)/SealLayout.Roller);
+            beadFork.localPosition = new Vector3(x, y, 0);
+            beadSlide.localPosition = Vector3.up*y;
+            MachineRig.Connect(driveScrew, new Vector3(x+.34f, y, -.078f), new Vector3(1.69f, y, -.078f), .082f);
+            beadTable.localRotation = Quaternion.Euler(-90, angle, 0);
+            float top = c.OpenHeight*k;
+            topPlate.Put(Vector3.up*(top+.045f), new Vector3(2f*r+.025f, 2f*r+.025f, .09f)).Rot(-90, angle, 0);
+            MachineRig.Connect(clampStem, Vector3.up*(top+.084f), Vector3.up*1.99f, .132f);
+            const float railZ = 1.056f, radius = .069f;
+            for (int i = 0; i < 2; i++)
+            {
+                float side = 2*i-1;
+                var at = new Vector3(-Mathf.Cos(.53f), 0, side*Mathf.Sin(.53f))*(r+radius);
+                supportPosts[i].localPosition = at;
+                supportRolls[i].localPosition = at+Vector3.up*1.027f;
+                supportRolls[i].localRotation = Quaternion.Euler(-90, -angle*r/radius, 0);
+                beadRails[i].localPosition = Vector3.forward*(railZ+side*(r+.043f));
+            }
+            var shell = new CanLook { Can = true };
+            for (int i = 0; i < waitingCans.Length; i++)
+            {
+                var cell = waitingCans[i];
+                cell.Draw(w, shell, k);
+                float offset = .65f+r + (i/2)*(2f*r+.115f);
+                cell.T.localPosition = new Vector3(i%2 == 0 ? -offset : offset, 0, railZ);
+            }
+            cyBack.Mark(CyRadial(-angle*Mathf.Deg2Rad)*(r+.003f) + Vector3.up*(y-.16f),
+                new Vector3(.016f, .072f, .006f), ToolBlue).Rot(0, angle, 0);
+            Labels.Add(("홈을 누르는 롤러", new Vector3(x+.37f, y-.24f, -.16f)));
+            Labels.Add((w.Tabless ? "돌아가는 캔 (홈은 추정)" : "돌아가는 캔", new Vector3(-r, .68f, -r*.6f)));
+            Labels.Add(("공급 레일", new Vector3(-1.32f, .23f, railZ-r)));
             return Quaternion.Euler(0, angle, 0);
         }
 
@@ -450,7 +504,7 @@ namespace BatteryFactory.App
                 case "insert": return new Pose(-0.30f, 1.5f, 0.1f, -12, 18, 6.9f + d);
                 case "weld": return w.Tabless ? new Pose(0, 0.55f, 0, -10, -26, 3.85f + d)
                     : new Pose(0, 0.85f, 0, -8, 7, 4.35f + d);
-                case "bead": return new Pose(0.16f, 0.92f, 0, -10, 14, 4.05f + d);
+                case "bead": return new Pose(.12f, .91f, 0, -12, 10, 4.52f + .52f*d);
                 case "dry": return new Pose(0, 1f, 0, -12, 14, 4.8f + d);
                 case "vacuum":
                 case "inject": return new Pose(0, 1.10f, 0, -9, 19, 4.94f + d);
@@ -465,6 +519,7 @@ namespace BatteryFactory.App
         void DisposeCylinderSealScenes()
         {
             cySealCell?.Dispose();
+            if (waitingCans != null) foreach (var cell in waitingCans) cell.Dispose();
             if (cyFillCells != null) foreach (var cell in cyFillCells) cell.Dispose();
             cyDie?.Dispose();
         }

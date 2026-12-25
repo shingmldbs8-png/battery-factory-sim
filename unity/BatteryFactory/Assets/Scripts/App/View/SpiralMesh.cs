@@ -1,4 +1,4 @@
-// 세로로 선 전극과 분리막. 풀리는 띠와 나선을 같은 단면으로 잇는다.
+// 심을 따라 감기는 전극과 분리막. 풀리는 띠와 나선을 같은 단면으로 잇는다.
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -6,8 +6,8 @@ namespace BatteryFactory.App
 {
     public sealed class SpiralMesh
     {
-        // 화면용 값. 네 겹 × (14바퀴 × 20칸 + 공급 80칸) × 8삼각형.
-        const int Steps = 20, FeedSteps = 80, Ring = 8;
+        // 화면용 값. 네 겹 × (14바퀴 × 22칸 + 끝 16칸 + 공급 176칸) × 8삼각형.
+        const int Steps = 22, FeedSteps = 176, Ring = 8;
         struct Vertex
         {
             public Vector3 Position, Normal;
@@ -37,7 +37,7 @@ namespace BatteryFactory.App
             renderer.SetPropertyBlock(props);
             mesh = new Mesh { name = name };
             mesh.MarkDynamic();
-            int capacity = feed ? FeedSteps : Steps * WorkpieceSpec.MaxShownTurns;
+            int capacity = feed ? FeedSteps : Steps * WorkpieceSpec.MaxShownTurns + 16;
             vertices = new Vertex[(capacity + 1) * Ring];
             var indices = new ushort[capacity * 24];
             int j = 0;
@@ -102,42 +102,67 @@ namespace BatteryFactory.App
             mesh.bounds = bounds;
         }
 
-        // 바깥 접점에서 심으로 거슬러 간다. 마지막 한 겹의 폭까지 포함해 외경을 맞춘다.
+        // 네 겹의 각도 칸을 맞춘다. 접점 부근은 원을 따라가고 반대쪽에서 한 겹 안으로 들어간다.
         public void Wind(Vector3 origin, in CylinderPath path, float fraction, float layer, float width,
-                         float height, float cone, float rotation = 0f)
+                         float height, float cone, float rotation = 0f, float entry = 0f)
         {
             Begin();
-            float turns = path.TurnsAt(fraction), angle = path.Angle(fraction);
-            int n = Mathf.Min(Mathf.CeilToInt(turns * Steps), vertices.Length / Ring - 1);
-            float pitch = (path.Radius(fraction) - path.CoreRadius) / (turns + 1f);
-            for (int i = 0; i <= n && n > 0; i++)
+            float turns = path.TurnsAt(fraction);
+            if (turns <= 0f) { Upload(); return; }
+            float pitch = WinderLayout.Pack(path, fraction);
+            const float turn = 2f*Mathf.PI, step = turn/Steps;
+            float start = entry-rotation, end = entry + turns*turn;
+            float a = start;
+            for (int i = 0; ; i++)
             {
-                float f = 1f - (float)i / n, a = angle * (1f - f) + rotation;
-                var radial = new Vector3(Mathf.Sin(a), 0f, -Mathf.Cos(a));
-                float r = path.CoreRadius + (turns * f + layer) * pitch;
-                Section(origin + radial * r + Vector3.up * (cone * f), radial, width * pitch * 0.5f,
-                    height, -Mathf.PI * (r + path.CoreRadius) * turns * f);
+                float loss = a <= entry ? 0f : (a-entry - (Mathf.Sin(a)-Mathf.Sin(entry)))/turn;
+                float left = Mathf.Max(0f, turns-loss);
+                float r = path.CoreRadius + (left+layer)*pitch;
+                var radial = new Vector3(Mathf.Sin(a+rotation), 0f, -Mathf.Cos(a+rotation));
+                Section(origin + radial * r + Vector3.up * (cone * left/turns), radial, width * pitch * .5f,
+                    height, -Mathf.PI * (r + path.CoreRadius) * left);
+                if (a >= end) break;
+                // 첫 현은 짧게 두어 입구 직선과의 방향 차이를 1도 안으로 맞춘다.
+                float next = i == 0 ? start+.02f : (Mathf.FloorToInt(a/step+.0001f)+1)*step;
+                a = Mathf.Min(end, next);
             }
             Upload();
         }
 
-        // 안내 롤 뒤에서 네 띠가 한 접선으로 모인다. 처짐과 정렬 편차도 접점에서 연속이다.
+        public void Feed(in WinderLayout.Run run, float end, float sag, float y, float height,
+                         float width, float cone, float travel)
+        {
+            Begin();
+            int n = run.Stations(end, stations);
+            for (int i = 0; i < n; i++)
+            {
+                float s = stations[i];
+                var pt = run.Sample(s, sag);
+                // 무대 위는 계산 좌표의 -z, 앞뒤 방향은 y다.
+                float shift = run.Shift(s, cone);
+                var right = new Vector3(-pt.Dir.y, 0f, -pt.Dir.x);
+                Section(new Vector3(pt.Pos.x, y+shift, -pt.Pos.y), right, width*.5f, height, s-travel);
+            }
+            Upload();
+        }
+
         public void Feed(WebPath p, float end, float mergeStart, float mergeEnd, float shift, float sag,
                          float y, float height, float width, float cone, float travel)
         {
             Begin();
-            int n = p.Stations(0f, end, stations, 0.16f, 0.045f);
+            int n = p.Stations(0f, end, stations, .145f, .039f);
             for (int i = 0; i < n; i++)
             {
                 float s = stations[i];
                 var pt = p.At(s);
                 float u = Mathf.InverseLerp(mergeStart, mergeEnd, pt.Pos.x);
-                float blend = u * u * (3f - 2f * u);
-                float slope = shift * 6f * u * (1f - u) / (mergeEnd - mergeStart);
-                var right = new Vector3(pt.Dir.y + slope, 0f, -pt.Dir.x).normalized;
-                float drop = sag * Mathf.Sin(u * Mathf.PI);
-                Section(new Vector3(pt.Pos.x, y - drop + cone * blend, pt.Pos.y + shift * blend),
-                    right, width * 0.5f, height, s - travel);
+                float blend = u*u*(3f - 2f*u);
+                // 무대 위쪽은 계산 좌표의 -z. 띠 폭 방향인 y는 정렬 오차에만 쓴다.
+                float z = -pt.Pos.y + shift * blend + sag * Mathf.Sin(u * Mathf.PI);
+                pt.Dir.y -= (shift*6f*u*(1f-u) + sag*Mathf.PI*Mathf.Cos(u*Mathf.PI)) *
+                    (u > 0f && u < 1f ? pt.Dir.x / (mergeEnd - mergeStart) : 0f);
+                var right = new Vector3(-pt.Dir.y, 0f, -pt.Dir.x).normalized;
+                Section(new Vector3(pt.Pos.x, y + cone * blend, z), right, width * .5f, height, s - travel);
             }
             Upload();
         }

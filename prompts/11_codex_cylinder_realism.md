@@ -102,6 +102,10 @@
 - 부품은 모두 `Build…`에서 만든다. 그리는 중에 GameObject나 Mesh를 만들지 않는다. 안 쓰는 부품은 숨긴다
 - 빛과 반사는 Build 직후 한 번 자동으로 붙는다. `StageLook.cs`는 고치지 않는다
 - 모델이 없으면 기본 도형으로 그린다 (`Model` 도우미)
+- **`Model`·`Block`·`Round`는 같은 이름의 모델이 있으면 넘긴 중심과 크기를 무시한다.** `cyl_`로 시작하는 기존 모델은 단위 크기(1×1×1)이므로 반드시 `Put`이나 `localScale`로 크기를 준다. 안 그러면 큰 상자가 화면을 가린다
+- 팽팽한 띠는 롤과 롤 사이에서 직선이다. 처짐은 장력이 낮을 때만 조금 준다
+- 코드(주석 포함)에는 `Assets/Resources/Fonts/KoreanUI.asset`의 `m_Unicode`에 있는 글자만 쓴다. 없는 글자가 하나라도 있으면 글꼴 테스트가 실패한다
+- 유니티는 실행하지 않는다. 촬영과 전체 테스트는 Claude가 한다
 - 도구와 제품은 같은 `CylinderCycle`을 읽는다. 도구가 닿기 전에 제품이 변하면 안 된다
 - 단계 안에서 시점을 크게 바꾸지 않는다. `Pose(x, y, z, yaw, pitch, dist)`, 화각 30도, 먼 쪽은 18까지만 보인다
 - 이름표는 2~4개. 도구가 제품에 닿는 곳을 가리지 않는다
@@ -137,7 +141,7 @@
 | 띠 (겹 번호) | 풀림 롤 중심, 반지름 | 지나는 롤 중심 (반지름 0.055) |
 |---|---|---|
 | 위 분리막 (3) | (-1.05, 2.28), 0.27 | (-0.42, 2.36) (-0.27, 1.98) (-0.12, 2.36) (0.03, 1.98) (0.18, 2.36) (0.48, 1.72) |
-| 양극 (2) | (-1.95, 1.66), 0.30 | (-1.30, 1.72) (0.40, 1.53), 사이에 받침판 |
+| 양극 (2) | (-1.95, 1.66), 0.30 | (-1.30, 1.72) (0.40, 1.58), 사이에 받침판 |
 | 아래 분리막 (1) | (-1.95, 0.76), 0.27 | (-1.32, 1.00) (-1.17, 1.34) (-1.02, 1.00) (-0.87, 1.34) (-0.72, 1.00) (0.30, 1.36) |
 | 음극 (0) | (-0.75, 0.42), 0.30 | (-0.10, 0.70) (0.40, 1.16) |
 | 심 | (1.15, 1.20) | 칼은 x = 0.66, 테이프 롤은 (1.66, 1.80), 테이프 누름 롤은 젤리롤 겉면을 따라 움직임 |
@@ -219,14 +223,7 @@ dotnet build .codex_check/BatteryFactory.App.Tests.csproj -v q -nologo
 & "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" --background --factory-startup --python tools/blender/build_cylinder_frames.py
 ```
 
-3. 장면 촬영. Unity 에디터가 닫혀 있을 때만, 할 수 있으면 한다. 실행 권한이나 라이선스 때문에 안 되면 우회하지 말고 보고에 "촬영 못 함"이라고 적는다. 촬영은 Claude가 다시 한다
-
-```
-& "C:/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe" -batchmode -quit -projectPath unity/BatteryFactory -executeMethod StageCapture.RunCylinder -shotDir .codex_check/shots -shotSize 21700,4680 -shotStep cyl_wind,cyl_bead -shotT 0.6 -logFile .codex_check/unity.log
-uv run --no-project --with pillow python tools/scene_sheet.py .codex_check/shots .codex_check/sheet.png
-```
-
-`-shotStep`에는 이번 묶음의 공정을 적는다. 그림을 찍었으면 **직접 열어 보고** 떠 있는 도구, 겹침, 빈 배경을 고친 뒤 끝낸다.
+3. 유니티 촬영은 하지 않는다 (라이선스 파일에 접근할 수 없다). 블렌더 미리보기를 **직접 열어 보고** 떠 있는 도구, 겹침, 빈 배경을 고친다. 유니티 촬영과 전체 테스트는 Claude가 하고, 결과 그림을 `.codex_check/unity_<묶음>/`에 둔다
 
 ## 마지막 보고 (한국어)
 

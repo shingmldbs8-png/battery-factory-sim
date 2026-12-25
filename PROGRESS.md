@@ -163,9 +163,15 @@
 - 2026-12-23 **원통형 엔진·C#·화면 연결부** (`docs/design/14_cylindrical.md` 승인, 14.5의 1·2번): Python 공정 4개(winding·winding_tabless·can_assembly·cell_drying), 규격 5종(18650·21700·4680·4695·46120), 골든 벡터 196세트(원통형 53, 파우치 143세트 값 변경 0), C# 이식, 메뉴에서 원통형 선택, 탭·탭리스와 규격 버튼, 공정표 21개(전극 4 → 조립 10 → 활성화 7), 원통형 공장 라인(탭 16대·탭리스 17대), 캔·젤리롤 공용 부품(`CanView`), 활성화 장면과 완성품 분해 보기. pytest 491개·EditMode 111개 통과.
 - 2026-12-23 **원통형 조립 장면과 실행 파일 확인** (14.9): 코덱스가 17개 조립 공정의 장면과 블렌더 설비(`cylinder_line.fbx`)를 만들고 Claude가 검사·수정. pytest 491개·EditMode 127개 통과, 21700·4680·46120·파우치 완주 오류 0, 30초 평균 130 fps 이상, 예전 파우치 저장 데이터 열림. `Builds/Windows`도 새로 만듦
 - 2026-12-25 **원통형 그래픽 개선 준비** (`docs/design/15_cylinder_realism.md`, 2026-12-25 승인): 실제 설비 구조를 특허·분해 논문·제조사 사진으로 조사하고, 지금 장면 34장을 찍어 빈 배경을 잼(평균 57%, 최대 93%). 코덱스 지시서 `prompts/11_codex_cylinder_realism.md`(4묶음), 와인더 배치도(다섯 규격에서 롤 겹침·띠 교차 0건 계산 확인), 도구 `tools/make_codex_check.py`(컴파일 검사, 오류 0개), `tools/scene_sheet.py`(장면 모음·빈 배경 측정), `tools/run_codex_cylinder.ps1`(코덱스 실행, 응답 확인). **그래픽은 아직 바꾸지 않음**
+- 2026-12-25 **원통형 그래픽 1묶음(와인딩·비딩)** (코덱스 제작, Claude 검사, 전후 그림 `docs/screenshots/37_cylinder_batch1.png`)
+  - 와인딩: 심이 눕고 롤이 세운 금속판에 꽂힘. 지그재그 장력 롤, 앞뒤 고정대, 위아래 칼, 테이프 장치. 비딩: 위 누름판, 받침 롤 2개, 홈 롤러 이송대, 공급 레일(대표 구성)
+  - 새 파일: `MachineRig.cs`, `WinderLayout.cs`, `CylinderRealismTests.cs`, `cylinder_frames.fbx`(모델 55개, 0.88 MB), `tools/blender/build_cylinder_frames.py`
+  - 검사: EditMode 135개 통과. 네 규격(18650·21700·4680·46120) 48장 촬영, 빈 배경 평균 3.4~3.7%, 최대 6.2% (이 두 장면만). **60 fps(ST-102)와 실행 파일 확인은 아직 안 함**
+  - 첫 결과에서 고친 것: 비딩을 가리던 흰 상자(단위 모델의 크기가 무시됨, 검사 추가), S자로 처진 띠, 하얗게 뭉개진 단면, 글꼴에 없는 글자
+  - 화면용 결정: 18650·21700은 단면이 보이게 최대 8바퀴만 그림(46시리즈는 최대 14). 배치도 svg는 첫 계산 그림이라 양극 안내 롤이 1.53으로 남아 있음(실제 1.58)
 
 ## 다음 할 일
-- **원통형 그래픽 개선**: 15번 설계 승인됨 → `powershell -File tools/run_codex_cylinder.ps1 -Batch 1` (와인딩·비딩) → Claude가 촬영·테스트 → 사용자가 전후 그림 확인 → 2~4묶음
+- **원통형 그래픽 개선**: 1묶음 끝 → 사용자가 전후 그림 확인(AT-20) → `powershell -ExecutionPolicy Bypass -File tools/run_codex_cylinder.ps1 -Batch 2` (셀 부품·탭 용접·노칭·이송·집전판) → 3·4묶음 → 전체 테스트·실행 파일·60 fps 확인
 - **원통형 사용자 확인** (AT-18·19): 아래 "PC에서 확인할 것" 참고. 고칠 점이 있으면 장면별로 수정
 - **화면 품질 시범 판단** (`docs/design/13_visual_pilot.md` 13.9): 슬리팅·롤프레스 장면 구현 완료. 그림 4장(`docs/screenshots/31_visual_pilot.png`)을 보고 다른 공정으로 넓힘 / 일부만 / 중단을 정하면 이어서 설계
 - **갤럭시탭 앱**: 태블릿에 설치해 확인 (켜지는지, 조건·결과가 나오는지(JSON 코드 제거 문제), 터치 감각, 글자 크기, S펜, 프레임, 저장 유지)
@@ -218,7 +224,7 @@
 - 6번 clone 주소: https://github.com/shingmldbs8-png/battery-factory-sim.git
 
 ## 다음 세션 시작 명령
-- 원통형 그래픽: "15_cylinder_realism 1묶음 결과 확인하고 이어서 진행해줘"
+- 원통형 그래픽: "15_cylinder_realism 1묶음 확인함, 2묶음 진행해줘"
 - 클라우드: "prompts/03_content.md 진행해줘"
 - 각형: `docs/design/06_formats.md` 승인 후 구현 시작 ("06_formats 설계 승인, 구현 진행해줘"). PC에서 하려면 Python 3.12 + numpy 환경 필요
 - 집 PC에서 PyBaMM 실행: `uv run --no-project --python 3.15 --with-requirements sim/requirements.txt python -m ...` (2026-12-15 확인, 사용 통계는 `PYBAMM_DISABLE_TELEMETRY=true`)

@@ -2,7 +2,7 @@
 
     uv run --no-project --with pillow python tools/scene_sheet.py <촬영 폴더> <결과.png> [규격] [열 수]
 
-빈 배경 = 왼쪽 위 모서리 색과 거의 같은 점의 비율. 조립 장면(cyl_*)만 잰다.
+빈 배경 = 무대 배경색(BACK)과 거의 같은 점의 비율. 모서리에 설비가 올 수 있어 모서리 색을 쓰지 않는다. 조립 장면(cyl_*)만 잰다.
 """
 import sys
 from pathlib import Path
@@ -10,10 +10,11 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 W, H, BAR = 480, 300, 18
+BACK = (42, 51, 65)
 
 
 def empty_share(im):
-    base = im.getpixel((3, 3))
+    base = BACK
     small = im.resize((240, 150)).tobytes()
     same = sum(max(abs(small[i + k] - base[k]) for k in range(3)) <= 4 for i in range(0, len(small), 3))
     return same / (len(small) // 3) * 100

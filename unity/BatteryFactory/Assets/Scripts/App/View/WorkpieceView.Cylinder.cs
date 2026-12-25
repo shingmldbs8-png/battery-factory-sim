@@ -93,10 +93,7 @@ namespace BatteryFactory.App
         static class WindLayout
         {
             // 화면용 값: x축을 따라 공급하고 심의 앞쪽(-z)에서 물린다.
-            public const int Layers = 4, Teeth = 28, Rows = 3, Petals = 18;
-            public const float Hub = 0.80f, Supply = -1.28f, Guide = -0.63f, Merge = 0.23f;
-            public const float SupplyR = 0.19f, GuideR = 0.072f, CutX = 0.38f;
-            public const float LaneStep = 0.52f, ExitStep = 0.25f, Sag = 0.14f;
+            public const int Teeth = 28, Rows = 3, Petals = 18;
             public const float StripY = 0.35f, StripLength = 2.54f, StripDepth = 0.72f, BareWidth = 0.13f;
             public const float TapeWidth = 0.125f, JawTravel = 0.62f, PickHeight = 0.33f;
         }
@@ -105,14 +102,18 @@ namespace BatteryFactory.App
         CanView[] cyRolls;
         SpiralMesh[] cySpirals, cyFeeds;
         WebPath[] cyPaths;
-        P[] cySupply, cyBlade;
+        readonly WinderLayout.Run[] windRuns = new WinderLayout.Run[4];
+        readonly float[] windEntries = new float[4];
+        P[] cySupply;
+        BandMesh cathodeEdge;
         P cyBed;
         LatheMesh[] cyFolds;
         readonly Vector2[] cyFoldOuter = new Vector2[2], cyFoldInner = new Vector2[2];
         float cyLabelTurns = -1f;
         string cyTurnsLabel;
 
-        static Color WindColor(int i) => i == 0 ? AnodeGray : i == 2 ? CathodeBlack : Separator;
+        static readonly Color WindFilm = new Color(.74f, .76f, .79f);
+        static Color WindColor(int i) => i == 0 ? AnodeGray : i == 2 ? CathodeBlack : WindFilm;
         static Vector3 CyRadial(float a) => new Vector3(Mathf.Sin(a), 0, -Mathf.Cos(a));
         static float RollRadius(WorkpieceSpec w, in CanShape c) => Mathf.Min(w.RollMm * 0.5f, c.InnerR * 0.985f) * CanScale(w);
         static float RollCone(WorkpieceSpec w, in CanShape c) => Mathf.Min((c.RollTop - c.RollBottom) * 0.03f, w.TolMm * 1.6f) * CanScale(w);
@@ -122,181 +123,290 @@ namespace BatteryFactory.App
 
         void BuildCylinder(Transform g)
         {
-            cyFront = new CylinderRig(g, 200);
+            frontTools = MachineRig.Child(g, "cyf_tools");
+            cyFront = new CylinderRig(frontTools, 200);
             cyBed = Block(g, "cyl_bed", BedPaint, Vector3.zero, Vector3.one);
             cyRolls = new CanView[3];
             for (int i = 0; i < cyRolls.Length; i++) cyRolls[i] = new CanView(g, "cyl_roll");
             cyFolds = new LatheMesh[WindLayout.Rows * 2];
             for (int i = 0; i < cyFolds.Length; i++) cyFolds[i] = new LatheMesh(g, "cyl_fold", StageSteel, 2);
-            cySpirals = new SpiralMesh[WindLayout.Layers];
-            cyFeeds = new SpiralMesh[WindLayout.Layers];
-            cyPaths = new WebPath[WindLayout.Layers];
-            cySupply = Many(WindLayout.Layers, () => Model(g, "cyl_spool", StageCoat, Separator, 0.4f, 0f,
-                PrimitiveType.Cylinder, Vector3.zero, Vector3.one));
-            cyBlade = Many(2, () => Block(g, "cyl_blade", SteelBright, Vector3.zero, Vector3.one));
-            for (int i = 0; i < WindLayout.Layers; i++)
-            {
-                cySpirals[i] = new SpiralMesh(g, "cyl_spiral_" + i, StageCoat, WindColor(i));
-                cyFeeds[i] = new SpiralMesh(g, "cyl_feed_" + i, StageCoat, WindColor(i), true);
-                cyPaths[i] = new WebPath();
-            }
+            BuildWinder(g);
         }
 
         void DrawCylinder(WorkpieceState s, WorkpieceSpec w, string stepId, string tag, float t, VisualParams v)
         {
             var cycle = CylinderCycle.At(CylinderTimeline.Channel(stepId, tag), t);
             bool winding = stepId == "cyl_wind", transfer = stepId == "cyl_move" || stepId == "cyl_disc";
-            cyBed.Put(new Vector3(0, -0.11f, 0), new Vector3(4.6f, 0.20f, 2.9f));
             if (tag != "fold") foreach (var die in cyFolds) die.On = false;
-            if (!winding)
-            {
-                foreach (var mesh in cySpirals) mesh.On = false;
-                foreach (var mesh in cyFeeds) mesh.On = false;
-                foreach (var spool in cySupply) spool.Hide();
-            }
-            if (!winding || tag != "finish") foreach (var blade in cyBlade) blade.Hide();
-            if (!transfer && !winding) foreach (var roll in cyRolls) roll.On = false;
+            winder.Show(winding);
+            if (winding) cyBed.Hide();
+            else cyBed.Put(new Vector3(0, -0.11f, 0), new Vector3(4.6f, 0.20f, 2.9f));
+            frontTools.localRotation = winding ? WindTurn : Quaternion.identity;
+            if (!winding) frontTools.localPosition = Vector3.zero;
+            if (!transfer) foreach (var roll in cyRolls) roll.On = false;
             if (winding) DrawWind(s, w, tag, cycle);
             else if (transfer) DrawTransfer(s, w, tag, cycle);
             else DrawElectrodePair(s, w, tag, cycle);
             cyFront.End();
         }
 
+        MachineRig winder;
+        Transform windPlane, frontTools, frontChuck, rearChuck, chuckArm, tapeReel, tapeWheel;
+        readonly Transform[][] windRolls = new Transform[4][];
+        readonly Transform[] knives = new Transform[2], rests = new Transform[2];
+        readonly P[,] knifeRods = new P[2, 4];
+        readonly P[] supplyEdges = new P[2];
+        P mandrel, tapeStrip, wheelLink;
+        static readonly Quaternion WindTurn = Quaternion.Euler(90, 0, 0);
+
+        void BuildWinder(Transform g)
+        {
+            winder = new MachineRig(g, "cyf_winder");
+            winder.Mount("wind", Vector3.zero);
+            windPlane = MachineRig.Child(winder.Root, "cyf_plane");
+            windPlane.localRotation = WindTurn;
+            cySpirals = new SpiralMesh[4];
+            cyFeeds = new SpiralMesh[4];
+            cyPaths = new WebPath[4];
+            cySupply = Many(4, () => Model(winder.Root, "cyl_spool", StageCoat, WindFilm, .4f, 0f,
+                PrimitiveType.Cylinder, Vector3.zero, Vector3.one));
+            for (int i = 0; i < 4; i++)
+            {
+                cySpirals[i] = new SpiralMesh(windPlane, "cyl_spiral_" + i, StageCoat, WindColor(i));
+                cyFeeds[i] = new SpiralMesh(windPlane, "cyl_feed_" + i, StageCoat, WindColor(i), true);
+                cyPaths[i] = new WebPath();
+                windRolls[i] = new Transform[WinderLayout.Count(i)];
+                for (int j = 0; j < windRolls[i].Length; j++)
+                {
+                    Vector3 pos = WinderLayout.At(i, j).Center;
+                    if (j == 0) winder.Mount("flange", pos);
+                    windRolls[i][j] = winder.Mount(j == 0 ? "hub" : "guide", pos);
+                }
+            }
+            winder.Mount("tray", new Vector3(-.45f, 1.620f, 0), -1.01f);
+            for (int i = 0; i < 2; i++)
+            {
+                supplyEdges[i] = i == 0 ? Round(winder.Root, "cyl_pin", Copper, .58f, 1f, 1f)
+                    : Model(winder.Root, "cyl_pin", StageCoat, new Color(.32f, .34f, .37f), .38f, .12f,
+                        PrimitiveType.Cylinder, Vector3.zero, Vector3.one);
+                float rot = i == 0 ? 180f : 0f;
+                winder.Mount("drive", new Vector3(WinderLayout.Cut, i == 0 ? .74f : 2.12f, 0), rot);
+                knives[i] = winder.Mount("knife", Vector3.zero, rot);
+                for (int j = 0; j < 4; j++) knifeRods[i, j] = winder.Rod();
+                rests[i] = winder.Mount("guide", Vector3.zero);
+            }
+            // 풀림 롤의 앞면에 얇은 전극 겹을 표시한다. 단위 원판과 함께 작아진다.
+            cathodeEdge = new BandMesh(supplyEdges[1].T, "cyf_cathode_edge", StagePaint, 9, false);
+            cathodeEdge.Shape(1, 9, .234f, .03f, .012f, -.72f, -.5f, 0, 0);
+            cathodeEdge.T.localRotation = WindTurn;
+            cathodeEdge.Paint(CathodeBlack, .4f, .08f);
+            mandrel = winder.Rod();
+            chuckArm = winder.Mount("arm", Vector3.zero);
+            frontChuck = winder.Mount("chuck", Vector3.zero);
+            rearChuck = winder.Mount("chuck", Vector3.zero);
+            tapeReel = winder.Mount("tape", WinderLayout.Tape);
+            tapeWheel = winder.Mount("press", Vector3.zero);
+            wheelLink = winder.Rod();
+            tapeStrip = Box(winder.Root, Gold);
+        }
+
         void DrawWind(WorkpieceState s, WorkpieceSpec w, string tag, CylinderCycle cycle)
         {
             float k = CanScale(w), u = CylinderPath.Feed(s[Cy.Wind], w.SpeedPct);
             var c = CanProfile.Of(w);
-            var path = CylinderPath.Shown(w, k);
+            var path = WinderLayout.Display(CylinderPath.Shown(w, k), w.DiaMm <= 21f);
             float r = path.Radius(u), a = path.Angle(u), slack = Slack(w);
-            float y0 = c.RollBottom * k, h = (c.RollTop - c.RollBottom) * k, mid = y0 + h * 0.5f;
-            float pitch = (r - path.CoreRadius) / (path.TurnsAt(u) + 1f);
-            float pack = Mathf.Max(path.Pitch * 0.12f, pitch), hub = WindLayout.Hub;
+            float y0 = c.RollBottom*k, h = (c.RollTop-c.RollBottom)*k, mid = y0+h*.5f;
+            float pack = WinderLayout.Pack(path, u);
+            const float hub = WinderLayout.Hub, cut = WinderLayout.Cut;
             bool finish = tag == "finish";
-            float tail = finish ? cycle.Tail : 0f, spin = tail * (hub - WindLayout.CutX) / r;
-            float lead = (hub - WindLayout.Merge) * (1f - s[Cy.Thread]);
-            float travel = u * path.Length - lead;
-            bool complete = finish && tail >= 1f;
-            cyRolls[1].On = cyRolls[2].On = false;
-            cyRolls[0].On = complete;
-            var axis = new Vector3(hub, 0, 0);
-            if (complete)
-            {
-                var look = CanLook.Of(s, w);
-                look.Can = false;
-                cyRolls[0].Draw(w, look, k);
-                cyRolls[0].T.localPosition = axis;
-                cyRolls[0].T.localRotation = Quaternion.identity;
-            }
-            cyFront.Drum(new Vector3(hub, mid, 0), path.CoreRadius, h + 0.12f, SteelBright, -(a + spin) * Mathf.Rad2Deg);
-            cyFront.Mark(new Vector3(hub, y0 + h + 0.064f, 0), new Vector3(path.CoreRadius * 1.8f, 0.008f, 0.012f), Gold)
-                .Rot(0, -(a + spin) * Mathf.Rad2Deg, 0);
-            for (int i = 0; i < WindLayout.Layers; i++)
+            float tail = finish ? cycle.Tail : 0f, press = finish ? cycle.Blade : 0f;
+            float outer = path.CoreRadius + (path.TurnsAt(u)+1f)*pack;
+            var knife = new Vector2(cut, WinderLayout.CutHeight(outer, pack));
+            float spin = tail > 0f ? tail*Vector2.Distance(knife, WinderLayout.Touch(knife, outer-pack*.5f).Pos)/r : 0f;
+            float lead = (hub-cut)*(1f-s[Cy.Thread]);
+            float travel = u*path.Length-lead;
+            float release = finish ? cycle.Return : 0f;
+            float cone = RollCone(w, c)*u;
+            float drop = .14f*Ease(Phase(release, .55f, 1f));
+            var axis = new Vector3(hub, 0, -WinderLayout.Height+drop);
+            var center = new Vector3(hub, WinderLayout.Height-drop, 0);
+            windPlane.localPosition = frontTools.localPosition = Vector3.back*mid;
+            for (int i = 0; i < 4; i++)
             {
                 bool filmLayer = (i & 1) != 0;
-                float layer = (i / 2) * 0.5f + (filmLayer ? 0.43f : 0.18f);
-                float width = (filmLayer ? 0.12f : 0.36f) * (1f - slack * 0.42f);
-                float inset = h * (filmLayer ? 0f : i == 0 ? 0.012f : 0.024f);
-                float cone = i == 2 ? 0f : RollCone(w, c) * u;
-                float length = h - 2f * inset;
-                if (complete) cySpirals[i].On = false;
-                else cySpirals[i].Wind(axis + Vector3.up * (y0 + inset), path, u, layer, width, length, cone, spin);
-                float z = -Mathf.Max(r, path.CoreRadius + pack) + (1f - layer) * pack;
-                DrawSupply(i, z, y0 + inset, length, width * pack, slack, cone, travel, lead, tail);
+                float layer = WinderLayout.Layer(i);
+                float width = (filmLayer ? .12f : .36f)*(1f-slack*.42f);
+                // 화면용 값. 단면에서 분리막이 전극을 덮지 않게 앞뒤 끝을 거의 같은 면에 둔다.
+                float inset = filmLayer ? .0005f : 0f;
+                float length = h-2f*inset;
+                DrawSupply(i, outer, pack, y0+inset, length, width*pack, slack, cone, travel, path.Length, lead, tail, press);
+                float entry = windRuns[i].Angle;
+                if (tail > 0f)
+                {
+                    // 잘린 쪽은 칼이 물러나도 자를 때의 접선을 따라 감긴다.
+                    float radius = outer - (1f-layer)*pack;
+                    var from = knife + Vector2.up*((layer-.5f)*pack);
+                    var hit = WinderLayout.Touch(from, radius);
+                    entry = -Mathf.Atan2(hit.Dir.y, hit.Dir.x);
+                    float remaining = (1f-tail)*Vector2.Distance(from, hit.Pos);
+                    var at = hit.Pos - hit.Dir*(remaining*.5f);
+                    if (remaining > .0005f)
+                        cyFront.Mark(new Vector3(at.x, mid+cone, -at.y), new Vector3(remaining, length, width*pack),
+                            WindColor(i)).Rot(0, -entry*Mathf.Rad2Deg, 0);
+                }
+                windEntries[i] = entry;
+                cySpirals[i].Wind(axis + Vector3.up*(y0+inset), path, u, layer, width, length, cone, spin, entry);
             }
-            if (finish) DrawCut(cycle, hub, r, mid, h, pack);
-            if (w.Tabless && u > 0f) DrawPetals(w, c, axis, r, 0f, a + spin);
-            if (!complete) DrawFeedDetails(w, path, u, travel, spin, y0, h, lead, tail, pack);
+            DrawChucks(center, path.CoreRadius, path.OuterRadius, h, a+spin, release);
+            DrawCut(finish ? cycle : default, center, r, mid, pack);
+            if (w.Tabless && u > 0f) DrawPetals(w, c, axis, r, 0f, a+spin);
+            DrawFeedDetails(w, path, u, travel, spin, y0, h, lead, tail, pack, drop, cone);
             if (cyLabelTurns != w.Turns)
             {
                 cyLabelTurns = w.Turns;
                 cyTurnsLabel = $"계산한 감은 수 {w.Turns:0.0}바퀴";
             }
-            Labels.Add((cyTurnsLabel, new Vector3(hub, y0 + h + 0.10f, 0)));
-            Labels.Add(("그림은 실제보다 적게 감았어요", new Vector3(hub, y0, -r)));
-            Labels.Add((finish ? "자르고 테이프로 고정" : "양극과 음극, 분리막 두 장", new Vector3(-0.72f, y0 + h, -0.36f)));
+            Labels.Add((cyTurnsLabel, center + new Vector3(.18f, -r-.14f, -h*.5f)));
+            Labels.Add(("그림은 실제보다 적게 감았어요", new Vector3(.86f, .27f, -.48f)));
+            Labels.Add((finish ? "자르고 테이프로 고정" : "양극과 음극, 분리막 두 장",
+                finish ? new Vector3(1.21f, 2.21f, -.32f) : new Vector3(-1.44f, 2.16f, -.61f)));
         }
 
-        void DrawSupply(int i, float z, float y, float h, float width, float slack, float cone, float travel, float lead, float tail)
+        void DrawSupply(int i, float outer, float pack, float y, float h, float width, float slack, float cone,
+            float travel, float length, float lead, float tail, float press)
         {
-            float lane = 1.5f - i, side = Mathf.Sign(lane), mid = y + h * 0.5f;
-            const float axisZ = -0.16f, guideR = WindLayout.GuideR, supplyR = WindLayout.SupplyR;
-            float exit = lane * WindLayout.ExitStep + axisZ;
-            var source = new Vector2(WindLayout.Supply, lane * WindLayout.LaneStep + axisZ);
-            var guide = new Vector2(WindLayout.Guide, exit + side * guideR);
-            int sign = (int)side;
-            var p = cyPaths[i].BeginOnRoll(source, supplyR, -sign, side * Mathf.PI * 0.5f)
-                .ToRoll(guide, guideR, sign);
-            var dir = p.At(p.Length).Dir;
-            p.Wrap(Mathf.Abs(Mathf.Atan2(dir.y, dir.x))).Line(WindLayout.Hub - WindLayout.Guide);
-            float end = p.Length - lead;
-            if (tail > 0f) end = p.Length - (WindLayout.Hub - WindLayout.CutX) - tail * 0.09f;
-            cyFeeds[i].Feed(p, end, WindLayout.Guide, WindLayout.Merge, z - exit, slack * WindLayout.Sag,
-                y, h, width, cone, travel);
-            float spin = side * travel / supplyR * Mathf.Rad2Deg;
-            cySupply[i].Put(new Vector3(source.x, mid, source.y), new Vector3(supplyR * 2f, supplyR * 2f, h))
-                .Rot(-90, spin, 0).Paint(WindColor(i), 0.32f);
-            cyFront.Drum(new Vector3(guide.x, mid, guide.y), guideR, h + 0.05f, SteelBright, -side * travel / guideR * Mathf.Rad2Deg);
-            cyFront.Drum(new Vector3(source.x, mid, source.y), supplyR * 0.35f, h + 0.06f, ShaftSteel, spin);
-            cyFront.Mark(new Vector3(source.x, y + h + 0.031f, source.y), new Vector3(supplyR * 0.6f, 0.008f, 0.016f), Gold).Rot(0, spin, 0);
+            const float cut = WinderLayout.Cut, hub = WinderLayout.Hub;
+            float paid = travel + hub-cut - tail*.065f, used = paid/(length+hub-cut);
+            float radius = WinderLayout.Radius(i, used);
+            var run = windRuns[i] = WinderLayout.Route(cyPaths[i], i, used, width*.5f, outer, pack, press);
+            float end = run.FeedEnd(lead, tail);
+            cyFeeds[i].Feed(run, end, slack, y, h, width, cone, paid);
+            Vector3 source = WinderLayout.At(i, 0).Center;
+            float angle = WinderLayout.Spin(i, 0, paid, used);
+            cySupply[i].Put(source, new Vector3(radius*2, radius*2, h)).Rot(0, 0, angle).Paint(WindColor(i), .32f);
             if ((i & 1) == 0)
-                cyFront.Pin(new Vector3(source.x, y + (i == 0 ? h : 0f), source.y), supplyR * 0.99f, 0.014f, i == 0 ? Copper : Alu);
+                supplyEdges[i/2].Put(source-Vector3.forward*(h*.5f+.002f),
+                    new Vector3(radius*1.93f, radius*1.93f, .006f)).Rot(0, 0, angle);
+            for (int j = 0; j < windRolls[i].Length; j++)
+                windRolls[i][j].localRotation = Quaternion.Euler(0, 0, WinderLayout.Spin(i, j, paid, used));
+        }
+
+        void DrawChucks(Vector3 center, float core, float radius, float h, float angle, float release)
+        {
+            float pull = Ease(Phase(release, 0f, .55f)), half = h*.5f;
+            var axis = new Vector3(center.x, WinderLayout.Height, 0);
+            var front = axis-Vector3.forward*(half+.089f+pull*.17f);
+            // 심을 먼저 빼고 받침대의 축을 중심으로 앞 팔과 고정대를 함께 돌린다.
+            var swing = Quaternion.Euler(0, 0, -52f*Ease(Phase(release, .55f, 1f)));
+            var pivot = Vector3.up*.91f;
+            front += swing*pivot - pivot;
+            chuckArm.localRotation = swing;
+            frontChuck.localPosition = front;
+            rearChuck.localPosition = axis+Vector3.forward*(half+.089f+pull*.17f);
+            frontChuck.localRotation = rearChuck.localRotation = Quaternion.Euler(0, 0, -angle*Mathf.Rad2Deg);
+            chuckArm.localPosition = front-Vector3.forward*.115f;
+            MachineRig.Connect(mandrel, axis+Vector3.forward*Mathf.Lerp(-half-.012f, half+.08f, pull),
+                axis+Vector3.forward*.96f, 2f*core);
+            // 받침 롤 두 개 사이에 내려놓는다.
+            for (int i = 0; i < 2; i++)
+            {
+                float d = radius+WinderLayout.GuideRadius;
+                rests[i].localPosition = axis + new Vector3((i == 0 ? -1 : 1)*d*.6f, -.14f-d*.8f, 0);
+            }
         }
 
         void DrawFeedDetails(WorkpieceSpec w, CylinderPath path, float wound, float travel, float spin,
-            float bottom, float height, float lead, float tail, float pack)
+            float bottom, float height, float lead, float tail, float pack, float drop, float cone)
         {
-            // 진행한 길이를 기준으로 아직 들어가지 않은 탭과 노칭 끝단을 띠에 붙인다.
-            float end = tail > 0f ? WindLayout.CutX - tail * 0.09f : WindLayout.Hub - lead;
-            float radius = Mathf.Max(path.Radius(wound), path.CoreRadius + pack);
+            const float hub = WinderLayout.Hub;
             for (int i = 0; i < 2; i++)
             {
                 bool anode = i == 0;
-                float z = -radius + (anode ? 0.82f : 0.32f) * pack;
                 float y = bottom + (anode == w.Tabless ? height : 0f);
+                var run = windRuns[2*i];
+                float start = run.Path.Length;
+                float end = run.FeedEnd(lead, tail);
                 if (!w.Tabless)
                 {
-                    float entry = anode ? 0f : 0.5f;
-                    float distance = travel - path.Length * entry;
-                    float x = WindLayout.Hub + distance;
-                    if (x < WindLayout.Merge) continue;
-                    float a = distance < 0f ? 0f : path.Angle(wound) - path.Angle(entry) + spin;
-                    float radial = distance < 0f ? -z : path.Radius(entry);
-                    var p = new Vector3(Mathf.Min(x, WindLayout.Hub), y, 0) + CyRadial(a) * radial;
-                    cyFront.Mark(p, new Vector3(w.DiaMm * CanScale(w) * 0.16f, 0.12f, 0.009f), anode ? Steel : Alu, 0.8f)
-                        .Rot(0, -a * Mathf.Rad2Deg, 0);
+                    float entry = anode ? 0f : .5f;
+                    float distance = travel-path.Length*entry;
+                    float layer = WinderLayout.Layer(2*i);
+                    float a = windEntries[2*i] + path.Angle(wound)-path.Angle(entry)+spin;
+                    float radius = path.CoreRadius+(path.TurnsAt(entry)+layer)*pack;
+                    var p = new Vector3(hub, y+cone, -WinderLayout.Height+drop) + CyRadial(a)*radius;
+                    if (distance < 0f)
+                    {
+                        float s = anode ? end : run.Length+distance;
+                        if (s < start) continue;
+                        var pt = run.Sample(s);
+                        p = new Vector3(pt.Pos.x, y+run.Shift(s, cone), -pt.Pos.y);
+                        a = -Mathf.Atan2(pt.Dir.y, pt.Dir.x);
+                    }
+                    cyFront.Mark(p, new Vector3(w.DiaMm*CanScale(w)*.16f, .12f, .009f), anode ? Steel : Alu, .8f)
+                        .Rot(0, -a*Mathf.Rad2Deg, 0);
                     continue;
                 }
-                const float spacing = 0.055f;
-                float start = (1f - w.NotchShare) * 0.5f;
-                for (float x = WindLayout.Merge + Mathf.Repeat(travel, spacing); x < end; x += spacing)
+                const float spacing = .055f;
+                float first = (1f-w.NotchShare)*.5f;
+                float exit = run.Path.StartOf(run.Path.Count-1);
+                float offset = Mathf.Repeat(travel+start-exit, spacing);
+                for (float s = exit+offset; s < end; s += spacing)
                 {
-                    float f = (travel + WindLayout.Hub - x) / path.Length;
-                    bool tooth = f >= start && f <= 1f - start;
-                    cyFront.Mark(new Vector3(x, y, z), new Vector3(spacing * (tooth ? 0.80f : 1f), 0.06f, 0.005f),
-                        anode ? Copper : Alu, 0.84f);
+                    float f = (travel+run.Length-s)/path.Length;
+                    bool tooth = f >= first && f <= 1f-first;
+                    float length = Mathf.Min(spacing*(tooth ? .80f : 1f), end-s);
+                    var pt = run.Sample(s+length*.5f);
+                    cyFront.Mark(new Vector3(pt.Pos.x, y+cone, -pt.Pos.y), new Vector3(length, .06f, .005f),
+                        anode ? Copper : Alu, .84f).Rot(0, Mathf.Atan2(pt.Dir.y, pt.Dir.x)*Mathf.Rad2Deg, 0);
                 }
             }
         }
 
-        void DrawCut(CylinderCycle cycle, float hub, float r, float mid, float h, float pack)
+        void DrawCut(CylinderCycle cycle, Vector3 center, float r, float mid, float pack)
         {
-            float gap = (1f - cycle.Blade) * 0.23f + pack * 0.5f * (1f - Mathf.Clamp01(cycle.Change / 0.12f));
+            const float cut = WinderLayout.Cut, hub = WinderLayout.Hub;
             for (int i = 0; i < 2; i++)
             {
-                float side = i == 0 ? -1f : 1f;
-                cyBlade[i].Put(new Vector3(WindLayout.CutX, mid, -r + pack * 0.5f + side * (gap + 0.05f)),
-                    new Vector3(0.045f, h + 0.06f, 0.10f)).Rot(0, i * 180, 0);
+                float side = i == 0 ? -1f : 1f, mount = i == 0 ? .74f : 2.12f;
+                float tip = WinderLayout.BladeHeight(i == 0 ? -1 : 1, r, pack, cycle.Blade)
+                    - side*pack*.5f*Mathf.Clamp01(cycle.Change/.12f)*cycle.Blade;
+                knives[i].localPosition = new Vector3(cut, tip, 0);
+                for (int j = 0; j < 4; j++)
+                {
+                    float z = j == 0 ? -.54f : j == 1 ? .48f : j == 2 ? -.705f : .69f;
+                    MachineRig.Connect(knifeRods[i,j], new Vector3(cut, mount, z),
+                        new Vector3(cut, tip+side*.18f, z), j < 2 ? .048f : .024f);
+                }
             }
-            if (cycle.Tail > 0f && cycle.Tail < 1f)
+            // 테이프는 두 롤의 외접선을 지나 누름 롤을 감싸고, 눌린 만큼만 제품에 남긴다.
+            float angle = 1.03f + cycle.Fasten*.8f;
+            var normal = new Vector3(Mathf.Sin(angle), Mathf.Cos(angle), 0);
+            Vector3 tape = WinderLayout.Tape;
+            var wheel = center+normal*(r+.05f+.117f*(1f-cycle.TapePress));
+            tapeWheel.localPosition = wheel;
+            const float small = .05f, large = .12f;
+            float paid = cycle.Fasten*r*.8f;
+            tapeWheel.localRotation = Quaternion.Euler(0, 0, -paid/small*Mathf.Rad2Deg);
+            tapeReel.localRotation = Quaternion.Euler(0, 0, -paid/large*Mathf.Rad2Deg);
+            MachineRig.Connect(wheelLink, tape+Vector3.forward*.879f, wheel+Vector3.forward*.879f, .052f);
+            var d = wheel-tape;
+            float phi = Mathf.Atan2(d.y, d.x)-Mathf.Asin((large-small)/d.magnitude);
+            var outward = new Vector3(-Mathf.Sin(phi), Mathf.Cos(phi), 0);
+            var from = tape+outward*large;
+            var to = wheel+outward*small;
+            tapeStrip.Put((from+to)*.5f, new Vector3((to-from).magnitude, .007f, WindLayout.TapeWidth))
+                .Rot(0, 0, phi*Mathf.Rad2Deg);
+            const int steps = 12;
+            float arc = (angle+Mathf.PI+phi)/steps;
+            for (int i = 0; i < steps; i++)
             {
-                float left = Mathf.Lerp(WindLayout.CutX, hub, cycle.Tail);
-                cyFront.Mark(new Vector3((left + hub) * 0.5f, mid, -r + pack * 0.5f), new Vector3(hub - left, h, pack), Separator);
+                float a = -phi+(i+.5f)*arc;
+                var point = new Vector3(wheel.x, mid, -wheel.y)+CyRadial(a)*small;
+                cyFront.Mark(point, new Vector3(small*arc*1.05f, WindLayout.TapeWidth, .007f), Gold)
+                    .Rot(0, -a*Mathf.Rad2Deg, 0);
             }
-            float angle = Mathf.Lerp(-0.4f, 0.4f, cycle.Fasten);
-            const float wheel = 0.064f;
-            cyFront.Drum(new Vector3(hub, mid, 0) + CyRadial(angle) * (r + wheel + (1f - cycle.TapePress) * 0.25f),
-                wheel, WindLayout.TapeWidth, Gold, cycle.Fasten * 180f);
-            DrawBand(cyFront, new Vector3(hub, mid, 0), r, cycle.Fasten, 0f);
+            DrawBand(cyFront, new Vector3(hub, mid, -center.y), r, cycle.Fasten, 1.43f);
         }
 
         static void DrawBand(CylinderRig rig, Vector3 center, float r, float progress, float rotation)
@@ -541,8 +651,7 @@ namespace BatteryFactory.App
             {
                 case "cyl_tab": return new Pose(0, 0.38f, 0, -6, 51, 5.15f);
                 case "cyl_notch": return new Pose(0, 0.38f, 0, -2, 51, 5.73f);
-                case "cyl_wind": return tag == "finish" ? new Pose(0.50f, 0.75f, -0.12f, -20, 28, 3.9f + d)
-                    : new Pose(-0.14f, 0.66f, -0.20f, 11, 50, 5.95f + 0.44f * d);   // 위에서 봐야 네 겹이 갈라져 보인다
+                case "cyl_wind": return new Pose(-.13f, 1.34f, 0, -10, 8, 6.15f + .1f*d);
                 case "cyl_disc": return new Pose(0, 0.83f, 0, -12, 42, 4.2f + d);
                 default: return new Pose(0, 0.74f, 0, -12, 18, 3.6f + d);
             }
@@ -550,6 +659,7 @@ namespace BatteryFactory.App
 
         void DisposeCylinderScenes()
         {
+            cathodeEdge?.Dispose();
             if (cyFolds != null) foreach (var die in cyFolds) die.Dispose();
             if (cyRolls != null) foreach (var roll in cyRolls) roll.Dispose();
             if (cySpirals != null) foreach (var mesh in cySpirals) mesh.Dispose();
