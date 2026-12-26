@@ -47,8 +47,9 @@
 | `Scripts/App/View/MachineRig.cs` (새로) | 1~4 | 묶음마다 부품을 더한다. 틀을 놓고, 움직이는 부품의 축·실린더 길이를 도구 위치에 맞춰 늘리는 도우미 |
 | `Scripts/App/Core/WinderLayout.cs` (새로) | 1 | 롤 위치와 띠 네 줄의 길. Unity 화면과 무관한 순수 계산 |
 | `Scripts/App/View/SpiralMesh.cs` | 1 | 띠가 처지는 방향, 띠의 칸 수 |
-| `Scripts/App/View/WorkpieceView.Cylinder.cs` | 1, 2 | 장면 |
+| `Scripts/App/View/WorkpieceView.Cylinder.cs` | 1, 2 (3은 공용 뒤판을 함께 쓰는 연결부만) | 장면 |
 | `Scripts/App/View/WorkpieceView.CylinderSeal.cs` | 1, 3 | 장면 (1묶음에서는 비딩만) |
+| `Scripts/App/View/WorkpieceView.CylinderSealRigs.cs` (새로) | 3 | 3묶음 기계 틀을 만들고 고르는 코드. 위 파일이 길어지지 않게 나눈다 |
 | `Scripts/App/View/CanView.cs`, `Core/CanProfile.cs` | 2 | 셀 부품. 활성화 장면과 완성품도 이 부품을 쓰므로 함께 바뀐다 |
 | `Scripts/App/View/FactoryLine.Cylinder.cs` | 4 | 라인 설비 |
 | `Tests/EditMode/App/CylinderRealismTests.cs` (새로) | 1~4 | UT-100~102, IT-100~103 |
@@ -187,6 +188,10 @@
 - 합격한 1·2묶음 그림(`docs/screenshots/37_cylinder_batch1.png`, `38_cylinder_batch2.png`의 오른쪽 열)을 **먼저 열어 보고** 같은 수준으로 맞춘다. 있는 부품을 먼저 다시 쓰고, 1·2묶음 장면의 모습은 바꾸지 않는다
 - 실린더 막대는 움직이는 방향과 나란히 세우고, 어긋난 거리는 받침쇠로 잇는다. 새 장면에도 가림·크기·막대 기울기 검사를 더한다
 - `cyl_terminal`의 용접 위치가 옛 단자 높이(`WorkpieceView.CylinderSeal.cs`의 `0.85f * k`)에 맞춰져 있다. `CanShape.StudRise`(1 mm)를 쓰게 고친다
+- 셀이 도구, 문, 진공 뚜껑, 금형에 가리지 않아야 한다. 투명한 부품은 아주 옅게 하고 화면 전체를 붉거나 뿌옇게 덮지 않는다. 앞쪽 문은 열어 두거나 앞을 잘라 안이 보이게 한다
+- 단면을 보여 주는 장면의 잘린 면은 지금처럼 카메라를 향한다. 전해액 높이, 캡, 말리는 끝, 용접점이 보여야 한다
+- 21700·18650과 46시리즈는 굵기가 두 배 넘게 다르다. 다섯 규격 모두 셀이 고정대와 겹치거나 떨어지지 않는지 계산으로 확인한다
+- 비딩 장면과 활성화 장면(`WorkpieceView.CylinderCell.cs`)은 바꾸지 않는다
 
 - **`cyl_insert`**: [확인] 회전판이 돌며 캔에 넣는다. 가장자리가 반달 모양으로 파인 별 바퀴가 캔을 잡고, 위에서 누름봉이 안내 깔때기를 지나 젤리롤을 민다. 다른 자리에도 캔이 서 있다. 지금 빈 배경이 93%로 가장 많다
 - **`cyl_bottom`**: [확인] 저항 용접. 위에서 가는 구리 용접봉이 가운데 빈 곳으로 들어가고, 아래에서 구리 전극이 캔 바닥을 받친다. 굵은 전선이 양쪽 전극에 이어진다
