@@ -187,6 +187,179 @@ namespace BatteryFactory.App.Tests
             return false;
         }
 
+        [Test]
+        public void UT102_TerminalAndInsulatorFitTheCan()
+        {
+            var c = CanProfile.Of(46f, 80f, .5f, .6f);
+            Assert.AreEqual(16f/46f, c.StudDiameter/c.Dia, .01f*16f/46f);
+            Assert.AreEqual(1f, c.StudRise, .001f);
+            Assert.AreEqual(.65f, c.Insulator, .001f);
+            Assert.AreEqual(c.RollBottom, c.Base+c.Insulator+c.LowerPlate, .001f);
+            Assert.Greater(c.LowerPlate, 0);
+            Assert.AreEqual(10f, c.BandWidth);
+        }
+
+        static void CheckVerticalRods(WorkpieceView view, string id, string tag)
+        {
+            if (tag == "scan") return;
+            string group = tag == "pick" ? "cyf_transfer" : tag == "fold" ? "cyf_form" :
+                tag == "notch" ? "cyf_notching" : tag == "tape" ? "cyf_taping" :
+                id == "cyl_disc" ? "cyf_join" : "cyf_welder";
+            int count = 0;
+            foreach (var rod in view.GetComponentsInChildren<Transform>())
+            {
+                if (rod.name != "cyl_pin" || rod.parent.name != group) continue;
+                // 집전판 레이저의 고정 받침 두 개는 뒤판까지 수평으로 이어진다.
+                if (group == "cyf_join" && Vector3.Angle(rod.forward,view.transform.forward) <= 1f) continue;
+                float angle = Vector3.Angle(rod.forward,view.transform.up);
+                Assert.LessOrEqual(Mathf.Min(angle,180f-angle),1f,id+"/"+tag+" "+rod.localPosition);
+                count++;
+            }
+            Assert.AreEqual(tag == "fold" ? 6 : group == "cyf_join" ? 4 : 2,count,id+"/"+tag);
+        }
+
+        static void CheckStation(WorkpieceView view, WorkpieceSpec spec, string id, string tag)
+        {
+            var nodes = view.GetComponentsInChildren<Transform>();
+            var parts = view.GetComponentsInChildren<Renderer>();
+            var eye = view.Cam.transform.position;
+            var frame = nodes.Single(t => t.name == "cyf_cell_frame");
+            Assert.IsNotEmpty(frame.GetComponentsInChildren<Renderer>());
+            // 제품과 작업 빛을 빼고 실제 기계 면까지 검사한다. 대체 도형은 한 단계 더 안에 있다.
+            void Visible(Vector3 point)
+            {
+                Vector3 screen = view.Cam.WorldToViewportPoint(point);
+                Assert.That(screen.x, Is.InRange(.01f,.99f), id+tag);
+                Assert.That(screen.y, Is.InRange(.01f,.99f), id+tag);
+                var ray = new Ray(eye,point-eye);
+                foreach (var part in parts)
+                {
+                    var root = part.transform;
+                    while (root.parent != null && root.parent != frame.parent) root = root.parent;
+                    if (root.name == "cyl_roll" || root.name == "cyf_tools") continue;
+                    if (part.bounds.IntersectRay(ray,out float d) && d < Vector3.Distance(eye,point))
+                        Assert.IsFalse(BlocksView(part,eye,point), id+"/"+tag+" "+part.name+" "+point);
+                }
+            }
+            if (id == "cyl_tab" || id == "cyl_notch")
+            {
+                string tool = tag == "notch" ? "cyf_optic" : tag == "weld" ? "cyf_horn" : "cyf_applicator";
+                var heads = nodes.Where(t => t.name == tool).ToArray();
+                Assert.AreEqual(2,heads.Length);
+                foreach (var head in heads)
+                {
+                    var p = head.localPosition;
+                    // 혼의 앞쪽 용접점, 누름 롤 바로 뒤의 붙은 띠, 빛이 끝나는 곳
+                    if (tag == "weld") { Assert.AreEqual(.368f,p.y,.0001f); p.z -= .078f; p.y = .374f; }
+                    if (tag == "tape") { Assert.AreEqual(.486f,p.y,.0001f); p.x -= .063f; p.y = .382f; p.z -= .12f; }
+                    if (tag == "notch") p.y = .351f;
+                    Visible(view.transform.TransformPoint(p));
+                }
+                return;
+            }
+
+            var rolls = nodes.Where(t => t.name == "cyl_roll").ToArray();
+            Assert.AreEqual(tag == "pick" ? 3 : 1,rolls.Length);
+            var roll = rolls[0];
+            var film = roll.GetComponentsInChildren<MeshFilter>().Single(f => f.name == "분리막 층");
+            var winding = view.GetComponentsInChildren<Renderer>(true).Single(r => r.name == "cyl_spiral_3");
+            var colors = new MaterialPropertyBlock();
+            winding.GetPropertyBlock(colors);
+            var filmColor = colors.GetColor("_BaseColor");
+            film.GetComponent<Renderer>().GetPropertyBlock(colors);
+            Assert.AreEqual(filmColor,colors.GetColor("_BaseColor"),id+tag);
+            float bottom = 1f, top = 0f;
+            foreach (var v in film.sharedMesh.vertices)
+            {
+                if (v == Vector3.zero) continue;
+                float h = view.Cam.WorldToViewportPoint(film.transform.TransformPoint(v)).y;
+                bottom = Mathf.Min(bottom,h);
+                top = Mathf.Max(top,h);
+            }
+            Assert.GreaterOrEqual(top-bottom,.45f,id+tag);
+            Assert.GreaterOrEqual(bottom,0f);
+            Assert.LessOrEqual(top,1f);
+            var bounds = film.sharedMesh.bounds;
+            Visible(roll.position+new Vector3(0,bounds.center.y,-bounds.extents.z));
+            if (tag == "scan")
+            {
+                var camera = nodes.Single(t => t.name == "cyf_camera");
+                var spot = roll.position+new Vector3(-.8f*bounds.extents.x,bounds.center.y,-.6f*bounds.extents.z);
+                Assert.Greater(Vector3.Dot(-camera.forward,(spot-camera.position).normalized),.99f);
+                Visible(spot);
+            }
+            if (!spec.Tabless) return;
+            foreach (var band in roll.GetComponentsInChildren<MeshFilter>().Where(f => f.name.EndsWith("_band")))
+                Assert.AreEqual(10f*1.5f/spec.HeightMm,band.sharedMesh.bounds.size.y,.0001f);
+            Assert.AreEqual(2,roll.GetComponentsInChildren<MeshFilter>().Count(f => f.name.EndsWith("_band")));
+            if (tag == "fold")
+            {
+                Visible(roll.position+new Vector3(0,CanProfile.Of(spec).RollTop*1.5f/spec.HeightMm,-bounds.extents.z*.75f));
+                return;
+            }
+            if (tag != "weld") return;
+            var trace = nodes.Single(t => t.name == "cyf_upper_trace").GetComponent<MeshFilter>();
+            var vertices = trace.sharedMesh.vertices;
+            int rows = 0;
+            for (int row = 0; row < 5; row++)
+            {
+                int start = row*40;
+                if (vertices[start] == Vector3.zero) continue;
+                rows++;
+                for (int j = 0; j < 10; j++)
+                {
+                    int index = start+j*4;
+                    if (vertices[index] == Vector3.zero) break;
+                    Visible(trace.transform.TransformPoint((vertices[index]+vertices[index+3])*.5f));
+                }
+            }
+            Assert.AreEqual(Mathf.CeilToInt(view.State[Cy.Disc]*5f),rows);
+        }
+
+        // 함침 단면과 완성품에서 같은 부품이 나타나고, 분해할 때 캡과 젤리롤을 따라가는지 본다.
+        static void CheckCell(WorkpieceView view, WorkpieceSpec spec, float exploded, bool finished = false)
+        {
+            var filters = view.GetComponentsInChildren<MeshFilter>();
+            MeshFilter Part(string name) => filters.Single(f => f.name == name);
+            float k = 1.5f/spec.HeightMm;
+            var c = CanProfile.Of(spec);
+            var shell = Part("캔");
+            Assert.AreSame(Resources.Load<Material>("Materials/StageSteel"),shell.GetComponent<Renderer>().sharedMaterial);
+            var cap = Part("캡");
+            var roll = Part("분리막 층");
+            Assert.AreEqual(exploded*1.42f*1.5f,cap.transform.localPosition.y,.0001f);
+            Assert.AreEqual(exploded*1.02f*1.5f,roll.transform.parent.localPosition.y,.0001f);
+            if (spec.Tabless)
+            {
+                var disc = Part("아래 집전판");
+                var pad = Part("cyf_insulator");
+                Assert.AreEqual(c.Insulator*k,pad.sharedMesh.bounds.size.y,.0001f);
+                Assert.AreEqual(pad.sharedMesh.bounds.max.y,disc.transform.localPosition.y,.0001f);
+                Assert.AreSame(roll.transform.parent,Part("cyf_high_band").transform.parent);
+                Assert.Greater(Part("cyf_plug_head").transform.localPosition.y,cap.transform.localPosition.y);
+            }
+            else
+            {
+                Assert.AreEqual(cap.transform.localPosition,Part("cyf_button").transform.localPosition);
+                Assert.AreEqual(cap.transform.localPosition,Part("cyf_washer").transform.localPosition);
+                Assert.GreaterOrEqual(filters.Count(f => f.name == "cyf_vent"),2);
+                Assert.Less(Part("cyf_diaphragm").sharedMesh.bounds.max.y,Part("cyf_valve").sharedMesh.bounds.min.y);
+                var button = Part("cyf_button").sharedMesh.bounds;
+                var washer = Part("cyf_washer").sharedMesh;
+                Assert.Greater(button.max.y,washer.bounds.max.y);
+                float opening = washer.vertices.Where(v => v != Vector3.zero).Min(v => new Vector2(v.x,v.z).magnitude);
+                foreach (var vent in filters.Where(f => f.name == "cyf_vent"))
+                    Assert.Greater(opening,vent.sharedMesh.bounds.extents.x);
+                if (finished && exploded == 0f)
+                {
+                    // 완성품 앞쪽 가스 구멍을 향한 시선이 말린 끝이나 절연 고리에 막히지 않는다.
+                    var hole = cap.transform.TransformPoint(new Vector3(0,button.min.y,-button.extents.z*1.05f));
+                    foreach (var part in filters)
+                        Assert.IsFalse(BlocksView(part.GetComponent<Renderer>(),view.Cam.transform.position,hole),part.name);
+                }
+            }
+        }
+
         static void CheckWinding(MeshFilter[] active)
         {
             for (int i = 0; i < 4; i++)
@@ -250,6 +423,38 @@ namespace BatteryFactory.App.Tests
                         Draw("cyl_bead", 0, time);
                         CheckBeader(view, fallback);
                     }
+                    string web = w.Tabless ? "cyl_notch" : "cyl_tab";
+                    string transfer = w.Tabless ? "cyl_disc" : "cyl_move";
+                    view.Cam.aspect = 1.6f;
+                    foreach (string id in new[] { web, transfer })
+                        for (int j = 0; j < DetailCatalog.For(id).Length; j++)
+                        {
+                            string tag = DetailCatalog.For(id)[j].Tag;
+                            foreach (float time in new[] { 0f, .15f, .6f, .95f, 1f })
+                            {
+                                Draw(id,j,time);
+                                CheckVerticalRods(view,id,tag);
+                            }
+                            // 다른 무대에서 들어와 카메라 이동이 끝난 자세를 검사한다.
+                            Draw("cyl_bead",0,1f);
+                            Draw(id,j,.60f);
+                            CheckStation(view,w,id,tag);
+                            if (id == "cyl_disc" && tag == "weld")
+                            {
+                                Draw(id,j,.94f);
+                                CheckStation(view,w,id,tag);
+                            }
+                            Assert.LessOrEqual(go.GetComponentsInChildren<MeshFilter>()
+                                .Sum(f => (long)f.sharedMesh.GetIndexCount(0)/3),120000,id+tag);
+                        }
+                    if (w.Tabless)
+                    {
+                        Draw("cyl_bead",0,1f);
+                        var terminal = go.GetComponentsInChildren<Transform>().Single(t => t.name == "cyf_terminal" &&
+                            t.parent.name == "cyl_cell");
+                        Assert.AreEqual(16f/46f, terminal.localScale.x/(w.DiaMm*1.5f/w.HeightMm),.003f);
+                        Assert.AreEqual(-1.5f/w.HeightMm,terminal.localPosition.y-terminal.localScale.y,.0001f);
+                    }
                     var filters = go.GetComponentsInChildren<MeshFilter>(true);
                     var names = new HashSet<string>(filters.Where(f => f.sharedMesh != null).Select(f => f.sharedMesh.name));
                     var models = Resources.LoadAll<Mesh>("Models/cylinder_frames");
@@ -273,12 +478,21 @@ namespace BatteryFactory.App.Tests
                     var live = Resources.FindObjectsOfTypeAll<Mesh>();
                     for (int i = 0; i < 100; i++)
                     {
+                        Draw(web,i%DetailCatalog.For(web).Length,i/99f);
+                        Draw(transfer,i%DetailCatalog.For(transfer).Length,i/99f);
                         int stage = i%4;
                         Draw(stage == 3 ? "cyl_bead" : "cyl_wind", stage%3, i/99f);
                     }
                     CollectionAssert.IsSubsetOf(Resources.FindObjectsOfTypeAll<Mesh>(), live);
                     CollectionAssert.AreEqual(objects, go.GetComponentsInChildren<Transform>(true));
                     CollectionAssert.AreEqual(meshes, go.GetComponentsInChildren<MeshFilter>(true).Select(f => f.sharedMesh));
+                    Draw(chain.First(id => DetailCatalog.KindOf(id) == "wetting"),0,.6f);
+                    CheckCell(view,w,0f);
+                    foreach (float exploded in new[] { 0f, 1f })
+                    {
+                        view.ShowFinished(w,exploded,0f,30f,1f);
+                        CheckCell(view,w,exploded,true);
+                    }
                 }
             }
             finally

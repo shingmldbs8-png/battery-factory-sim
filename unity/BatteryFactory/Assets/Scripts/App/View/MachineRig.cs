@@ -40,6 +40,7 @@ namespace BatteryFactory.App
                     case "iron": color = new Color(.46f, .51f, .56f); smooth = .5f; break;
                     case "black": color = Ink; smooth = .5f; metal = 0f; break;
                     case "white": color = Enamel; smooth = .4f; metal = 0f; break;
+                    case "red": color = new Color(1f,.08f,.03f); metal = 0f; break;
                     case "blue": color = ToolBlue; metal = 0f; break;
                     case "gold": color = Gold; metal = 0f; break;
                 }
@@ -65,6 +66,98 @@ namespace BatteryFactory.App
                     Unit(finish, 0, 0, z, radius*2f, radius*2f, length, true);
                 switch (name)
                 {
+                    case "station":
+                        Unit("panel", 0, 1.21f, 1.49f, 6.5f, 3.22f, .12f);
+                        Unit("white", 0, -.68f, -.36f, 6.5f, .5f, 3.7f);
+                        Unit("iron", 0, -.44f, -.36f, 6.64f, .11f, 3.8f);
+                        Unit("steel", 0, 2.76f, 1.37f, 5f, .1f, .12f);
+                        Detail("blue"); Detail("black"); break;
+                    case "bridge":
+                        Unit("iron", 0, 0, .4f, 4.16f, .22f, .12f);
+                        Unit("steel", 0, 0, .314f, 3.64f, .16f, .056f);
+                        Detail("black");
+                        if (WorkModels.Find("cyf_bridge_iron") == null)
+                            for (int i = -1; i <= 1; i += 2)
+                                Slide(ShaftSteel, new Vector3(i*2.01f,-.85f,.41f), new Vector3(.13f,1.86f,.14f));
+                        break;
+                    case "truck":
+                        Unit("black", 0, 0, .25f, .265f, .25f, .12f);
+                        Unit("iron", 0, 0, .091f, .193f, .123f, .38f);
+                        Unit("steel", 0, .157f, 0, .14f, .23f, .14f);
+                        Detail("blue"); break;
+                    case "feed":
+                        Unit("iron", 0, .269f, -.477f, 2.64f, .119f, .572f);
+                        Unit("black", 0, .269f, .603f, 2.64f, .119f, .572f);
+                        Detail("steel");
+                        if (WorkModels.Find("cyf_feed_steel") == null)
+                            for (int i = -1; i <= 1; i += 2)
+                            {
+                                Slide(Ink, new Vector3(i*1.64f,.092f,.18f), new Vector3(.11f,.11f,2.51f));
+                                Slide(ShaftSteel, new Vector3(0,-.09f,i*.54f+.08f), new Vector3(2f,.61f,.29f));
+                            }
+                        break;
+                    case "trap":
+                        Unit("black", 0, -.21f, -.965f, 2.86f, .37f, .353f);
+                        Unit("iron", 0, -.21f, .115f, 2.86f, .37f, .353f);
+                        Detail("steel"); break;
+                    case "horn":
+                        Unit("steel", 0, .062f, .015f, .055f, .124f, .147f);
+                        Unit("iron", 0, .262f, .015f, .14f, .31f, .15f);
+                        Unit("black", 0, .45f, 0, .194f, .099f, .191f); break;
+                    case "anvil":
+                        Unit("steel", 0, -.047f, 0, .244f, .094f, .254f);
+                        Unit("black", 0, -.406f, 0, .195f, .63f, .219f);
+                        Unit("iron", 0, -.68f, 0, .32f, .10f, .32f); break;
+                    case "applicator":
+                        Shaft("steel", 0, .105f, .245f); Shaft("iron", .03f, .035f, .39f); Detail("black"); break;
+                    case "reel":
+                        Shaft("gold", 0, .151f, .247f); Shaft("steel", .024f, .065f, .358f); Detail("black"); break;
+                    case "bracket":
+                        Unit("black", 0, .182f, .173f, .116f, .45f, .075f);
+                        Unit("iron", .14f, .361f, .065f, .42f, .108f, .27f); Detail("steel"); break;
+                    case "optic":
+                        Unit("steel", 0, .085f, 0, .10f, .17f, .10f);
+                        Unit("black", 0, .248f, 0, .188f, .18f, .19f);
+                        Unit("iron", 0, .33f, 0, .216f, .056f, .215f); Detail("blue"); break;
+                    case "camera":
+                        Unit("black", 0, 0, .251f, .335f, .306f, .231f);
+                        Shaft("steel", .131f, .15f, .045f); Shaft("iron", .072f, .102f, .14f);
+                        Shaft("red", .044f, .15f, .045f); Shaft("blue", 0, .06f, .08f); Detail("white"); break;
+                    case "mast":
+                        Unit("iron", 0, .615f, 0, .152f, 2.01f, .193f);
+                        Unit("steel", 0, -.335f, 0, .31f, .11f, .36f); Detail("black"); break;
+                    case "rest":
+                        Shaft("steel", 0, .069f, 1.09f); Shaft("iron", 0, .033f, 1.263f); Detail("black"); break;
+                    case "bearing":
+                        Unit("black", 0, 0, .12f, .153f, .102f, .38f);
+                        Unit("steel", 0, 0, .307f, .185f, .15f, .068f); break;
+                    case "beam":
+                        Unit("iron", 0, 0, 0, 3.41f, .151f, .217f);
+                        Unit("steel", 0, 0, -.117f, 3.34f, .09f, .026f); Detail("black"); break;
+                    case "jaw":
+                        Unit("black", 0, -.343f, 0, .069f, .64f, .143f);
+                        Unit("iron", 0, -.018f, -.025f, .115f, .176f, .239f);
+                        Unit("steel", 0, -.57f, 0, .079f, .20f, .17f); break;
+                    case "deck":
+                        Unit("iron", 0, -.201f, 0, 4.84f, .39f, 1.1f);
+                        Unit("black", 0, -.033f, 0, 4.71f, .068f, 1.04f); Detail("steel"); break;
+                    case "riser":
+                        Unit("iron", -.634f, -.704f, .91f, .56f, .63f, 1.05f);
+                        Unit("black", .634f, -.704f, .91f, .56f, .63f, 1.05f); Detail("steel"); break;
+                    case "yoke":
+                        Unit("iron", 0, 0, .826f, .35f, .124f, 1.21f);
+                        Unit("black", 0, 0, .249f, .65f, .11f, .239f);
+                        Unit("steel", 0, .146f, .235f, .24f, .19f, .134f); break;
+                    case "clamp":
+                        Unit("black", 0, .036f, 0, .082f, .072f, .079f);
+                        Unit("steel", 0, .091f, 0, .062f, .059f, .062f); break;
+                    case "lensrail":
+                        Unit("iron", 0, 0, -.13f, .154f, .048f, .37f);
+                        Unit("steel", 0, -.029f, -.171f, .117f, .016f, .285f); break;
+                    case "clampbar":
+                        Unit("black", 0, 0, 0, .35f, .046f, .18f); Detail("steel"); break;
+                    case "dieguide":
+                        Unit("iron", 0, 0, 0, .114f, .052f, .41f); Detail("steel"); break;
                     case "wind":
                     case "bead":
                         bool wind = name == "wind";
@@ -147,6 +240,9 @@ namespace BatteryFactory.App
             }
 
             public P Rod() => Round(Root, "cyl_pin", SteelBright, .84f, 1f, 1f);
+
+            public static void Vertical(P rod, Vector3 joint, float mountY, float diameter) =>
+                Connect(rod, joint, new Vector3(joint.x, mountY, joint.z), diameter);
 
             public static void Connect(P rod, Vector3 a, Vector3 b, float diameter)
             {

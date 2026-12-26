@@ -16,6 +16,14 @@ namespace BatteryFactory.App
         public float Lip, Bend;
 
         public float R => Dia * 0.5f;
+        // 4695와 46120은 4680과 같은 구조로 그린 대표 구성.
+        public float StudDiameter => Dia * (16f / 46f);
+        public float StudRise => 1f;
+        public float Insulator => 0.65f;
+        public float BandWidth => 10f;
+        // 화면용 값. 아래 판은 절연판 위에서 젤리롤 바닥까지 채운다.
+        public float LowerPlate => RollBottom - Base - Insulator;
+        public float UpperPlate => Dia * .018f;
         public float InnerR => R - Wall;
         /// <summary>젤리롤이 놓이는 바닥과 꼭대기 (홈 바로 아래까지).</summary>
         public float RollBottom => Base + Dia * 0.02f;
@@ -28,8 +36,8 @@ namespace BatteryFactory.App
 
     public static class CanProfile
     {
-        public const int Points = 34;
-        const int Groove = 13, Arc = 8;
+        public const int Points = 41;
+        const int Groove = 21, Arc = 12;
 
         public static CanShape Of(float diaMm, float heightMm, float wallMm, float baseMm) => new CanShape
         {

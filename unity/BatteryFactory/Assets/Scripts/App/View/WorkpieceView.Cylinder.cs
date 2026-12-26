@@ -106,7 +106,6 @@ namespace BatteryFactory.App
         readonly float[] windEntries = new float[4];
         P[] cySupply;
         BandMesh cathodeEdge;
-        P cyBed;
         LatheMesh[] cyFolds;
         readonly Vector2[] cyFoldOuter = new Vector2[2], cyFoldInner = new Vector2[2];
         float cyLabelTurns = -1f;
@@ -125,9 +124,9 @@ namespace BatteryFactory.App
         {
             frontTools = MachineRig.Child(g, "cyf_tools");
             cyFront = new CylinderRig(frontTools, 200);
-            cyBed = Block(g, "cyl_bed", BedPaint, Vector3.zero, Vector3.one);
+            BuildStations(g);
             cyRolls = new CanView[3];
-            for (int i = 0; i < cyRolls.Length; i++) cyRolls[i] = new CanView(g, "cyl_roll");
+            for (int i = 0; i < cyRolls.Length; i++) cyRolls[i] = new CanView(g, "cyl_roll", i == 0 ? 40 : 24);
             cyFolds = new LatheMesh[WindLayout.Rows * 2];
             for (int i = 0; i < cyFolds.Length; i++) cyFolds[i] = new LatheMesh(g, "cyl_fold", StageSteel, 2);
             BuildWinder(g);
@@ -139,8 +138,7 @@ namespace BatteryFactory.App
             bool winding = stepId == "cyl_wind", transfer = stepId == "cyl_move" || stepId == "cyl_disc";
             if (tag != "fold") foreach (var die in cyFolds) die.On = false;
             winder.Show(winding);
-            if (winding) cyBed.Hide();
-            else cyBed.Put(new Vector3(0, -0.11f, 0), new Vector3(4.6f, 0.20f, 2.9f));
+            SelectStation(winding,transfer,tag);
             frontTools.localRotation = winding ? WindTurn : Quaternion.identity;
             if (!winding) frontTools.localPosition = Vector3.zero;
             if (!transfer) foreach (var roll in cyRolls) roll.On = false;
@@ -409,8 +407,10 @@ namespace BatteryFactory.App
             DrawBand(cyFront, new Vector3(hub, mid, -center.y), r, cycle.Fasten, 1.43f);
         }
 
-        static void DrawBand(CylinderRig rig, Vector3 center, float r, float progress, float rotation)
+        void DrawBand(CylinderRig rig, Vector3 center, float r, float progress, float rotation)
         {
+            // 삽입할 때의 띠는 셀 부품에서 함께 그린다.
+            if (rig == cyBack) return;
             const int pieces = 8;
             for (int i = 0; i < pieces; i++)
             {
@@ -422,38 +422,162 @@ namespace BatteryFactory.App
             }
         }
 
+        // 화면용 값. 같은 뒤판 앞에서 공정별로 쓰는 안내대만 보인다.
+        MachineRig station, webRig, hornRig, tapeRig, notchRig, liftRig, scanRig, discRig, weldRig, restRig;
+        readonly Transform[] jaws = new Transform[6], carriers = new Transform[2], inspectionRolls = new Transform[2];
+        readonly Transform[] rollerPosts = new Transform[2], shoes = new Transform[4], discClamps = new Transform[4];
+        readonly Transform[] horns = new Transform[2], cutters = new Transform[2], applicators = new Transform[2];
+        readonly Transform[] brackets = new Transform[2], reels = new Transform[2], optics = new Transform[2];
+        readonly Transform[] tapeSlides = new Transform[2], laserSlides = new Transform[2];
+        readonly Transform[] lensRails = new Transform[2], clampBars = new Transform[2], dieGuides = new Transform[2];
+        readonly P[] hornPistons = new P[2], tapePistons = new P[2], laserPistons = new P[2];
+        readonly P[] clampRods = new P[4], dieRods = new P[6], liftRods = new P[2];
+        readonly P[] electrodeRolls = new P[4], foilFaces = new P[4];
+        Transform liftBeam, cameraHead;
+        P cameraLink;
+        const float RailY = 1.36f, ReelX = 1.64f, RollY = .092f;
+
+        void BuildStations(Transform g)
+        {
+            station = new MachineRig(g, "cyf_cell_frame");
+            station.Mount("station", Vector3.zero);
+            webRig = new MachineRig(g, "cyf_electrodes");
+            webRig.Mount("feed", Vector3.zero);
+            hornRig = new MachineRig(g, "cyf_welder");
+            tapeRig = new MachineRig(g, "cyf_taping");
+            notchRig = new MachineRig(g, "cyf_notching");
+            notchRig.Mount("trap", Vector3.zero);
+            liftRig = new MachineRig(g, "cyf_transfer");
+            liftRig.Mount("deck", Vector3.zero);
+            liftBeam = liftRig.Mount("beam", Vector3.zero);
+            liftRig.Mount("bridge", new Vector3(.31f, 2.30f, 0));
+            for (int i = 0; i < jaws.Length; i++) jaws[i] = liftRig.Mount("jaw", Vector3.zero);
+            scanRig = new MachineRig(g, "cyf_inspect");
+            scanRig.Mount("deck", Vector3.zero);
+            cameraHead = scanRig.Mount("camera", Vector3.zero);
+            scanRig.Mount("mast", new Vector3(-1.17f, 0, .24f));
+            cameraLink = scanRig.Rod();
+            restRig = new MachineRig(g, "cyf_cradle");
+            discRig = new MachineRig(g, "cyf_form");
+            discRig.Mount("riser", Vector3.zero);
+            weldRig = new MachineRig(g, "cyf_join");
+            for (int i = 0; i < 2; i++)
+            {
+                float z = (i-.5f)*1.08f, x = i == 0 ? 0 : -WindLayout.StripLength*.32f;
+                var point = new Vector3(x, RailY, z-.23f);
+                webRig.Mount("bridge", new Vector3(0, RailY, z-.23f));
+                hornRig.Mount("truck", point);
+                hornRig.Mount("anvil", new Vector3(x, WindLayout.StripY-.018f, z-.23f));
+                tapeRig.Mount("anvil", new Vector3(x, WindLayout.StripY-.018f, z-.23f));
+                horns[i] = hornRig.Mount("horn", Vector3.zero);
+                hornPistons[i] = hornRig.Rod();
+                tapeSlides[i] = tapeRig.Mount("truck", point);
+                tapePistons[i] = tapeRig.Rod();
+                applicators[i] = tapeRig.Mount("applicator", Vector3.zero);
+                reels[i] = tapeRig.Mount("reel", Vector3.zero);
+                brackets[i] = tapeRig.Mount("bracket", Vector3.zero);
+                cutters[i] = notchRig.Mount("optic", Vector3.zero);
+                laserSlides[i] = notchRig.Mount("truck", point);
+                lensRails[i] = notchRig.Mount("lensrail", Vector3.zero);
+                laserPistons[i] = notchRig.Rod();
+                for (int j = 0; j < 2; j++)
+                {
+                    int n = i*2+j;
+                    electrodeRolls[n] = Model(webRig.Root, "cyl_spool", StageCoat, CoatOf(i == 0), .34f, .04f,
+                        PrimitiveType.Cylinder, Vector3.zero, Vector3.one);
+                    foilFaces[n] = Round(webRig.Root, "cyl_pin", FoilOf(i == 0), .59f, 1f, 1f);
+                }
+
+                float sign = i == 0 ? 1 : -1;
+                liftRig.Mount("mast", new Vector3(.31f+sign*2.01f, 0, .41f));
+                carriers[i] = liftRig.Mount("truck", Vector3.zero);
+                liftRods[i] = liftRig.Rod();
+                inspectionRolls[i] = restRig.Mount("rest", Vector3.zero);
+                rollerPosts[i] = restRig.Mount("mast", Vector3.zero);
+                float blockY = i == 0 ? 1.98f : -.53f;
+                discRig.Mount("yoke", Vector3.up*blockY, i*180);
+                dieGuides[i] = discRig.Mount("dieguide", new Vector3(0,blockY-sign*.077f,.22f), i*180);
+                clampBars[i] = weldRig.Mount("clampbar", Vector3.zero, i*180);
+                optics[i] = weldRig.Mount("optic", Vector3.zero, i*180);
+                var block = weldRig.Mount("truck", new Vector3(-.58f, i == 0 ? 2.06f : -.67f, .04f), i*180);
+                MachineRig.Connect(weldRig.Rod(), block.localPosition+Vector3.forward*.25f,
+                    new Vector3(-.58f, block.localPosition.y, 1.44f), .13f);
+                for (int j = 0; j < 2; j++)
+                {
+                    int n = i*2+j;
+                    shoes[n] = restRig.Mount("bearing", Vector3.zero);
+                    discClamps[n] = weldRig.Mount("clamp", Vector3.zero, i*180);
+                    clampRods[n] = weldRig.Rod();
+                }
+                for (int j = 0; j < 3; j++) dieRods[i*3+j] = discRig.Rod();
+            }
+        }
+
+        void SelectStation(bool winding, bool transfer, string tag)
+        {
+            bool pick = transfer && tag == "pick", scan = tag == "scan", disc = transfer && !pick && !scan;
+            bool web = !winding && !transfer;
+            station.Show(!winding);
+            station.Root.localPosition = disc ? Vector3.down*.63f : Vector3.zero;
+            webRig.Show(web);
+            notchRig.Show(web && tag == "notch");
+            hornRig.Show(web && tag == "weld");
+            tapeRig.Show(web && tag == "tape");
+            liftRig.Show(pick);
+            scanRig.Show(scan);
+            restRig.Show(scan || disc);
+            discRig.Show(disc);
+            weldRig.Show(disc && tag == "weld");
+        }
+
         void DrawElectrodePair(WorkpieceState s, WorkpieceSpec w, string tag, CylinderCycle cycle)
         {
             const float y = WindLayout.StripY, length = WindLayout.StripLength, d = WindLayout.StripDepth;
             bool notch = tag == "notch";
-            float offset = notch ? (0.5f - s[Cy.Notch]) * 0.52f : 0f;
-            cyFront.BlockAt(new Vector3(0, y * 0.5f - 0.018f, 0), new Vector3(3.8f, y, 1.98f), HousingPaint);
+            float offset = notch ? (.5f-s[Cy.Notch])*.52f : 0f;
             for (int i = 0; i < 2; i++)
             {
                 bool cat = i == 0;
-                float z = (i - 0.5f) * (d + 0.24f), x = cat ? 0f : -length * 0.32f;
+                float z = (i-.5f)*1.08f, x = cat ? 0f : -length*.32f;
                 Color foil = FoilOf(cat), coat = CoatOf(cat);
-                cyFront.Mark(new Vector3(offset, y - 0.009f, z), new Vector3(length, 0.018f, d), foil, 0.95f);
+                float depth = d+(notch ? WindLayout.BareWidth : 0f);
+                float center = z-(depth-d)*.5f;
+                for (int j = 0; j < 2; j++)
+                {
+                    int n = 2*i+j;
+                    float side = j == 0 ? -1 : 1;
+                    float spin = notch ? .52f*s[Cy.Notch]/.24f*Mathf.Rad2Deg : 0f;
+                    var at = new Vector3(side*ReelX, RollY, center);
+                    electrodeRolls[n].Put(at, new Vector3(.48f,.48f,depth)).Rot(0,0,spin);
+                    foilFaces[n].Put(at-Vector3.forward*(depth*.5f+.006f), new Vector3(.458f,.458f,.012f)).Rot(0,0,spin);
+                    if (notch)
+                    {
+                        float edge = offset+side*length*.5f;
+                        cyFront.Mark(new Vector3((edge+side*ReelX)*.5f,y-.009f,z-(d+WindLayout.BareWidth)*.5f),
+                            new Vector3(ReelX-side*edge,.018f,WindLayout.BareWidth),foil,.94f);
+                    }
+                }
+                cyFront.Mark(new Vector3(0,y-.009f,z), new Vector3(2*ReelX,.018f,d),foil,.95f);
                 if (notch)
                 {
-                    cyFront.Mark(new Vector3(offset, y + 0.008f, z), new Vector3(length, 0.016f, d), coat);
-                    DrawNotchedEdge(w, cycle, offset, z - d * 0.5f, foil);
+                    cyFront.Mark(new Vector3(0,y+.008f,z),new Vector3(2*ReelX,.016f,d),coat);
+                    DrawNotchedEdge(w,cycle,offset,z-d*.5f,foil,i);
                 }
                 else
                 {
-                    const float gap = 0.12f;
-                    float edge = length * 0.5f;
-                    cyFront.Mark(new Vector3((x - gap - edge) * 0.5f, y + 0.01f, z), new Vector3(x - gap + edge, 0.02f, d), coat);
-                    cyFront.Mark(new Vector3((x + gap + edge) * 0.5f, y + 0.01f, z), new Vector3(edge - x - gap, 0.02f, d), coat);
-                    DrawTab(s, w, tag, cycle, x, z, cat);
+                    const float gap = .12f;
+                    for (int side = -1; side <= 1; side += 2)
+                        cyFront.Mark(new Vector3((x+side*(gap+ReelX))*.5f,y+.01f,z),
+                            new Vector3(ReelX-gap-side*x,.02f,d),coat);
+                    DrawTab(s,w,tag,cycle,x,z,cat);
                 }
-                Labels.Add((cat ? "양극" : "음극", new Vector3(length * 0.39f + offset, y + 0.05f, z)));
+                Labels.Add((cat ? "양극" : "음극", new Vector3(-1.34f,y+.04f,z+.21f)));
             }
             Labels.Add((notch ? "끝단을 자르는 빛" : tag == "weld" ? "탭을 누르는 혼" : "절연 테이프",
-                new Vector3(0, y + 0.49f, -0.52f)));
+                new Vector3(1.13f,1.32f,-.32f)));
         }
 
-        void DrawNotchedEdge(WorkpieceSpec w, CylinderCycle cycle, float offset, float edge, Color foil)
+        void DrawNotchedEdge(WorkpieceSpec w, CylinderCycle cycle, float offset, float edge, Color foil, int lane)
         {
             const float length = WindLayout.StripLength, depth = WindLayout.BareWidth, y = WindLayout.StripY;
             float run = length * Mathf.Clamp01(w.NotchShare), start = offset - run * 0.5f;
@@ -470,7 +594,22 @@ namespace BatteryFactory.App
             }
             float index = Mathf.Min(WindLayout.Teeth - 1, Mathf.FloorToInt(cycle.Change * WindLayout.Teeth));
             float sweep = Mathf.PingPong(cycle.Change * WindLayout.Teeth, 1f);
-            cyFront.Laser(new Vector3(start + (index + 0.915f) * pitch, y, edge - depth * sweep), 0.27f, cycle.Change);
+            var tip = new Vector3(start+(index+.915f)*pitch,y,edge-depth*sweep);
+            var lens = cutters[lane].localPosition = tip+Vector3.up*(.27f+.14f*(1f-cycle.Reach));
+            var slide = laserSlides[lane].localPosition = new Vector3(tip.x,RailY,edge+.13f);
+            // 대표 구성. 막대는 실린더 바로 아래에 두고 렌즈만 안내판을 따라 앞뒤로 보낸다.
+            var rail = lensRails[lane].localPosition = new Vector3(slide.x,lens.y+.39f,slide.z);
+            MachineRig.Vertical(laserPistons[lane],rail,slide.y,.058f);
+            if (cycle.Working)
+            {
+                cyFront.Line(lens,tip,.009f,Color.red);
+                cyFront.Spark(tip,cycle.Change,.057f);
+                // 잘려 나온 조각이 바로 아래 통으로 떨어진다.
+                float progress = Mathf.Repeat(cycle.Change*WindLayout.Teeth,1f);
+                if (index > 0f)
+                    cyFront.Mark(new Vector3(tip.x-pitch,y-.03f-.48f*progress*progress,z),
+                        new Vector3(pitch*.17f,.008f,depth*.92f),foil,.84f).Rot(68f*progress,0,0);
+            }
         }
 
         void DrawTab(WorkpieceState s, WorkpieceSpec w, string tag, CylinderCycle cycle, float x, float z, bool cat)
@@ -479,11 +618,12 @@ namespace BatteryFactory.App
             bool weld = tag == "weld";
             float at = z - 0.23f, rise = weld ? (1f - cycle.TabDrop) * 0.17f : 0f;
             cyFront.Mark(new Vector3(x, y + tab * 0.5f + rise, at - 0.10f), new Vector3(0.145f, tab, 0.39f), cat ? Alu : Steel, 0.8f);
+            int i = cat ? 0 : 1;
             if (weld)
             {
-                float bottom = y + tab + 0.38f * (1f - cycle.Reach);
-                cyFront.BlockAt(new Vector3(x, bottom + 0.12f, at), new Vector3(0.18f, 0.24f, 0.18f), SteelBright);
-                cyFront.Pin(new Vector3(x, bottom + 0.36f, at), 0.06f, 0.24f, ShaftSteel);
+                float bottom = y + tab + .38f*(1f-cycle.Reach);
+                horns[i].localPosition = new Vector3(x,bottom,at+.018f);
+                MachineRig.Vertical(hornPistons[i],new Vector3(x,bottom+.48f,at),RailY,.065f);
             }
             float size = SpotSize(w) * s[Cy.Tab];
             for (int j = -1; j <= 1; j++)
@@ -495,56 +635,104 @@ namespace BatteryFactory.App
             if (weld) return;
             float length = tapeLength * s[Cy.Tape], left = x - tapeLength * 0.5f;
             cyFront.Pane(new Vector3(left + length * 0.5f, y + 0.027f, at), new Vector3(length, 0.008f, 0.25f), WithAlpha(Gold, 0.72f));
-            cyFront.Drum(new Vector3(left + length, y + 0.031f + wheel + 0.22f * (1f - cycle.Reach), at),
-                wheel, 0.25f, SteelBright).Rot(0, 0, -length / wheel * Mathf.Rad2Deg);
+            var axis = new Vector3(left+length,y+.031f+wheel+.22f*(1f-cycle.Reach),at);
+            var reel = axis+new Vector3(.324f,.345f,0);
+            brackets[i].localPosition = applicators[i].localPosition = axis;
+            reels[i].localPosition = reel;
+            applicators[i].localRotation = Quaternion.Euler(0,0,-length/wheel*Mathf.Rad2Deg);
+            reels[i].localRotation = Quaternion.Euler(0,0,-length/.151f*Mathf.Rad2Deg);
+            var truck = tapeSlides[i].localPosition = new Vector3(axis.x,RailY,at);
+            MachineRig.Vertical(tapePistons[i],axis+Vector3.up*.40f,truck.y,.058f);
+            // 두 원의 공통 접선에서 누름 롤 아래까지 감는다.
+            var delta = reel-axis;
+            float angle = Mathf.Atan2(delta.y,delta.x)-Mathf.Acos((wheel-.151f)/delta.magnitude);
+            var normal = new Vector3(Mathf.Cos(angle),Mathf.Sin(angle),0);
+            var a = axis+normal*wheel;
+            var b = reel+normal*.151f;
+            cyFront.Mark((a+b)*.5f,new Vector3((b-a).magnitude,.007f,.25f),Gold)
+                .Rot(0,0,(angle+Mathf.PI*.5f)*Mathf.Rad2Deg);
+            float arc = (angle+Mathf.PI*.5f)/6;
+            for (int j = 0; j < 6; j++)
+            {
+                float q = (j+.5f)*arc;
+                cyFront.Mark(axis+new Vector3(Mathf.Sin(q),-Mathf.Cos(q),0)*wheel,
+                    new Vector3(arc*wheel*1.04f,.007f,.25f),Gold).Rot(0,0,q*Mathf.Rad2Deg);
+            }
         }
 
         void DrawTransfer(WorkpieceState s, WorkpieceSpec w, string tag, CylinderCycle cycle)
         {
             bool pick = tag == "pick", scan = tag == "scan", weld = tag == "weld";
             var c = CanProfile.Of(w);
-            float k = CanScale(w), r = RollRadius(w, c), mid = (c.RollTop + c.RollBottom) * k * 0.5f;
-            float spacing = r * 2f + 0.25f, angle = s[Cy.Scan] * 2f * Mathf.PI;
-            var origin = pick ? new Vector3(cycle.Carry * WindLayout.JawTravel, cycle.Lift * WindLayout.PickHeight, 0) : Vector3.zero;
-            var look = CanLook.Of(s, w);
+            float k = CanScale(w), r = RollRadius(w,c), mid = (c.RollTop+c.RollBottom)*k*.5f;
+            float spacing = r*2f+.33f;
+            float angle = (scan ? s[Cy.Scan] : !pick && !weld ? s[Cy.Fold] : 0f)*2f*Mathf.PI;
+            var origin = pick ? new Vector3(cycle.Carry*WindLayout.JawTravel,cycle.Lift*WindLayout.PickHeight,0) : Vector3.zero;
+            if (pick || scan) origin.y += (w.Tabless ? c.LowerPlate : c.Dia*.015f)*k-c.RollBottom*k+.002f;
+            var look = CanLook.Of(s,w);
             look.Can = false;
-            if (weld) look.Joined = Mathf.Max(0.001f, cycle.Approach);
+            if (weld) look.Joined = Mathf.Max(.001f,cycle.Approach);
             for (int i = 0; i < cyRolls.Length; i++)
             {
                 if (!pick && i > 0) { cyRolls[i].On = false; continue; }
-                Vector3 at = origin + Vector3.right * (i == 0 ? 0f : i == 1 ? -spacing : spacing);
-                cyRolls[i].Draw(w, look, k);
+                Vector3 at = origin+Vector3.right*(i == 0 ? 0f : i == 1 ? -spacing : spacing);
+                cyRolls[i].Draw(w,look,k,weld ? cycle.Change : 1f);
                 cyRolls[i].T.localPosition = at;
-                cyRolls[i].T.localRotation = Quaternion.Euler(0, -angle * Mathf.Rad2Deg, 0);
-                DrawBand(cyFront, at + Vector3.up * mid, r, 1f, angle);
+                cyRolls[i].T.localRotation = Quaternion.Euler(0,-angle*Mathf.Rad2Deg,0);
                 if (!pick) continue;
-                for (int j = -1; j <= 1; j += 2)
+                for (int j = 0; j < 2; j++)
                 {
-                    float x = j * (r + 0.028f + (1f - cycle.Reach) * 0.064f);
-                    cyFront.BlockAt(at + new Vector3(x, mid + 0.52f, 0), new Vector3(0.056f, 0.91f, 0.16f), ShaftSteel);
-                    cyFront.BlockAt(at + new Vector3(x, mid + 0.14f, 0), new Vector3(0.056f, 0.20f, 0.19f), ToolBlue);
+                    float x = (2*j-1)*(r+.0395f+(1f-cycle.Reach)*.058f);
+                    jaws[i*2+j].localPosition = at+new Vector3(x,mid+.84f,0);
                 }
             }
             if (pick)
             {
-                if (w.Tabless) DrawSeams(w, c, r, cycle, origin, true);
-                cyFront.BlockAt(origin + Vector3.up * (mid + 1f), new Vector3(spacing * 3f, 0.13f, 0.24f), FramePaint);
-                Labels.Add(("함께 들어요", origin + Vector3.up * (mid + 1.09f)));
-                Labels.Add(("다음 자리", new Vector3(WindLayout.JawTravel, 0.06f, -r)));
+                var center = liftBeam.localPosition = origin+Vector3.up*(mid+.84f);
+                for (int j = 0; j < 2; j++)
+                {
+                    var p = center+Vector3.right*((2*j-1)*.71f);
+                    var slide = carriers[j].localPosition = new Vector3(p.x,2.30f,0);
+                    MachineRig.Vertical(liftRods[j],p,slide.y,.071f);
+                }
+                Labels.Add(("함께 들어요",center+new Vector3(-.91f,.16f,0)));
+                Labels.Add(("다음 자리",new Vector3(1.49f,-.10f,-.48f)));
+                return;
             }
-            else if (scan)
+
+            // 대표 구성. 두 롤에 닿는 뒤쪽에서 지지하고 앞은 열어 둔다.
+            for (int j = 0; j < 2; j++)
             {
-                float height = (c.RollTop - c.RollBottom) * k;
-                cyFront.BlockAt(new Vector3(-r - 0.28f, mid, -r), new Vector3(0.14f, height, 0.13f), HousingPaint);
-                cyFront.Pane(new Vector3(0, mid, -r), new Vector3(2f * r + 0.43f, height, 0.04f), new Color(1f, 0.03f, 0.02f, 0.32f));
-                cyFront.Line(new Vector3(0, mid - height * 0.5f, -r - 0.012f), new Vector3(0, mid + height * 0.5f, -r - 0.012f), 0.014f, Color.red);
-                Labels.Add(("검사 빛", new Vector3(-r - 0.28f, mid, -r)));
-                Labels.Add(("한 바퀴 회전", new Vector3(0, c.RollTop * k, 0)));
+                float x = (2*j-1)*(r+.069f)*.8f, z = (r+.069f)*.6f;
+                float center = mid+origin.y;
+                inspectionRolls[j].localPosition = new Vector3(x,center,z);
+                inspectionRolls[j].localRotation = Quaternion.Euler(-90,angle*r/.069f*Mathf.Rad2Deg,0);
+                var outward = new Vector3((2*j-1)*.8f,0,.6f);
+                rollerPosts[j].localPosition = new Vector3(x,0,z)+outward*.36f;
+                for (int n = 0; n < 2; n++)
+                {
+                    var bearing = shoes[j*2+n];
+                    bearing.localPosition = new Vector3(x,center+(n*2-1)*.594f,z);
+                    bearing.localRotation = Quaternion.LookRotation(outward);
+                }
+            }
+            if (scan)
+            {
+                var hit = new Vector3(-r*.8f, mid+origin.y,-r*.6f);
+                var direction = new Vector3(-.985f,0,.17f).normalized;
+                var lens = cameraHead.localPosition = hit+direction*.56f;
+                cameraHead.localRotation = Quaternion.LookRotation(direction);
+                MachineRig.Connect(cameraLink,lens+direction*.26f,new Vector3(-1.17f,hit.y,.24f),.105f);
+                float h = (c.RollTop-c.RollBottom)*k;
+                cyFront.Line(lens,hit,.008f,Color.red);
+                cyFront.Line(hit-Vector3.up*(h*.49f),hit+Vector3.up*(h*.49f),.012f,Color.red);
+                Labels.Add(("검사 빛",lens+Vector3.up*.27f));
+                Labels.Add(("한 바퀴 회전",new Vector3(r+.27f,c.RollTop*k,0)));
             }
             else
             {
-                DrawPetals(w, c, origin, r, s[Cy.Fold], 0f);
-                DrawDiscs(w, c, r, cycle, weld);
+                DrawPetals(w,c,origin,r,s[Cy.Fold],angle);
+                DrawDiscs(w,c,r,cycle,weld);
             }
         }
 
@@ -580,7 +768,8 @@ namespace BatteryFactory.App
         void DrawDiscs(WorkpieceSpec w, CanShape c, float r, CylinderCycle cycle, bool weld)
         {
             float k = CanScale(w), y = c.RollTop * k;
-            cyBed.Put(new Vector3(0, -0.70f, 0), new Vector3(4.6f, 0.20f, 2.9f));
+            foreach (var rod in dieRods) rod.On = !weld;
+            foreach (var guide in dieGuides) guide.gameObject.SetActive(!weld);
             if (!weld)
             {
                 var path = CylinderPath.Shown(w, k);
@@ -603,57 +792,68 @@ namespace BatteryFactory.App
                         var die = cyFolds[row * 2 + face];
                         die.Shape((radial, step).GetHashCode(), cyFoldOuter, cyFoldInner, 2, 105f, 1f);
                         die.T.localPosition = Vector3.up * (face == 0 ? y + rise : c.RollBottom * k - rise - 0.065f);
+                        var joint = new Vector3(0,die.T.localPosition.y+(face == 0 ? .06f : .005f),radial-step*.5f);
+                        MachineRig.Vertical(dieRods[face*3+row],joint,dieGuides[face].localPosition.y,Mathf.Min(.038f,step*.63f));
                         die.Paint(row % 2 == 0 ? SteelBright : ShaftSteel, 0.76f, 0.8f);
                     }
                 }
-                Labels.Add(("바깥부터 눌러요", new Vector3(x, y + 0.17f, 0)));
-                Labels.Add(("조각난 끝단", new Vector3(-r, y, 0)));
+                Labels.Add(("바깥부터 눌러요", new Vector3(x+.48f, y+.24f, 0)));
+                Labels.Add(("조각난 끝단", new Vector3(-r-.35f, y, 0)));
                 return;
             }
-            DrawSeams(w, c, r, cycle, Vector3.zero, false);
-            Labels.Add(("구리 집전판", new Vector3(-r, y, 0)));
-            Labels.Add(("알루미늄 집전판", new Vector3(0, c.RollBottom * k, -r)));
-            Labels.Add(("용접선", new Vector3(r * 0.66f, y + 0.03f, 0)));
+            DrawSeams(w,c,r,cycle);
+            Labels.Add(("구리 집전판",new Vector3(.74f,y+.22f,0)));
+            Labels.Add(("알루미늄 집전판",new Vector3(-.69f,c.RollBottom*k,-r)));
+            Labels.Add(("용접선",new Vector3(-.83f,y+.12f,0)));
         }
 
-        void DrawSeams(WorkpieceSpec w, CanShape c, float r, CylinderCycle cycle, Vector3 origin, bool done)
+        void DrawSeams(WorkpieceSpec w, CanShape c, float r, CylinderCycle cycle)
         {
-            float k = CanScale(w), y = c.RollTop * k, core = w.CoreMm * k * 0.5f;
-            const int seams = 24;
-            float size = SpotSize(w) * 0.36f;
-            for (int sign = -1; sign <= 1; sign += 2)
+            float k = CanScale(w), core = w.CoreMm*k*.5f;
+            float drop = (1f-Ease(Mathf.Max(.001f,cycle.Approach)))*c.Dia*.5f*k;
+            float size = SpotSize(w)*.34f;
+            for (int face = 0; face < 2; face++)
             {
-                float surface = (sign > 0 ? y : c.RollBottom * k) + sign * (c.Dia * 0.018f * k + 0.004f);
-                Vector3 tip = origin + Vector3.up * surface + CyRadial(0f) * Mathf.Lerp(core, r, 0.37f);
-                for (int j = 0; j < seams; j++)
+                float sign = face == 0 ? 1 : -1;
+                float surface = (face == 0 ? c.RollTop+c.UpperPlate : c.RollBottom-c.LowerPlate)*k+sign*drop;
+                float block = face == 0 ? 1.98f : -.53f;
+                // 대표 구성. 가로 받침 아래 누름쇠만 제품 크기에 맞추고 두 막대는 실린더 축에 둔다.
+                float contactY = surface+sign*.16f*cycle.Return;
+                var bar = clampBars[face].localPosition = new Vector3(0,contactY+sign*.134f,.249f);
+                for (int j = 0; j < 2; j++)
                 {
-                    float u = done ? 1f : Mathf.Clamp01(cycle.Change * seams - j);
-                    if (u <= 0f) break;
-                    var next = origin + Vector3.up * surface + CyRadial((j + 1) * Mathf.PI * 2f / seams) * Mathf.Lerp(core, r, j % 2 == 0 ? 0.77f : 0.37f);
-                    var end = Vector3.Lerp(tip, next, u);
-                    cyFront.Line(tip, end, size, Gold, 0.68f);
-                    tip = end;
+                    int index = face*2+j;
+                    float x = (2*j-1)*.18f*r;
+                    discClamps[index].localPosition = new Vector3(x,contactY,.74f*r);
+                    MachineRig.Vertical(clampRods[index],new Vector3((2*j-1)*.123f,bar.y,.235f),block,.045f);
                 }
-                if (cycle.Change > 0f && !done && w.Defect("tab_weld") == "weld_damage")
+                var tip = CollectorTrace.Tip(cycle.Change,core,r);
+                tip.x *= sign;
+                tip.y = surface+sign*.001f;
+                // 고정된 렌즈가 비추는 점만 한 줄씩 움직인다.
+                var lens = optics[face].localPosition = new Vector3(-.58f,face == 0 ? 1.78f : -.39f,.04f);
+                if (cycle.Working)
+                {
+                    cyFront.Line(lens,tip,.009f,Color.red);
+                    cyFront.Spark(tip,cycle.Change,.044f);
+                }
+                if (cycle.Change > 0f && w.Defect("tab_weld") == "weld_damage")
                     for (int i = 0; i < 7; i++)
-                        cyFront.Mark(tip + CyRadial(i * 2.4f) * (size * (1f + Hash(i))), Vector3.one * size * 0.58f, CarbonBlack);
-                if (done) continue;
-                if (sign > 0) cyFront.Laser(tip, 0.22f + (1f - cycle.Reach) * r, cycle.Change);
-                else if (cycle.Working) cyFront.Line(tip, tip - Vector3.up * 0.25f, 0.012f, Color.red);
+                        cyFront.Mark(tip+CyRadial(i*2.4f)*(size*(1f+Hash(i))),Vector3.one*size*.58f,CarbonBlack);
             }
         }
 
         static Pose CylinderPose(string stepId, string tag, WorkpieceSpec w)
         {
             float d = w.DiaMm * CanScale(w);
-            if (tag == "pick") return new Pose(0.31f, 1.02f, 0, -4, 13, 4.02f + 2.88f * d);
+            if (tag == "pick") return new Pose(.31f, .99f, 0, -7, 10, 4.44f+.53f*d);
             switch (stepId)
             {
-                case "cyl_tab": return new Pose(0, 0.38f, 0, -6, 51, 5.15f);
-                case "cyl_notch": return new Pose(0, 0.38f, 0, -2, 51, 5.73f);
+                case "cyl_tab": return new Pose(0, .59f, 0, 13, 31, 5.54f);
+                case "cyl_notch": return new Pose(0, .55f, 0, -26, 39, 5.38f);
                 case "cyl_wind": return new Pose(-.13f, 1.34f, 0, -10, 8, 6.15f + .1f*d);
-                case "cyl_disc": return new Pose(0, 0.83f, 0, -12, 42, 4.2f + d);
-                default: return new Pose(0, 0.74f, 0, -12, 18, 3.6f + d);
+                case "cyl_disc": return new Pose(0, 1.03f, 0, -12, 34, 3.80f+.30f*d);
+                default: return new Pose(-.20f, .74f, 0, -22, 17, 3.62f+d);
             }
         }
 
