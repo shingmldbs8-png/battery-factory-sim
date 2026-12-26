@@ -8,91 +8,27 @@ namespace BatteryFactory.App
     {
         // ── 믹싱: 가루 → 슬러리 ───────────────────────────
 
-        P[] granules, bubbles, blades;
-        P liquidBody, hopper, pipe, spout, stream, bucket, bucketFill;
-
         void BuildMixing(Transform g)
         {
-            Box(g, Table).Put(new Vector3(0.6f, -0.1f, 0), new Vector3(6f, 0.2f, 3.4f));
-            liquidBody = GlassCyl(g, Solvent, 2);
-            GlassCyl(g, GlassTint, 10).Put(new Vector3(0, 1.0f, 0), new Vector3(2.3f, 1.0f, 2.3f));
-            Cyl(g, Steel, 0.6f).Put(new Vector3(0, 0.04f, 0), new Vector3(2.5f, 0.05f, 2.5f));
-            Cyl(g, Steel, 0.6f).Put(new Vector3(0, 1.9f, 0), new Vector3(0.12f, 1.4f, 0.12f));
-            blades = Many(3, () => Box(g, Steel, 0.6f));
-            granules = Many(120, () => Ball(g, CathodeBlack));
-            bubbles = Many(26, () => Ball(g, new Color(0.85f, 0.92f, 1f), 0.8f));
-            hopper = Box(g, ToolBlue, 0.5f);
-            pipe = Cyl(g, Steel, 0.6f);
-            spout = Cyl(g, Steel, 0.6f).Put(new Vector3(1.35f, 0.35f, 0), new Vector3(0.22f, 0.25f, 0.22f)).Rot(0, 0, 90);
-            stream = Cyl(g, CathodeBlack, 0.8f);
-            bucket = GlassCyl(g, GlassTint, 10).Put(new Vector3(2.2f, 0.3f, 0), new Vector3(1.1f, 0.3f, 1.1f));
-            bucketFill = Cyl(g, CathodeBlack, 0.8f);
+            StageLook.BuildLights(g);
+            BuildMixerRig(g);
+            StageLook.BindReflection(transform,g);
         }
 
         void DrawMixing(float[] e, bool cat, string tag, float t, VisualParams v)
         {
             float powder = e[(int)El.Powder], solvent = e[(int)El.Solvent], mix = e[(int)El.Mix];
-            float bub = e[(int)El.Bubbles], drain = e[(int)El.Drain];
-            var active = CoatOf(cat);
-            var slurry = Color.Lerp(Color.Lerp(active, Color.gray, 0.35f), Color.Lerp(active, Color.black, 0.35f), v.Thickness);
-            float level = 0.08f + 1.25f * solvent * (1f - drain);
+            float bubbles = e[(int)El.Bubbles], drain = e[(int)El.Drain];
             bool lumps = v.ShowDefect && v.RiskId == "agglomeration";
-
-            liquidBody.Put(new Vector3(0, level * 0.5f + 0.06f, 0), If(solvent > 0.01f && drain < 0.995f, new Vector3(2.12f, level * 0.5f, 2.12f)));
-            liquidBody.Paint(WithAlpha(Color.Lerp(Solvent, slurry, Mathf.Sqrt(mix)), Mathf.Lerp(0.35f, 1f, Phase(mix, 0f, 0.7f))), 0.85f);
-
-            float swirl = Clock * v.Rate * 2.2f;
-            for (int i = 0; i < granules.Length; i++)
-            {
-                var g = granules[i];
-                float order = (float)i / granules.Length;
-                float fall = Phase(powder, order * 0.85f, order * 0.85f + 0.12f);
-                bool lump = lumps && i % 10 == 3;
-                if (fall <= 0f || (mix >= 0.97f && !lump) || drain > 0.9f) { g.Hide(); continue; }
-                float ang = Hash(i) * Mathf.PI * 2f;
-                float r = Mathf.Sqrt(Hash(i + 50)) * 0.95f;
-                // 가루 더미 (가운데가 높은 모양)
-                var pile = new Vector3(Mathf.Cos(ang) * r, 0.14f + order * 0.6f * (1.15f - r), Mathf.Sin(ang) * r);
-                var top = new Vector3(0.1f + (Hash(i + 9) - 0.5f) * 0.25f, 2.75f, (Hash(i + 8) - 0.5f) * 0.25f);
-                var pos = Vector3.Lerp(top, pile, fall * fall);
-                // 섞이면 벽 쪽까지 고르게 퍼져 돈다
-                float r2 = i % 2 == 0 ? 1.04f : 0.3f + 0.7f * Hash(i + 20);
-                float a2 = ang + swirl * (1.2f - 0.4f * r2);
-                var spread = new Vector3(Mathf.Cos(a2) * r2, 0.12f + Hash(i + 31) * Mathf.Max(0.05f, level - 0.1f), Mathf.Sin(a2) * r2);
-                pos = Vector3.Lerp(pos, spread, Mathf.Clamp01(mix * 2.2f));
-                float size = (i % 7 == 0 ? 0.11f : 0.17f) * (lump ? 1.5f : 1f - 0.75f * mix);
-                g.Put(pos, Vector3.one * size);
-                g.Paint(lump && mix > 0.5f ? Warn : i % 7 == 0 ? Binder : i % 7 == 3 ? CarbonBlack
-                    : cat ? new Color(0.28f, 0.31f, 0.40f) : new Color(0.42f, 0.42f, 0.44f), 0.2f);
-            }
-
-            float spin = tag == "stir" ? Clock * v.Rate * 420f : 0f;
-            for (int i = 0; i < blades.Length; i++)
-                blades[i].Put(new Vector3(0, 0.45f + i * 0.38f, 0), new Vector3(1.5f, 0.07f, 0.16f)).Rot(0, spin + i * 60f, 0);
-
-            for (int i = 0; i < bubbles.Length; i++)
-            {
-                float a = Hash(i + 70) * Mathf.PI * 2f, r = i % 2 == 0 ? 1.06f : 0.8f * Hash(i + 71);
-                float y = Mathf.Repeat(Hash(i + 72) + Clock * (tag == "degas" ? 0.55f : 0.12f), 1f);
-                float from = (float)i / bubbles.Length * 0.8f;
-                float size = (0.05f + 0.07f * Hash(i + 73)) * Phase(bub, from, from + 0.2f);
-                bubbles[i].Put(new Vector3(Mathf.Cos(a) * r, 0.1f + y * level, Mathf.Sin(a) * r), Vector3.one * size);
-            }
-
-            hopper.Put(new Vector3(0.1f, 3.0f, 0), If(tag == "feed", new Vector3(0.7f, 0.45f, 0.7f)));
-            pipe.Put(new Vector3(-0.7f, 2.6f, 0), If(tag == "solvent", new Vector3(0.16f, 0.5f, 0.16f)));
-            bool pouring = tag == "discharge";
-            if (tag == "solvent")
-                stream.Put(new Vector3(-0.7f, (2.1f + level) * 0.5f, 0), new Vector3(0.09f, (2.1f - level) * 0.5f, 0.09f)).Rot(0, 0, 0).Paint(Solvent, 0.9f);
-            else if (pouring && t < 0.97f)
-                stream.Put(new Vector3(1.78f, 0.34f, 0), new Vector3(0.14f, 0.35f, 0.14f)).Rot(0, 0, 75).Paint(slurry, 0.85f);
-            else stream.Hide();
-            spout.On = pouring;
-            bucket.On = pouring;
-            bucketFill.Put(new Vector3(2.2f, 0.02f + 0.26f * drain, 0), If(pouring, new Vector3(1.0f, 0.26f * drain, 1.0f))).Paint(slurry, 0.85f);
-
-            if (tag == "feed" && powder > 0.5f) Labels.Add(("활물질 + 도전재 + 바인더", new Vector3(0, 0.95f, -0.9f)));
-            if (lumps && mix > 0.6f) Labels.Add(("덜 풀린 뭉침", new Vector3(0, 1.0f, -1.1f)));
+            // 화면용 값. 고형분이 많을수록 용매가 적고 슬러리가 진하다.
+            float level = Mathf.Lerp(1.04f,.80f,v.Thickness)*solvent*(1-drain);
+            var slurry = Color.Lerp(CoatOf(cat),Color.black,.20f+.45f*v.Thickness);
+            DrawMixerRig(tag,t,v.Rate,mix,drain,level,slurry);
+            DrawBatch(cat,powder,mix,bubbles,level,lumps,slurry,tag);
+            if (tag == "feed" && powder > .5f)
+                Labels.Add(("활물질 + 도전재 + 바인더",new Vector3(0,1.44f,-.93f)));
+            if (lumps && mix > .6f)
+                Labels.Add(("덜 풀린 뭉침",new Vector3(0,mixBowl.localPosition.y+level,-1.04f)));
         }
 
         // ── 코팅·건조: 호일 → 젖은 시트 → 마른 시트 → 롤 ───

@@ -69,6 +69,127 @@ namespace BatteryFactory.App
                 switch (name)
                 {
                     // 전극 설비. 위치와 크기는 화면용 값이다.
+                    case "rsgate":
+                        Detail("steel"); Detail("black"); Detail("iron");
+                        if (WorkModels.Find("cyf_rsgate_steel")==null)
+                        {
+                            for (int side=-1;side<=1;side+=2)
+                            {
+                                float z = side*1.06f;
+                                Slide(Ink,new Vector3(0,.065f,z),new Vector3(.94f,.13f,.34f));
+                                Slide(ShaftSteel,new Vector3(0,.23f,z),new Vector3(.39f,.24f,.21f));
+                                Slide(SteelBright,new Vector3(0,2.2f,z),new Vector3(.85f,.19f,.31f));
+                                for (int j=-1;j<=1;j+=2)
+                                {
+                                    float x = .294f*j;
+                                    Slide(ShaftSteel,new Vector3(x,.516f,z),new Vector3(.17f,.866f,.19f));
+                                    Slide(ShaftSteel,new Vector3(x,1.81f,z),new Vector3(.17f,.91f,.19f));
+                                    if (side>0) Slide(ShaftSteel,new Vector3(x,1.15f,z),new Vector3(.17f,.54f,.19f));
+                                }
+                                Slide(ShaftSteel,new Vector3(.294f*side,2.22f,0),new Vector3(.17f,.14f,2.22f));
+                                Cyl(t,Steel,.59f,.8f).Put(new Vector3(0,2.52f,z),new Vector3(.33f,.23f,.33f));
+                                Slide(Ink,new Vector3(0,2.73f,z),new Vector3(.40f,.08f,.40f));
+                            }
+                            Slide(Ink,new Vector3(-.43f,.64f,1.28f),new Vector3(1.16f,.41f,.32f));
+                            Slide(ShaftSteel,new Vector3(.29f,2.648f,-1.06f),new Vector3(.61f,.06f,.06f));
+                            Slide(ShaftSteel,new Vector3(.576f,2.648f,-1.145f),new Vector3(.07f,.07f,.18f));
+                        }
+                        break;
+                    case "rsjournal":
+                    case "rsaxle":
+                        Shaft("iron",1.10f,name=="rsjournal" ? .066f : .113f,.68f);
+                        Shaft("steel",1.29f,name=="rsjournal" ? .091f : .165f,.058f);
+                        Detail("black"); break;
+                    case "rsknife":
+                        Unit("black",0,0,1.219f,.39f,.40f,.433f);
+                        Shaft("steel",.99f,.199f,.067f);
+                        Shaft("iron",.938f,.13f,.083f); break;
+                    case "mixstand":
+                        Unit("white",0,1.59f,1.56f,1.34f,3.18f,.46f);
+                        Unit("iron",0,3.02f,.63f,1.32f,.38f,2.14f);
+                        Unit("black",0,3.33f,.94f,.75f,.35f,.85f);
+                        Unit("steel",0,2.79f,0,.82f,.22f,.75f);
+                        Detail("blue");
+                        if (WorkModels.Find("cyf_mixstand_white") == null)
+                            for (int side=-1; side<=1; side+=2)
+                                Slide(ShaftSteel,new Vector3(.48f*side,1.45f,1.27f),new Vector3(.12f,2.86f,.16f));
+                        break;
+                    case "mixlift":
+                        Unit("iron",0,-.11f,.69f,1.32f,.14f,1.18f);
+                        Unit("black",0,0,1.21f,1.21f,.45f,.16f);
+                        Detail("steel"); break;
+                    case "mixlid":
+                        Shaft("steel",0,1.12f,.10f); Detail("black"); Detail("iron"); break;
+                    case "mixsmallrim":
+                        Detail("steel");
+                        if (WorkModels.Find("cyf_mixsmallrim_steel")==null)
+                            for (int i=0;i<24;i++)
+                            {
+                                var q = Quaternion.Euler(0,0,i*15);
+                                var edge = Block(t,"cyl_slide",ShaftSteel,Vector3.zero,Vector3.one);
+                                edge.Put(q*Vector3.up*.484f,new Vector3(.13f,.032f,.043f));
+                                edge.T.localRotation=q;
+                            }
+                        break;
+                    case "mixrim":
+                        Detail("steel"); Detail("iron");
+                        if (WorkModels.Find("cyf_mixrim_steel")==null)
+                            for (int i=0;i<32;i++)
+                            {
+                                var q = Quaternion.Euler(0,0,i*11.25f);
+                                var rim = Block(t,"cyl_slide",ShaftSteel,Vector3.zero,Vector3.one);
+                                rim.Put(q*Vector3.up*1.071f,new Vector3(.217f,.084f,.07f));
+                                rim.T.localRotation=q;
+                            }
+                        break;
+                    case "mixblade":
+                        Unit("steel",0,-.21f,0,.09f,.46f,.09f);
+                        Detail("iron");
+                        if (WorkModels.Find("cyf_mixblade_steel")==null)
+                        {
+                            for (int i=0;i<2;i++)
+                                Slide(SteelBright,new Vector3(0,-.39f-i*.91f,0),new Vector3(.68f,.07f,.08f));
+                            for (int side=-1;side<=1;side+=2)
+                            {
+                                var from = new Vector3(side*.31f,-.39f,0);
+                                for (int i=1;i<=12;i++)
+                                {
+                                    float a = i*Mathf.PI/12;
+                                    var to = new Vector3(side*.31f*Mathf.Cos(a),-.39f-i*.91f/12,side*.31f*Mathf.Sin(a));
+                                    var strip = Box(t,SteelBright,.6f,.8f);
+                                    strip.Put((from+to)*.5f,new Vector3(.075f,.06f,(to-from).magnitude+.018f));
+                                    strip.T.localRotation = Quaternion.FromToRotation(Vector3.forward,to-from);
+                                    from = to;
+                                }
+                            }
+                        }
+                        break;
+                    case "mixdisc":
+                        Unit("steel",0,-.63f,0,.07f,1.28f,.07f);
+                        Detail("iron");
+                        if (WorkModels.Find("cyf_mixdisc_iron")==null)
+                        {
+                            Cyl(t,ShaftSteel,.58f,.84f).Put(Vector3.down*1.23f,new Vector3(.43f,.016f,.43f));
+                            for (int i=0;i<18;i++)
+                            {
+                                var q = Quaternion.Euler(0,i*20,0);
+                                var tooth = Box(t,ShaftSteel,.59f,.8f);
+                                tooth.Put(q*new Vector3(0,-1.23f,.221f),new Vector3(.044f,.05f,.055f));
+                                tooth.T.localRotation=q;
+                            }
+                        }
+                        break;
+                    case "mixdial":
+                        Shaft("iron",0,.17f,.10f); Shaft("white",-.056f,.15f,.02f);
+                        Detail("black"); Detail("steel"); break;
+                    case "mixcart":
+                        Unit("black",0,.066f,0,1.04f,.132f,1.04f);
+                        Unit("steel",0,.15f,0,1.06f,.07f,1.06f);
+                        Detail("iron"); break;
+                    case "mixvalve":
+                        Unit("iron",1.32f,-.18f,0,.21f,.20f,.20f);
+                        Unit("black",1.32f,-.025f,0,.13f,.16f,.13f);
+                        Detail("steel"); Detail("blue"); break;
                     case "elback":
                     case "eltension":
                     case "eldraw":

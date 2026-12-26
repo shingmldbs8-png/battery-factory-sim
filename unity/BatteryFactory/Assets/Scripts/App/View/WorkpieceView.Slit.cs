@@ -124,12 +124,7 @@ namespace BatteryFactory.App
         void BuildPress(Transform g)
         {
             StageLook.BuildLights(g);
-            const float backZ = 1.15f, frameZ = 1.06f;
-            Block(g, "bed", BedPaint, new Vector3(0, -0.12f, 0), new Vector3(7.2f, 0.24f, 2.9f));
-            At(Block(g, "back_plate", FramePaint, new Vector3(0, 1.14f, 0.06f), new Vector3(6.6f, 2.28f, 0.12f)), 0, 0, backZ);
-            for (int i = 0; i < 2; i++)
-                At(Model(g, "nip_frame", StagePaint, HousingPaint, 0.45f, 0f, PrimitiveType.Cube, new Vector3(0, 0.05f, 0), new Vector3(0.9f, 0.1f, 0.2f)),
-                    SlitLayout.NipX, 0, i == 0 ? -frameZ : frameZ);
+            BuildPressRig(g);
             foreach (float z in new[] { -0.6f, 0.6f })
                 At(Block(g, "scrap_bin", HousingPaint, new Vector3(0, 0.08f, 0), new Vector3(0.5f, 0.16f, 0.28f)), 1.42f, 0, z);
 
@@ -147,14 +142,6 @@ namespace BatteryFactory.App
                     new Vector3(SlitLayout.CoreR * 2f, SlitLayout.CoreR * 2f, i == 0 ? 1.44f : 0.62f));
             rsWound = Many(3, () => Model(g, "wound_roll", StageCoat, CathodeBlack, 0.4f, 0f, PrimitiveType.Cylinder, Vector3.zero, new Vector3(2, 2, 1)));
             for (int i = 0; i < rsRings.Length; i++) rsRings[i] = FoilLook.Rings(g, StageFoil);
-
-            // 축마다 뒤쪽 옆판에 베어링 집
-            foreach (var c in new[]
-            {
-                SlitLayout.Unwind, SlitLayout.RewindUp, SlitLayout.RewindDown,
-                new Vector2(SlitLayout.BladeX, SlitLayout.KnifeUpY), new Vector2(SlitLayout.BladeX, SlitLayout.KnifeDownY),
-            })
-                At(Model(g, "flange", StageSteel, ShaftSteel, 0.6f, 1f, PrimitiveType.Cylinder, new Vector3(0, 0, -0.03f), new Vector3(0.35f, 0.35f, 0.06f)), c.x, c.y, backZ);
 
             rsThick = new Web(g, "압착 전 띠");
             rsThin = new Web(g, "압착 뒤 띠");
@@ -271,6 +258,7 @@ namespace BatteryFactory.App
             At(rsGuides[0], SlitLayout.GuideInX, SlitLayout.WebY - SlitLayout.GuideR - halfT, 0).Rot(0, 0, -rsSpin[2]);
             At(rsGuides[1], SlitLayout.GuideOutX, SlitLayout.WebY + SlitLayout.GuideR + halfP, 0).Rot(0, 0, rsSpin[3]);
             At(rsGuides[2], SlitLayout.GuideOutX, SlitLayout.WebY - SlitLayout.GuideR - halfP, 0).Rot(0, 0, -rsSpin[3]);
+            DrawPressRig(v.Pressure);
             for (int i = 0; i < 3; i++)
             {
                 var c = i == 0 ? SlitLayout.Unwind : i == 1 ? SlitLayout.RewindUp : SlitLayout.RewindDown;

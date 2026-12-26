@@ -1,4 +1,4 @@
-"""코팅과 건조 설비. 위치와 크기는 모두 화면용 값이다. 앞은 -z, 롤 축은 z."""
+"""전극 설비. 위치와 크기는 모두 화면용 값이다. 앞은 -z, 롤 축은 z."""
 import sys
 import math
 from pathlib import Path
@@ -16,7 +16,7 @@ OUT = base.OUT.with_name("electrode_frames.fbx")
 
 
 def roller(name, r):
-    # 크롬 표면과 앞쪽 축 끝, 뒤쪽 베어링 집
+    # 금속 표면과 앞쪽 축 끝, 뒤쪽 베어링 집
     turn(name+"_steel", (0, 0, 0),
          [(-.815,.037),(-.81,.043),(-.786,.043),(-.786,r*.67),(-.778,r*.7),
           (-.774,r-.01),(-.77,r-.003),(-.764,r),(.755,r),(.76,r-.003),(.764,r-.01),
@@ -46,7 +46,7 @@ def prism(key, points, depth):
 
 
 def applicator():
-    # 대표 구성. 두 쪽을 조인 금속 다이. 아래 입술의 끝이 원점이다.
+    # 대표 구성. 두 쪽을 조인 금속 다이. 아래쪽 날의 끝이 원점이다.
     prism("eldie_steel", [(-.52,.29),(-.24,.052),(-.038,0),(0,0),(0,.02),(-.37,.42)],1.32)
     prism("eldie_iron", [(-.358,.431),(.012,.031),(.032,.048),(-.075,.32),(-.257,.526)],1.32)
     for i in range(6):
@@ -60,14 +60,14 @@ def applicator():
         bolt("eldie_steel",-.49,y,-.715,.025)
     bar("eldie_steel",(-.49,.69,.36),.058,.19,1)
     bar("eldie_black",(-.49,.753,.36),.077,.04,1)
-    # 1 대 0.45 기울기의 직선 레일. 중심선은 입술에서 뒤로 이어진 안내 블록을 지난다.
+    # 1 대 0.45 기울기의 직선 레일. 중심선은 끝에서 뒤로 이어진 안내 블록을 지난다.
     box("elrail_black",(0,.79,1.34),(.82,1.24,.18),.024)
     for x in (-.106,.106):
         box("elrail_steel",(x,.79,1.213),(.063,1.19,.079))
         for j in range(5):
             bolt("elrail_iron",x,.28+.25*j,1.17,.013)
     box("elrail_iron",(0,1.34,1.14),(.4,.12,.22))
-    # 작은 탱크를 고정하는 선반과 펌프, 간헐 밸브
+    # 작은 통를 고정하는 선반과 펌프, 간헐 밸브
     box("eldose_iron",(0,-.043,.39),(.51,.086,1.09))
     box("eldose_black",(0,.10,.889),(.44,.50,.108))
     bar("eldose_steel",(0,.014,0),.207,.064,1)
@@ -111,7 +111,7 @@ def dryer():
             bolt("eloven_iron",x+dx,.91,-.886,.016)
         for j in range(4):
             box("eloven_black",(x,-.78-.038*j,-.887),(.36,.014,.012))
-        # 순환 팬의 덮개와 배기관
+        # 순환 날개의 덮개와 배기관
         bar("eloven_iron",(x,1.063,-.28),.238,.12,1,28)
         bar("eloven_black",(x,1.131,-.28),.204,.019,1,28)
         for j in range(-4,5):
@@ -160,6 +160,203 @@ def gauge():
         box("elpanel_blue",(-.166+.077*i,-.087+h*.5,-.116),(.046,h,.009))
     for i in range(3):
         bar("elpanel_red" if i==2 else "elpanel_black",(-.16+i*.16,-.242,-.107),.045,.061,n=16)
+
+def dial():
+    # 대표 구성. 압력계의 바늘은 무대에서 따로 돌린다.
+    turn("mixdial_iron",(0,0,0),[(-.075,.153),(-.075,.169),(-.069,.176),(.064,.176),(.07,.16),(.07,.15)],40,caps=False)
+    bar("mixdial_white",(0,0,-.055),.154,.022,n=40)
+    bar("mixdial_steel",(0,0,.08),.085,.07)
+    for i in range(19):
+        a = math.radians(-130+i*260/18)
+        bar("mixdial_black",(.126*math.sin(a),.126*math.cos(a),-.068),.009 if i%3==0 else .005,.005,n=8)
+
+
+def mixer():
+    # 대표 구성. 기둥의 레일과 받침 블록, 감속기 덮개와 구동 모터
+    box("mixstand_white",(0,1.60,1.56),(1.34,3.2,.46),.045)
+    box("mixstand_iron",(0,.085,1.48),(1.56,.17,.64),.027)
+    for s in (-1,1):
+        x = s*.48
+        box("mixstand_black",(x,1.50,1.304),(.184,2.84,.086))
+        box("mixstand_steel",(x,1.50,1.231),(.104,2.84,.086))
+        for j in range(9):
+            bolt("mixstand_iron",x,.29+j*.302,1.186,.019)
+        box("mixlift_iron",(x,-.108,.77),(.244,.158,.94),.016)
+        box("mixlift_black",(x,.01,1.174),(.29,.46,.14),.017)
+        for q in (-1,1):
+            bolt("mixlift_steel",x,.01+q*.156,1.10,.034)
+    # 통 양쪽에 보이는 보조 안내대와 이동 블록
+    for s in (-1,1):
+        x = 1.183*s
+        box("mixstand_iron",(x,1.159,1.372),(.187,2.315,.875),.02)
+        box("mixstand_white",(x,.092,1.33),(.343,.184,1.016),.02)
+        box("mixstand_black",(x,1.19,.924),(.126,2.18,.077))
+        box("mixstand_steel",(x,1.19,.858),(.078,2.13,.078))
+        for i in range(6):
+            bolt("mixstand_iron",x,.237+i*.374,.815,.016)
+        box("mixlift_black",(x,.018,.797),(.237,.438,.181),.02)
+        box("mixlift_steel",(x,.003,.681),(.189,.301,.061))
+        for y in (-.094,.094):
+            bolt("mixlift_iron",x,y,.647,.022)
+        box("mixlift_iron",(x,-.11,.519),(.187,.179,.53),.017)
+        box("mixlift_steel",(.981*s,-.11,.328),(.54,.137,.174),.021)
+    box("mixstand_iron",(0,2.945,.665),(1.38,.30,2.10),.055)
+    box("mixstand_white",(0,3.118,.665),(1.409,.197,2.15),.052)
+    bar("mixstand_black",(0,2.831,0),.51,.174,1,48)
+    bar("mixstand_steel",(0,2.856,0),.53,.06,1,48)
+    bar("mixstand_white",(0,3.098,0),.55,.406,1,48)
+    bar("mixstand_iron",(0,3.296,0),.566,.07,1,48)
+    bar("mixstand_black",(0,3.364,0),.404,.076,1,40)
+    for i in range(-3,4):
+        box("mixstand_steel",(0,3.406,i*.082),(.76-.047*abs(i),.024,.027))
+    box("mixstand_black",(0,3.352,1.05),(.83,.33,.87),.04)
+    for i in range(9):
+        box("mixstand_iron",(-.36+i*.09,3.46,1.05),(.027,.17,.81))
+    for s in (-1,1):
+        for y in (2.895,3.12):
+            bolt("mixstand_steel",s*.606,y,-.41,.026)
+    box("mixstand_blue",(0,3.14,-.554),(.216,.037,.015))
+    # 뚜껑과 창, 투입구. 모델 축은 z로 두고 무대에서 세운다.
+    turn("mixlid_steel",(0,0,0),[(-.05,1.1),(-.044,1.124),(.004,1.124),(.012,1.08),(.043,1.04),(.05,.98)],72)
+    bar("mixlid_iron",(0,0,.071),.57,.05,n=48)
+    for i in range(20):
+        a = math.tau*i/20
+        bar("mixlid_black",(1.03*math.cos(a),1.03*math.sin(a),.043),.027,.036,n=6)
+    for x,r in ((-.68,.105),(.52,.193)):
+        y = math.sqrt(.831**2-x*x)
+        bar("mixlid_iron",(x,y,.079),r+.029,.11,n=32)
+        bar("mixlid_black",(x,y,.14),r,.016,n=32)
+        if x>0:
+            turn("mixlid_steel",(x,y,0),[(.142,.108),(.27,.226),(.31,.226),(.31,.208),(.27,.208),(.142,.09)],32,caps=False)
+    # 앞면을 향한 둥근 창과 조임쇠
+    bar("mixstand_iron",(0,2.793,-.801),.153,.433)
+    bar("mixstand_steel",(0,2.793,-1.028),.176,.06,n=40)
+    bar("mixstand_black",(0,2.793,-1.06),.129,.012,n=40)
+    for j in range(6):
+        a = math.tau*j/6
+        bolt("mixstand_iron",.152*math.cos(a),2.793+.152*math.sin(a),-1.06,.012)
+    turn("mixsmallrim_steel",(0,0,0),[(-.02,.465),(-.02,.501),(.02,.501),(.02,.465)],48,2,False)
+    turn("mixrim_steel",(0,0,0),[(-.035,1.04),(-.035,1.107),(-.027,1.115),(.027,1.115),(.035,1.107),(.035,1.04)],72,2,False)
+    turn("mixrim_iron",(0,0,0),[(-.009,1.11),(-.009,1.118),(.009,1.118),(.009,1.11)],72,2,False)
+
+    # 각 날개는 위아래 가로대 사이를 반 바퀴 비튼 두 줄의 금속 띠다.
+    bar("mixblade_steel",(0,-.205,0),.047,.44,1)
+    bar("mixblade_iron",(0,-.065,0),.096,.133,1)
+    for y in (-.39,-1.30):
+        box("mixblade_steel",(0,y,0),(.696,.069,.104),.016)
+        bar("mixblade_iron",(0,y,0),.085,.10,1)
+    bm = mesh("mixblade_steel")
+    for sign in (-1,1):
+        last = None
+        for j in range(33):
+            a = j*math.pi/32
+            ring = [bm.verts.new(xyz((sign*(r*math.cos(a)-d*math.sin(a)),-.39-.91*j/32,
+                                      sign*(r*math.sin(a)+d*math.cos(a)))))
+                    for r,d in ((.299,-.063),(.347,-.063),(.347,.063),(.299,.063))]
+            if last:
+                for k in range(4):
+                    bm.faces.new((ring[k-1],ring[k],last[k],last[k-1]))
+            if j in (0,32):
+                bm.faces.new(ring)
+            last = ring
+    bar("mixdisc_steel",(0,-.644,0),.035,1.31,1)
+    bar("mixdisc_iron",(0,-1.235,0),.213,.027,1,48)
+    bar("mixdisc_steel",(0,-1.236,0),.072,.115,1)
+    for i in range(24):
+        a = math.tau*i/24
+        bm = mesh("mixdisc_iron")
+        tooth = []
+        for d in (-.006,.006):
+            verts = []
+            for r,offset,h in ((.196,-.105,0),(.196,.105,0),(.252,.066,1)):
+                verts.append(bm.verts.new(xyz((r*math.cos(a+offset),-1.235+d+(-1)**i*.045*h,r*math.sin(a+offset)))))
+            bm.faces.new(verts)
+            tooth.append(verts)
+        for j in range(3):
+            bm.faces.new((tooth[0][j-1],tooth[0][j],tooth[1][j],tooth[1][j-1]))
+    # 대표 구성. 배출 밸브와 이송 통의 바퀴, 고리, 눈금
+    bar("mixvalve_iron",(1.32,-.18,0),.117,.245,0)
+    bar("mixvalve_black",(1.32,-.026,0),.073,.164,1)
+    box("mixvalve_blue",(1.399,.067,0),(.29,.04,.065))
+    for x in (1.196,1.444):
+        bar("mixvalve_steel",(x,-.18,0),.13,.038,0)
+    box("mixcart_steel",(0,.15,0),(1.05,.07,1.05),.025)
+    for s in (-1,1):
+        for q in (-1,1):
+            bar("mixcart_black",(.395*s,.072,.41*q),.074,.093,n=20)
+            bar("mixcart_iron",(.395*s,.072,.41*q),.036,.116,n=12)
+        bar("mixcart_steel",(.481*s,.35,0),.014,.36,1,12)
+    for i in range(5):
+        box("mixcart_iron",(0,.225+i*.06,-.483),(.108 if i%2==0 else .06,.012,.012))
+
+
+def press_frame():
+    # 대표 구성. 앞쪽 기둥은 띠가 물리는 높이만 열어 둔다. 위쪽 하중은 뒤 기둥과 연결한 두 보가 받는다.
+    for sign in (-1,1):
+        x = sign*.298
+        for z in (-1.06,1.06):
+            for start,end in ([(.075,.943),(1.356,2.245)] if z<0 else [(.075,2.245)]):
+                box("rsgate_iron",(x,(start+end)/2,z),(.17,end-start,.196),.019)
+                box("rsgate_steel",(x-sign*.065,(start+end)/2,z-.092),(.047,end-start,.052))
+                box("rsgate_black",(x-sign*.084,(start+end)/2,z),(.011,end-start,.105))
+                box("rsgate_black",(x+sign*.021,(start+end)/2,z-.099),(.021,end-start-.035,.012))
+                for y in (start+.06,end-.06):
+                    bolt("rsgate_steel",x,y,z-.107,.025)
+        box("rsgate_iron",(x,2.221,0),(.173,.136,2.20),.015)
+        box("rsgate_steel",(x,2.29,0),(.105,.022,2.14))
+    for z in (-1.06,1.06):
+        box("rsgate_black",(0,.064,z),(.94,.128,.34),.023)
+        box("rsgate_iron",(0,.228,z),(.394,.25,.212),.014)
+        box("rsgate_steel",(0,2.202,z),(.85,.184,.309),.024)
+        box("rsgate_black",(0,2.116,z),(.314,.067,.264))
+        for sign in (-1,1):
+            bolt("rsgate_iron",sign*.305,2.207,z-.155,.034)
+        # 유압 통과 양 끝 덮개. 막대는 위 베어링의 실제 높이에 맞춘다.
+        bar("rsgate_steel",(0,2.533,z),.162,.412,1,32)
+        for y in (2.333,2.723):
+            box("rsgate_black",(0,y,z),(.404,.086,.404),.018)
+            for s in (-1,1):
+                bolt("rsgate_steel",s*.145,y,z-.205,.023)
+        for s in (-1,1):
+            for q in (-1,1):
+                bar("rsgate_iron",(s*.146,2.544,z+q*.146),.017,.47,1,12)
+        bar("rsgate_iron",(0,2.776,z),.085,.05,1)
+        for y,x in ((2.405,.474),(2.648,.576)):
+            bar("rsgate_steel",((x+.14)/2,y,z),.024,x-.14,0,14)
+            bar("rsgate_black",(.218,y,z),.042,.082,0,12)
+    for y,x in ((2.405,.474),(2.648,.576)):
+        bar("rsgate_iron",(x,y,.174),.026,2.514,n=16)
+        bar("rsgate_black",(x,y,-1.063),.041,.063,n=12)
+    bar("rsgate_steel",(.576,2.648,-1.123),.043,.168)
+    # 감속기와 옆 구동 모터
+    box("rsgate_iron",(-.395,.644,1.303),(1.178,.415,.232),.05)
+    box("rsgate_black",(-.817,.235,1.078),(.417,.47,.51),.022)
+    bar("rsgate_black",(-.817,.644,.928),.211,.568,n=32)
+    bar("rsgate_steel",(-.817,.644,.632),.217,.06,n=32)
+    bar("rsgate_iron",(-.817,.644,.584),.155,.052,n=32)
+    for i in range(8):
+        a = i*math.tau/8
+        bolt("rsgate_black",-.817+.182*math.cos(a),.644+.182*math.sin(a),.601,.016)
+    for i in range(6):
+        bar("rsgate_iron",(-.817,.644,.715+i*.073),.222,.02,n=20)
+
+    # 칼 축 모터와 고정 덮개. 베어링 집은 기존 축 끝에 맞춘다.
+    box("rsknife_black",(0,0,1.219),(.389,.401,.433),.035)
+    bar("rsknife_steel",(0,0,.99),.199,.067,n=28)
+    bar("rsknife_iron",(0,0,.937),.13,.083,n=28)
+    for s in (-1,1):
+        for q in (-1,1):
+            bolt("rsknife_steel",s*.159,q*.159,1.0,.022)
+    for i in range(4):
+        box("rsknife_iron",(0,0,1.065+i*.08),(.414,.424,.035))
+    for key,r,start in (("rsjournal",.083,.769),("rsaxle",.148,.99)):
+        turn(key+"_iron",(0,0,0),[(start,.46*r),(start+.128,.46*r),(start+.128,.74*r),
+                                  (1.266,.74*r),(1.266,r),(1.438,r)],24)
+        bar(key+"_steel",(0,0,1.29),r*1.12,.056,n=20)
+        for j in range(4):
+            a = j*math.pi/2
+            bolt(key+"_black",r*.922*math.cos(a),r*.922*math.sin(a),1.261,r*.115)
+
 
 def preview_stage(place,stage):
     # 화면용 값. 단계별로 띠 앞끝과 감긴 양, 다이의 높이를 나누어 본다.
@@ -240,6 +437,112 @@ def preview_stage(place,stage):
     if stage in ("gauge","rewind"):
         end = delivery(metal+dry/2) if roll else [(1.74,floor+dry/2,0)]
         base.ribbon("sample_dry",[(1.2,floor+dry/2,0)]+end,dry,1.32)
+    preview_parts(place)
+
+
+def preview_press(place, stage):
+    # 미리보기에서만 기존 롤과 칼의 외곽 치수를 나타낸다.
+    place("station",(0,.385,0))
+    place("rsgate",(-.6,0,0))
+    place("mixdial",(-.024,2.648,-1.307))
+    box("sample_red",(-.024,2.696,-1.388),(.012,.14,.01))
+    place("elpanel",(2.39,2.644,.79))
+    for z in (-1.06,1.06):
+        bar("sample_steel",(-.6,1.99,z),.0715,.26,1)
+        bar("sample_steel",(-.6,.39,z),.095,.115,1)
+    for z in (-.6,.6):
+        box("sample_black",(1.42,.15,z),(.52,.30,.30))
+    for sign,y in ((1,1.385),(-1,.795)):
+        p = (-.60,1.15+sign*.50,0)
+        bar("sample_steel",p,.45,1.90,n=64)
+        bar("sample_iron",p,.13,2.24)
+        for z in (-1.06,1.06):
+            box("sample_iron",(p[0],p[1],z),(.42,.42,.18),.025)
+            bar("sample_steel",(p[0],p[1],z),.145,.27)
+        place("rsknife",(.95,y,0))
+        bar("sample_iron",(.95,y,.13),.075,1.98)
+        for z in (-.55,0,.55):
+            bar("sample_steel",(.95,y,z+sign*.016),.31,.024 if sign>0 else .04,n=48)
+    for p in ((-1.72,.984,0),(1.62,1.29,0),(1.62,1.01,0)):
+        place("rsjournal",p)
+        bar("sample_steel",p,.09,1.54)
+    for x,y,z in ((-2.72,.60,0),(2.62,1.70,.275),(2.62,.6,-.275)):
+        place("rsaxle",(x,y,0))
+        bar("sample_iron",(x,y,1.1),.175,.10)
+        bar("sample_iron",(x,y,.13),.055,1.98)
+        bar("sample_gold",(x,y,z),.16,1.44 if x<0 else .62)
+        wrapped = stage in ("slit","rewind")
+        if x<0 or wrapped:
+            radius = (.17 if stage=="rewind" else .427) if x<0 else (.392 if stage=="rewind" else .235)
+            bar("sample_dry",(x,y,z),radius,1.30 if x<0 else .542,n=56)
+    if stage!="rewind":
+        end = -1.19 if stage=="feed" else -.60
+        base.ribbon("sample_dry",[(-2.84,1.026,.09),(-1.72,1.15,0),(end-.30,1.15,0)],.148,1.30)
+        if stage!="feed":
+            base.ribbon("sample_dry",[(-.90,1.15,0),(-.60,1.15,0),(.95,1.15,0)],.10,1.30)
+    if stage=="slit":
+        for sign in (-1,1):
+            box("sample_dry",(1.285,1.15,sign*.275),(.67,.10,.54))
+            bm = mesh("sample_dry")
+            old = set(bm.verts)
+            base.ribbon("sample_dry",[(1.62,1.15,0),(2.71,1.15+sign*.31,sign*.27)],.10,.54)
+            for vertex in set(bm.verts)-old:
+                vertex.co.y += sign*.275
+    preview_parts(place)
+
+
+def preview_mixer(place, stage):
+    seat = .68 if stage in ("feed","solvent") else .99
+    place("station",(0,.385,.38))
+    place("mixstand")
+    place("mixlift",(0,seat,0))
+    place("mixvalve",(0,seat,0))
+    place("mixrim",(0,seat+1.605,0),vertical=True)
+    place("mixlid",(0,2.68,0),vertical=True)
+    cart = 2.58 if seat<.9 else 1.87
+    place("mixcart",(cart,0,0))
+    place("mixsmallrim",(cart,.516,0),vertical=True)
+    place("mixdial",(-1.43,2.48,-.095))
+    place("elpanel",(1.71,2.09,1.17))
+    for x in (-.53,.53):
+        place("mixblade",(x,2.515,0),spin=0 if x<0 else 90)
+    place("mixdisc",(0,2.515,.53))
+    bar("sample_panel",(0,2.793,-1.07),.124,.012,n=36)
+    bar("sample_iron",(0,2.573,0),.735,.116,1,56)
+    bar("sample_steel",(0,seat-.053,0),1.11,.106,1,64)
+    bar("sample_steel",(cart,.184,0),.50,.04,1,48)
+    bar("sample_glass",(0,seat+.81,0),1.075,1.62,1,64)
+    bar("sample_glass",(cart,.35,0),.486,.332,1,40)
+    for x,y,z,r,h,axis in ((.52,2.695,-.65,.085,.33,1),(-.68,2.79,-.48,.049,.52,1),
+                         (-1.305,3.015,-.48,.048,1.25,0),(-1.9,3.015,.655,.048,2.33,2),
+                         (-.936,2.81,0,.052,.25,1),(-1.203,2.91,0,.05,.534,0),
+                         (-1.43,2.91,.896,.05,1.85,2),(-1.43,2.695,0,.033,.43,1),
+                         (.77,seat-.11,0,.067,.22,1),(1.34,seat-.18,0,.059,1.14,0),
+                         (1.87,seat-.235,0,.066,.11,1)):
+        bar("sample_steel",(x,y,z),r,h,axis)
+    box("sample_red",(-1.43,2.528,-.176),(.012,.14,.01))
+    if stage in ("feed","solvent"):
+        if stage=="solvent":
+            bar("sample_water",(0,seat+.284,0),1.048,.568,1,48)
+            bar("sample_water",(-.68,1.889,-.48),.034,1.282,1)
+        turn("sample_graphite",(0,seat,0),[(0,.831),(.026,.831),(.591,.01)],64,1)
+        for j in range(40 if stage=="feed" else 0):
+            r = .011+.009*math.sin(j)**2
+            bar("sample_iron",(.52+.05*math.sin(j),1.02+.038*j,-.65+.05*math.cos(j)),r,2*r,1,6)
+    else:
+        h = .47 if stage=="discharge" else .92
+        if stage=="degas":
+            for i in range(20):
+                a = -2.7+2.45*((i*17)%23)/23
+                bar("sample_water",(1.05*math.cos(a),seat+.12+.04*i,1.05*math.sin(a)),.022,.04,1,10)
+        bar("sample_wet",(0,seat+h/2,0),1.048,h,1,72)
+        if stage=="discharge":
+            bar("sample_wet",(1.87,.284,0),.473,.16,1,48)
+            bar("sample_wet",(1.87,.532,0),.041,.336,1)
+    preview_parts(place)
+
+
+def preview_parts(place):
     finish()
     place("sample")
     for k in list(base.models):
@@ -257,10 +560,10 @@ def preview():
         else:
             base.parts.pop(k).free()
     base.clear_scene()
-    base.colors.update(green=(.10,1,.32),wet=(.08,.09,.115),dry=(.16,.17,.19),hot=(1,.36,.08))
+    base.colors.update(glass=(.72,.86,.98),water=(.46,.72,.94),green=(.10,1,.32),wet=(.08,.09,.115),dry=(.16,.17,.19),hot=(1,.36,.08))
     scene = bpy.context.scene
     mats = {}
-    def place(name,p=(0,0,0),rot=0):
+    def place(name,p=(0,0,0),rot=0,vertical=False,spin=0):
         for key,me in base.models.items():
             if not key.startswith(name+"_"):
                 continue
@@ -271,12 +574,23 @@ def preview():
                 node.inputs["Base Color"].default_value = tuple(v**2.2 for v in base.colors[c])+(1,)
                 node.inputs["Metallic"].default_value = .66 if c in ("steel","iron","panel","foil") else 0
                 node.inputs["Roughness"].default_value = .18 if c in ("wet","steel","foil") else .43
+                if c in ("glass","water"):
+                    nodes,links = m.node_tree.nodes,m.node_tree.links
+                    trans = nodes.new("ShaderNodeBsdfTransparent")
+                    mix = nodes.new("ShaderNodeMixShader")
+                    mix.inputs[0].default_value = .03 if c=="glass" else .22
+                    links.new(trans.outputs[0],mix.inputs[1])
+                    links.new(node.outputs[0],mix.inputs[2])
+                    links.new(mix.outputs[0],nodes.get("Material Output").inputs[0])
             ob = bpy.data.objects.new(key,me)
             scene.collection.objects.link(ob)
             if not me.materials:
                 me.materials.append(mats[c])
             ob.location = xyz(p)
             ob.rotation_euler.y = -math.radians(rot)
+            if vertical:
+                ob.rotation_euler.x = math.pi/2
+            ob.rotation_euler.z = math.radians(spin)
     scene.world = bpy.data.worlds.new("room")
     scene.world.color = (.58,.62,.69)
     for p,power,width in (((-3,5,-4),380,4),((4,4,-2),240,3),((0,4,.35),160,2)):
@@ -299,19 +613,29 @@ def preview():
     base.PREVIEW.mkdir(parents=True,exist_ok=True)
     for name,x,y,yaw,pitch,dist in (("unwind",0,1.33,-10,15,8.55),("die",-1.73,1.47,-24,18,4.65),
                                     ("dry",.12,1.4,-12,13,4.90),("gauge",1.78,1.26,-13,19,4.5),
-                                    ("rewind",1.5,1.19,-10,17,5.66)):
+                                    ("rewind",1.5,1.19,-10,17,5.66),
+                                    ("feed",.04,1.91,-16,12,7.45),("stir",0,1.96,-14,11,7.1),
+                                    ("solvent",0,1.96,-14,11,7.1),("degas",-.12,2.01,-9,12,7.0),
+                                    ("discharge",.53,1.69,-12,12,7.8),
+                                    ("rs_feed",-.09,1.28,-14,17,8.55),("rs_press",-.015,1.32,-10,8,8.42),
+                                    ("rs_slit",.19,1.13,-18,29,8.52),("rs_rewind",.01,1.23,11,21,8.62)):
+        group = "mixing" if name in ("feed","solvent","stir","degas","discharge") else "coating"
+        if name.startswith("rs_"):
+            group,name = name.split("_")
+        if "--batch2" in sys.argv and group=="coating":
+            continue
         for ob in list(scene.objects):
             if ob.type == "MESH":
                 bpy.data.objects.remove(ob,do_unlink=True)
-        preview_stage(place,name)
+        {"mixing":preview_mixer,"rs":preview_press,"coating":preview_stage}[group](place,name)
         a,b = math.radians(yaw),math.radians(pitch)
         look = Vector((math.sin(a)*math.cos(b),math.cos(a)*math.cos(b),-math.sin(b)))
         cam.location = Vector((x,0,y))-dist*look
         cam.rotation_euler = look.to_track_quat("-Z","Y").to_euler()
-        scene.render.filepath = str(base.PREVIEW/("coating_"+name+".png"))
+        scene.render.filepath = str(base.PREVIEW/(group+"_"+name+".png"))
         bpy.ops.render.render(write_still=True)
         pixels = bpy.data.images.load(scene.render.filepath,check_existing=False)
-        print("EMPTY",name,round(100*sum(a<.01 for a in pixels.pixels[3::4])/(960*600),2))
+        print("EMPTY",group,name,round(100*sum(a<.01 for a in pixels.pixels[3::4])/(960*600),2))
         bpy.data.images.remove(pixels)
 
 
@@ -322,6 +646,9 @@ if __name__ == "__main__":
     applicator()
     dryer()
     gauge()
+    dial()
+    mixer()
+    press_frame()
     finish()
     base.OUT = OUT
     base.export()

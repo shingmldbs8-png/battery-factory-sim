@@ -267,7 +267,7 @@ namespace BatteryFactory.App
         }
 
         /// <summary>무대용 빛과 반사를 쓰는 묶음 (13_visual_pilot.md, 원통형은 14_cylindrical.md).</summary>
-        static bool StageLit(string group) => group == "coating" || group == "rs" || group.StartsWith("cyl");
+        static bool StageLit(string group) => group == "mixing" || group == "coating" || group == "rs" || group.StartsWith("cyl");
 
         bool Switch(string group)
         {
@@ -345,20 +345,20 @@ namespace BatteryFactory.App
             float sheet = SheetLen(w) * 0.6f;
             switch (DetailCatalog.KindOf(stepId) + "/" + tag)
             {
-                case "mixing/feed": return new Pose(0.1f, 1.45f, 0, -18, 24, 8.4f);
+                case "mixing/feed": return new Pose(.04f,1.91f,0,-16,12,7.45f);
                 case "mixing/solvent":
-                case "mixing/stir": return new Pose(0, 1.2f, 0, -18, 24, 7.0f);
-                case "mixing/degas": return new Pose(0, 1.2f, 0, -18, 30, 6.4f);
-                case "mixing/discharge": return new Pose(0.7f, 0.9f, 0, -12, 20, 8.0f);
+                case "mixing/stir": return new Pose(0,1.96f,0,-14,11,7.1f);
+                case "mixing/degas": return new Pose(-.12f,2.01f,0,-9,12,7.0f);
+                case "mixing/discharge": return new Pose(.53f,1.69f,0,-12,12,7.8f);
                 case "coating/unwind": return new Pose(0, 1.33f, 0, -10, 15, 8.55f);
                 case "coating/die": return new Pose(-1.73f, 1.47f, 0, -24, 18, 4.65f);
                 case "coating/dry": return new Pose(.12f, 1.4f, 0, -12, 13, 4.90f);
                 case "coating/gauge": return new Pose(1.78f, 1.26f, 0, -13, 19, 4.5f);
                 case "coating/rewind": return new Pose(1.5f, 1.19f, 0, -10, 17, 5.66f);
-                case "press/feed": return new Pose(-0.6f, 1.0f, 0, -18, 24, 9.2f);
-                case "press/press": return new Pose(-0.4f, 1.0f, 0, -14, 14, 6.0f);
-                case "slit/slit": return new Pose(1.2f, 0.9f, 0, -20, 38, 6.4f);
-                case "slit/rewind": return new Pose(0.4f, 0.9f, 0, 14, 30, 10.2f);
+                case "press/feed": return new Pose(-.09f,1.28f,0,-14,17,8.55f);
+                case "press/press": return new Pose(-.015f,1.32f,0,-10,8,8.42f);
+                case "slit/slit": return new Pose(.19f,1.13f,0,-18,29,8.52f);
+                case "slit/rewind": return new Pose(.01f,1.23f,0,11,21,8.62f);
                 case "notching/feed": return new Pose(0, 0.2f, 0.1f, -14, 44, 9.0f);
                 case "notching/notch": return new Pose(-0.4f, 0.2f, 0.2f, -14, 44, 7.0f);
                 case "notching/transfer": return new Pose(0.6f, 0.3f, 0.1f, -14, 40, 9.2f);

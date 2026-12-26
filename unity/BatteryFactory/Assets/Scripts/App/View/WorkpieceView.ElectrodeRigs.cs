@@ -1,10 +1,50 @@
-// 코팅 무대. 설비의 크기와 자리, 이동 거리는 모두 화면용 값이다.
+// 코팅과 압착, 슬리팅 무대. 설비의 크기와 자리, 이동 거리는 모두 화면용 값이다.
 using UnityEngine;
 
 namespace BatteryFactory.App
 {
     public sealed partial class WorkpieceView
     {
+        // 대표 구성. 유압 통을 앞뒤 문틀 위에 두고 막대는 블록까지 잇는다. 치수는 화면용 값이다.
+        readonly P[] rsRams = new P[2], rsSeats = new P[2];
+        readonly Transform[] rsJournals = new Transform[3];
+        Transform rsNeedle;
+
+        void BuildPressRig(Transform g)
+        {
+            var rig = new MachineRig(g,"cyf_pressline");
+            rig.Mount("station",new Vector3(0,.385f,0));
+            rig.Mount("rsgate",Vector3.right*SlitLayout.NipX);
+            rsNeedle = PressureDial(rig,new Vector3(SlitLayout.NipX+.576f,2.648f,-1.307f));
+            rig.Mount("elpanel",new Vector3(2.39f,2.644f,.79f));
+            for (int i=0;i<2;i++)
+            {
+                rsRams[i] = rig.Rod();
+                rsRams[i].T.name = "hydraulic_rod";
+                rsSeats[i] = rig.Rod();
+                rig.Mount("rsknife",new Vector3(SlitLayout.BladeX,i==0 ? SlitLayout.KnifeUpY : SlitLayout.KnifeDownY,0));
+            }
+            for (int i=0;i<3;i++)
+            {
+                Vector2 axis = i==0 ? SlitLayout.Unwind : i==1 ? SlitLayout.RewindUp : SlitLayout.RewindDown;
+                rig.Mount("rsaxle",axis);
+                At(Model(rig.Root,"flange",StageSteel,ShaftSteel,.6f,1f,PrimitiveType.Cylinder,
+                    new Vector3(0,0,-.03f),new Vector3(.35f,.35f,.06f)),axis.x,axis.y,1.15f);
+                rsJournals[i] = rig.Mount("rsjournal",Vector3.zero);
+            }
+        }
+
+        void DrawPressRig(float pressure)
+        {
+            for (int i=0;i<2;i++)
+            {
+                MachineRig.Vertical(rsRams[i],rsBlocks[i].T.localPosition+Vector3.up*.21f,2.119f,.143f);
+                MachineRig.Vertical(rsSeats[i],rsBlocks[i+2].T.localPosition-Vector3.up*.21f,.336f,.19f);
+            }
+            for (int i=0;i<3;i++) rsJournals[i].localPosition = rsGuides[i].T.localPosition;
+            rsNeedle.localRotation = Quaternion.Euler(0,0,114-228*pressure);
+        }
+
         const float WebY = 1.25f, DieX = -1.52f, OvenIn = -.90f, OvenOut = 1.20f;
         const float DrawX = 2.02f, GaugeX = 1.62f;
         static readonly Vector2 PayAxis = new Vector2(-2.72f,.64f), TakeAxis = new Vector2(2.75f,.61f);

@@ -303,6 +303,236 @@ namespace BatteryFactory.App.Tests
             }
         }
 
+        Transform Part(string name) => view.GetComponentsInChildren<Transform>().Single(p => p.name==name);
+
+        // 실제 메시에서 고른 여러 점 중 앞에서 보이는 점이 있어야 한다.
+        void Exposed(MeshFilter target, string tag, Transform skip=null)
+        {
+            var camera = view.Cam;
+            var obstacles = Active.Where(f => f!=target && (skip==null || !f.transform.IsChildOf(skip)))
+                .Select(f => f.GetComponent<Renderer>()).Where(r => r.sharedMaterial!=WorkpieceView.Glass).ToArray();
+            var mesh = target.sharedMesh;
+            var vertices = mesh.vertices;
+            var indices = mesh.triangles;
+            Assert.IsNotEmpty(indices,tag);
+            int visible = 0;
+            // 꼭짓점은 옆 부품에 묻히기 쉬워 삼각형의 가운데를 고른다.
+            int faces = indices.Length/3;
+            for (int i=0;i<faces;i+=Math.Max(1,faces/96))
+            {
+                var point = target.transform.TransformPoint(
+                    (vertices[indices[3*i]]+vertices[indices[3*i+1]]+vertices[indices[3*i+2]])/3);
+                var screen = camera.WorldToViewportPoint(point);
+                if (screen.z<.1f || screen.z>18 || screen.x<.015f || screen.x>.985f || screen.y<.015f || screen.y>.985f) continue;
+                if (!obstacles.Any(r => Blocks(r,camera.transform.position,point)) && ++visible>=3) return;
+            }
+            Assert.Fail(tag+"/"+target.name+" 가림");
+        }
+
+        void CheckRedraw(string id, string tag)
+        {
+            var all = view.GetComponentsInChildren<Transform>(true);
+            var meshes = view.GetComponentsInChildren<MeshFilter>(true).Select(f => f.sharedMesh).ToArray();
+            foreach (float t in new[] { 0f,.15f,.42f,.84f,1f })
+            {
+                Show(id,tag,t,null,new VisualParams { Wear=1, RiskId="agglomeration", RiskScore=.8 },.016f);
+                Assert.LessOrEqual(Active.Sum(f => (long)f.sharedMesh.GetIndexCount(0)/3),120000,id+"/"+tag);
+                CollectionAssert.AreEqual(all,view.GetComponentsInChildren<Transform>(true));
+                CollectionAssert.AreEqual(meshes,view.GetComponentsInChildren<MeshFilter>(true).Select(f => f.sharedMesh).ToArray());
+            }
+        }
+
+        static readonly string[] MixTags = { "feed","solvent","stir","degas","discharge" };
+
+        [TestCase(false,true)]
+        [TestCase(false,false)]
+        [TestCase(true,true)]
+        [TestCase(true,false)]
+        public void IT110_MixerStages(bool fallback, bool cat)
+        {
+            Build(fallback);
+            string id = cat ? "cathode.mixing" : "anode.mixing";
+            foreach (string tag in MixTags)
+            {
+                Show("cathode.coating","die",.5f);
+                float stageFar = view.Cam.farClipPlane;
+                Show(id,tag,.62f);
+                string product = tag=="feed" ? "active_powder" : tag=="solvent" ? "solvent_jet" :
+                    tag=="discharge" ? "slurry_stream" : "mix_liquid";
+                Assert.AreEqual(stageFar,view.Cam.farClipPlane,"다른 전극 무대와 같은 카메라 설정");
+                Exposed(Active.Single(f => f.name==product),tag);
+                if (tag=="stir")
+                {
+                    Show(id,tag,.25f);
+                    foreach (var tool in Part("spindles").Cast<Transform>())
+                        Exposed(tool.GetComponentInChildren<MeshFilter>(),tag,tool);
+                }
+                CheckRedraw(id,tag);
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void MixerClearanceAndLift(bool fallback)
+        {
+            Build(fallback);
+            const string id = "cathode.mixing";
+            float? last = null;
+            foreach (string tag in MixTags)
+            {
+                Show(id,tag,0);
+                var bowl = Part("bowl");
+                if (last.HasValue) Assert.AreEqual(last.Value,bowl.localPosition.y,.0001f,tag);
+                Show(id,tag,1);
+                last = bowl.localPosition.y;
+            }
+            Show(id,"stir",.15f);
+            Assert.AreEqual(last.Value,Part("bowl").localPosition.y,.0001f);
+            float rim = Part("cyf_mixrim").GetComponentsInChildren<Renderer>().Max(r => r.bounds.max.y);
+            float lid = Part("cyf_mixlid").GetComponentsInChildren<Renderer>().Min(r => r.bounds.min.y);
+            Assert.AreEqual(lid,rim,.001f);
+
+            // 실제 점의 최대 회전 반지름으로 모든 자전 각도에서의 최소 틈을 구한다.
+            var tools = Part("spindles").Cast<Transform>().ToArray();
+            Assert.AreEqual(3,tools.Length);
+            var radii = tools.Select(tool => tool.GetComponentsInChildren<MeshFilter>().SelectMany(f =>
+                f.sharedMesh.vertices.Select(p => tool.InverseTransformPoint(f.transform.TransformPoint(p))))
+                .Max(p => new Vector2(p.x,p.z).magnitude)).ToArray();
+            var wall = Part("bowl_wall").GetComponent<Renderer>();
+            float inner = wall.bounds.extents.x*Mathf.Cos(Mathf.PI/20);
+            for (int frame=0;frame<=72;frame++)
+            {
+                Show(id,"stir",.5f,null,null,5f/84f);
+                for (int j=0;j<tools.Length;j++)
+                {
+                    var p = tools[j].position-wall.bounds.center;
+                    Assert.Greater(inner-new Vector2(p.x,p.z).magnitude-radii[j],0);
+                    for (int k=0;k<j;k++)
+                        Assert.Greater(Vector3.Distance(tools[j].position,tools[k].position)-radii[j]-radii[k],0);
+                }
+            }
+        }
+
+        [Test]
+        public void IT112_MixerSpeedSolidsAndLumps()
+        {
+            Build();
+            const string id = "anode.mixing";
+            var v = new VisualParams { Thickness=0 };
+            Show(id,"stir",.88f,null,v);
+            var blade = Part("spindles").GetChild(0);
+            var disc = Part("cyf_mixdisc");
+            var start = blade.localRotation;
+            var discStart = disc.localRotation;
+            Show(id,"stir",.88f,null,v,.05f);
+            float angle = Quaternion.Angle(start,blade.localRotation);
+            Assert.Greater(Quaternion.Angle(discStart,disc.localRotation),angle);
+            v.Rate = 2;
+            Show(id,"stir",.88f,null,v);
+            start = blade.localRotation;
+            Show(id,"stir",.88f,null,v,.05f);
+            Near(Quaternion.Angle(start,blade.localRotation),angle*2);
+            var liquid = Part("mix_liquid").GetComponent<Renderer>();
+            var color = Properties(liquid).GetColor("_BaseColor");
+            var height = liquid.bounds.size.y;
+            Assert.IsFalse(Active.Any(f => f.name=="agglomeration"));
+            v.Thickness=1;
+            v.RiskId="agglomeration";
+            v.RiskScore=.8;
+            Show(id,"stir",.88f,null,v);
+            Assert.Less(liquid.bounds.size.y,height);
+            Assert.Less(Properties(liquid).GetColor("_BaseColor").grayscale,color.grayscale);
+            Assert.AreSame(WorkpieceView.Solid,liquid.sharedMaterial);
+            Assert.IsTrue(Active.Any(f => f.name=="agglomeration"));
+            start = blade.localRotation;
+            Show(id,"degas",.6f,null,v,.1f);
+            Assert.AreEqual(start,blade.localRotation);
+        }
+
+        [TestCase(false,true)]
+        [TestCase(false,false)]
+        [TestCase(true,true)]
+        [TestCase(true,false)]
+        public void IT110_PressAndSlitStages(bool fallback, bool cat)
+        {
+            Build(fallback);
+            foreach (string tag in new[] { "feed","press","slit","rewind" })
+            {
+                string id = (cat ? "cathode." : "anode.")+(tag=="feed" || tag=="press" ? "press" : "slit");
+                Show("cathode.coating","unwind",.3f);
+                Show(id,tag,.65f);
+                if (tag=="rewind")
+                {
+                    var rolls = view.GetComponentsInChildren<Transform>()
+                        .Where(p => p.name=="wound_roll" && p.localPosition.x>0).ToArray();
+                    Assert.AreEqual(2,rolls.Length);
+                    foreach (var roll in rolls) Exposed(roll.GetComponentInChildren<MeshFilter>(),tag);
+                }
+                else
+                {
+                    string product = tag=="feed" ? "압착 전 띠 위 코팅" : tag=="press" ? "압착 뒤 띠 위 코팅" : "띠 앞 위 코팅";
+                    Exposed(Active.Single(f => f.name==product),tag);
+                    if (tag=="press")
+                    {
+                        var point = view.transform.TransformPoint(new Vector3(SlitLayout.NipX,SlitLayout.WebY,-SlitLayout.HalfWeb));
+                        foreach (var r in Part("cyf_pressline").GetComponentsInChildren<Renderer>())
+                            Assert.IsFalse(Blocks(r,view.Cam.transform.position,point),r.name);
+                    }
+                }
+                CheckRedraw(id,tag);
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void HydraulicRodsFollowBothBearings(bool fallback)
+        {
+            Build(fallback);
+            float previous = 0;
+            foreach (float thickness in new[] { 45f,65f,90f })
+            {
+                Show("cathode.press","press",.8f,new WorkpieceSpec { PressC=thickness });
+                var parts = view.GetComponentsInChildren<Transform>();
+                var rods = parts.Where(p => p.name=="hydraulic_rod").OrderBy(p => p.position.z).ToArray();
+                var blocks = parts.Where(p => p.name=="bearing_block" && p.localPosition.y>SlitLayout.WebY)
+                    .OrderBy(p => p.position.z).ToArray();
+                Assert.AreEqual(2,rods.Length);
+                Assert.AreEqual(2,blocks.Length);
+                for (int i=0;i<2;i++)
+                {
+                    var rod = rods[i].GetComponentInChildren<Renderer>().bounds;
+                    var block = blocks[i].GetComponentInChildren<Renderer>().bounds;
+                    Assert.AreEqual(block.max.y,rod.min.y,.005f);
+                    Assert.AreEqual(block.center.x,rod.center.x,.005f);
+                    Assert.AreEqual(block.center.z,rod.center.z,.005f);
+                    Assert.AreEqual(2.119f,rod.max.y,.005f);
+                }
+                Assert.Greater(blocks[0].localPosition.y,previous);
+                previous = blocks[0].localPosition.y;
+            }
+        }
+
+        [Test]
+        public void IT112_KnifeWearAndParticleCracks()
+        {
+            Build();
+            var v = new VisualParams();
+            Color Tint(string name) => Properties(view.GetComponentsInChildren<Transform>()
+                .First(p => p.name==name).GetComponentInChildren<Renderer>()).GetColor("_BaseColor");
+            Show("cathode.slit","slit",.8f,null,v);
+            var clean = Tint("knife_upper");
+            var coat = Tint("압착 뒤 띠 위 코팅");
+            Assert.IsFalse(view.SlitBurr);
+            v.Wear=1;
+            v.RiskId="particle_crack";
+            v.RiskScore=.8;
+            Show("cathode.slit","slit",.8f,null,v);
+            Assert.AreNotEqual(clean,Tint("knife_upper"));
+            Assert.AreNotEqual(coat,Tint("압착 뒤 띠 위 코팅"));
+            Assert.IsTrue(view.SlitBurr);
+            Assert.IsTrue(Active.Any(f => f.name=="버" && f.sharedMesh.GetIndexCount(0)>0));
+        }
+
         static MaterialPropertyBlock Properties(Renderer r)
         {
             var block = new MaterialPropertyBlock();
