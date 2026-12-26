@@ -52,7 +52,7 @@ public static class StageCapture
     /// <summary>
     /// 원통형 장면을 단계마다 찍는다 (docs/design/14_cylindrical.md). 이름표 자리는 같은 이름의 .txt에 남긴다.
     /// 명령줄: -executeMethod StageCapture.RunCylinder -shotDir &lt;폴더&gt; [-shotSize 21700,4680] [-shotStep cyl_wind,cyl_bead] [-shotT 0.15,0.6,1]
-    /// 단계 이름 대신 finished(완성품), line(공장 라인), machine(조립·활성화 설비를 한 대씩)도 쓸 수 있다.
+    /// 단계 이름 대신 finished(완성품), line(공장 라인), machine(조립·활성화 설비를 한 대씩), electrode(전극 설비를 한 대씩), cathode.coating 같은 전극 공정도 쓸 수 있다.
     /// </summary>
     public static void RunCylinder()
     {
@@ -88,7 +88,8 @@ public static class StageCapture
             v.Visible = true;
             for (int i = 0; i < chain.Count; i++)
             {
-                if (chain[i].Contains(".") || !Want(chain[i])) continue;
+                // 전극 공정은 이름을 직접 적었을 때만 찍는다
+                if (chain[i].Contains(".") && only.Length == 0 || !Want(chain[i])) continue;
                 var vp = VisualParams.Current(ProcessCatalog.Find(chain[i]).EngineId);
                 var stages = DetailCatalog.For(chain[i]);
                 for (int k = 0; k < stages.Length; k++)
@@ -109,7 +110,8 @@ public static class StageCapture
                 }
             UnityEngine.Object.DestroyImmediate(go);
             if (Want("line")) { Line(method, Path.Combine(dir, size + "_99_line.png")); count++; }
-            if (Want("machine")) count += Machines(method, dir, size);
+            if (Want("machine")) count += Machines(method, dir, size, false);
+            if (only.Length > 0 && Want("electrode")) count += Machines(method, dir, size, true);
         }
         Debug.Log($"원통형 촬영 완료: {count}장 → {dir}");
     }
@@ -164,8 +166,8 @@ public static class StageCapture
         rt.Release();
     }
 
-    /// <summary>원통형 조립·활성화 설비를 공정 확대 시점으로 한 대씩 찍는다: 평소 모습과 작업 중(덮개가 투명해진 모습).</summary>
-    static int Machines(string method, string dir, string size)
+    /// <summary>라인 설비를 공정 확대 시점으로 한 대씩 찍는다: 평소 모습과 작업 중(덮개가 투명해진 모습).</summary>
+    static int Machines(string method, string dir, string size, bool electrode)
     {
         var go = new GameObject("line");
         var line = go.AddComponent<FactoryLine>();
@@ -184,7 +186,7 @@ public static class StageCapture
         for (int i = 0; i < line.Nodes.Count; i++)
         {
             var n = line.Nodes[i];
-            if (n.StepId.StartsWith("cathode") || n.StepId.StartsWith("anode")) continue;
+            if (n.StepId.Contains(".") != electrode) continue;
             var box = n.LocalBox;
             cam.orthographicSize = CameraController.SizeForRadius(Mathf.Max(1.2f, box.extents.magnitude), 1.6f, 0f);
             cam.transform.position = n.transform.TransformPoint(box.center) - cam.transform.forward * 60f;

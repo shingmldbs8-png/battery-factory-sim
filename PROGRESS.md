@@ -192,6 +192,7 @@
   - 배포용 `Builds/Windows`를 새로 만듦. 비딩 받침·건조로 안쪽·주액 장치는 대표 구성 (확인 필요)
 
 ## 다음 할 일
+- **전극 공정 그래픽 + 얇은 호일**: 설계안 `docs/design/16_electrode_realism.md` **승인 대기** (지금 모습 `docs/screenshots/41_electrode_before.png`). 승인되면 코덱스 지시서를 쓰고 1묶음(호일 전체 + 코팅·건조 장면)부터
 - **원통형 그래픽 개선**: 1~4묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/37~40`)과 실행 파일을 보고 AT-20·21을 판단. 고칠 점이 있으면 장면별로 수정
 - **원통형 사용자 확인** (AT-18·19): 아래 "PC에서 확인할 것" 참고. 고칠 점이 있으면 장면별로 수정
 - **화면 품질 시범 판단** (`docs/design/13_visual_pilot.md` 13.9): 슬리팅·롤프레스 장면 구현 완료. 그림 4장(`docs/screenshots/31_visual_pilot.png`)을 보고 다른 공정으로 넓힘 / 일부만 / 중단을 정하면 이어서 설계
@@ -245,6 +246,7 @@
 - 6번 clone 주소: https://github.com/shingmldbs8-png/battery-factory-sim.git
 
 ## 다음 세션 시작 명령
+- 전극 그래픽: "16_electrode_realism 승인, 1묶음 시작"
 - 원통형 그래픽: "15_cylinder_realism 사용자 확인 결과 반영해줘"
 - 클라우드: "prompts/03_content.md 진행해줘"
 - 각형: `docs/design/06_formats.md` 승인 후 구현 시작 ("06_formats 설계 승인, 구현 진행해줘"). PC에서 하려면 Python 3.12 + numpy 환경 필요
