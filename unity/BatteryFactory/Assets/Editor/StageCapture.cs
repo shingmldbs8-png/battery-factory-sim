@@ -51,7 +51,7 @@ public static class StageCapture
 
     /// <summary>
     /// 원통형 장면을 단계마다 찍는다 (docs/design/14_cylindrical.md). 이름표 자리는 같은 이름의 .txt에 남긴다.
-    /// 명령줄: -executeMethod StageCapture.RunCylinder -shotDir &lt;폴더&gt; [-shotSize 21700,4680] [-shotStep cyl_wind,cyl_bead] [-shotT 0.15,0.6,1]
+    /// 명령줄: -executeMethod StageCapture.RunCylinder -shotDir &lt;폴더&gt; [-shotSize 21700,4680,lami_stack] [-shotStep cyl_wind,cyl_bead] [-shotT 0.15,0.6,1]
     /// 단계 이름 대신 finished(완성품), line(공장 라인), machine(조립·활성화 설비를 한 대씩), electrode(전극 설비를 한 대씩), cathode.coating 같은 전극 공정도 쓸 수 있다.
     /// </summary>
     public static void RunCylinder()
@@ -76,9 +76,11 @@ public static class StageCapture
         int count = 0;
         foreach (var size in Arg("-shotSize", "21700,4680").Split(','))
         {
-            string method = size.StartsWith("46") ? "winding_tabless" : "winding";
-            GameSession.CellType = "cylindrical";
-            GameSession.Request = new SimulateRequest { CellType = "cylindrical", StackingMethod = method }.With(method, "can_size", size);
+            bool pouch = !char.IsDigit(size[0]);   // 규격 대신 lami_stack, azs, stack_fold를 적으면 파우치
+            string method = pouch ? size : size.StartsWith("46") ? "winding_tabless" : "winding";
+            GameSession.CellType = pouch ? "pouch" : "cylindrical";
+            var request = new SimulateRequest { CellType = GameSession.CellType, StackingMethod = method };
+            GameSession.Request = pouch ? request : request.With(method, "can_size", size);
             var spec = WorkpieceSpec.From(GameSession.Backend.Simulate(GameSession.Request).Result, GameSession.Request);
             var chain = ProcessCatalog.Keys();
             var go = new GameObject("capture");
