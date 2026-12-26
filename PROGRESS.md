@@ -191,8 +191,15 @@
   - 점검 도구에 `-benchstep line`(공장 전체 화면 속도)과 `StageCapture -shotStep machine`(설비별 촬영) 추가
   - 배포용 `Builds/Windows`를 새로 만듦. 비딩 받침·건조로 안쪽·주액 장치는 대표 구성 (확인 필요)
 
+- 2026-12-26 **전극 그래픽 1묶음**: 호일 두께·색 전체 + 코팅·건조 장면 (코덱스 제작, Claude 검사, `docs/design/16_electrode_realism.md`)
+  - 호일 두께와 색을 `FoilLook` 한 곳에서 정함. 실제 두께(알루미늄 15, 구리 8 µm)에 장면 배율을 곱하고 최소 0.008. 감긴 롤 옆면은 어두운 바탕에 가는 고리
+  - 코팅·건조 장면을 새 모델(`electrode_frames.fbx`, `tools/blender/build_electrode_frames.py`)로 바꿈: 다이, 받침 롤, 세 구역 건조로, 두께 센서, 되감기
+  - 첫 제작에서 코팅이 벽돌처럼 두꺼워 보여, 코팅 장면의 배율을 롤프레스 장면과 같게 줄임
+  - EditMode 157개 통과, 세 규격 완주, 30초 평균 코팅 97·롤프레스 95·공장 라인 122 fps. 전후 그림 `docs/screenshots/42_electrode_batch1.png`
+  - 코덱스가 고치는 도중 사용 한도에 걸려 자체 마무리 보고 없이 멈춤. 결과물은 Claude가 전부 다시 검사했고, 탱크 유리 색 한 줄은 Claude가 고침
+
 ## 다음 할 일
-- **전극 공정 그래픽 + 얇은 호일**: 설계 `docs/design/16_electrode_realism.md` 승인(2026-12-26). 지시서 `prompts/12_codex_electrode_realism.md`로 1묶음(호일 전체 + 코팅·건조 장면) 제작 중
+- **전극 공정 그래픽 + 얇은 호일**: 설계 `docs/design/16_electrode_realism.md` 승인(2026-12-26). 지시서 `prompts/12_codex_electrode_realism.md`. **1묶음 끝, 사용자가 전후 그림(`docs/screenshots/42_electrode_batch1.png`)을 보고 AT-22를 판단** → 2묶음(믹싱 장면 + 롤프레스·슬리팅 틀) → 3묶음(공장 라인 전극 설비 6대)
 - **원통형 그래픽 개선**: 1~4묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/37~40`)과 실행 파일을 보고 AT-20·21을 판단. 고칠 점이 있으면 장면별로 수정
 - **원통형 사용자 확인** (AT-18·19): 아래 "PC에서 확인할 것" 참고. 고칠 점이 있으면 장면별로 수정
 - **화면 품질 시범 판단** (`docs/design/13_visual_pilot.md` 13.9): 슬리팅·롤프레스 장면 구현 완료. 그림 4장(`docs/screenshots/31_visual_pilot.png`)을 보고 다른 공정으로 넓힘 / 일부만 / 중단을 정하면 이어서 설계

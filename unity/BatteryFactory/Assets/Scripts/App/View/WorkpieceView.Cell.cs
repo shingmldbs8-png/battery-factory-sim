@@ -169,13 +169,13 @@ namespace BatteryFactory.App
                 }
                 float lw = sw + (cat ? 0f : oh * 2f) + (sep ? oh * 2f : 0f), ll = sh + (cat ? 0f : oh * 2f) + (sep ? oh * 2f : 0f);
                 stLayer[i].Put(pos, new Vector3(lw, h, ll)).Paint(LayerColor(kind), sep ? 0.1f : 0.4f);
-                stFoil[i].Put(pos, If(!sep, new Vector3(lw + 0.005f, h * 0.25f, ll + 0.005f))).Paint(FoilOf(cat), 0.7f, 0.3f);
+                stFoil[i].Put(pos, If(!sep, new Vector3(lw + 0.005f, FoilLook.Stack(h), ll + 0.005f))).Paint(FoilOf(cat), 0.7f, 0.3f);
                 // 탭: 정렬 전에는 들쭉날쭉
                 float jitter = (1f - tabs) * (Hash(i + 80) - 0.5f) * 0.12f;
                 // 탭 모으기: 바깥 끝이 가운데 높이로 모인다
                 float bend = tabs > 0f ? Mathf.Atan2(midY - cy, 0.30f) * Mathf.Rad2Deg * Ease(tabs) : 0f, ts = TabSide(cat);
                 var tip = new Vector3(0, Mathf.Sin(bend * Mathf.Deg2Rad), Mathf.Cos(bend * Mathf.Deg2Rad) * ts);
-                stTab[i].Put(pos + new Vector3(jitter, 0, ts * ll * 0.5f) + tip * 0.15f, If(!sep, new Vector3(sw * TabWidth, 0.012f, 0.32f))).Rot(-bend * ts, 0, 0).Paint(FoilOf(cat), 0.7f, 0.3f);
+                stTab[i].Put(pos + new Vector3(jitter, 0, ts * ll * 0.5f) + tip * 0.15f, If(!sep, new Vector3(sw * TabWidth, FoilLook.Stack(h), 0.32f))).Rot(-bend * ts, 0, 0).Paint(FoilOf(cat), 0.7f, 0.3f);
                 // AZS: 분리막이 좌우로 번갈아 꺾여 Z자로 이어진다
                 bool fold = azs && sep && p >= 1f && i + 2 < n && placed > i + 1.5f;
                 float side = (i / 2) % 2 == 0 ? 1f : -1f;
@@ -638,8 +638,8 @@ namespace BatteryFactory.App
                 var pos = new Vector3(off, ys[i], zMid);
                 var size = new Vector3(w.SheetW * CellScale + grow, Mathf.Max(0.006f, pitchClosed * (sep ? 0.35f : 0.9f)), w.SheetH * CellScale + grow);
                 fLayer[i].Put(pos, size).Paint(LayerColor(order[i]), sep ? 0.1f : 0.4f);
-                fFoil[i].Put(pos, If(!sep, new Vector3(size.x + 0.006f, size.y * 0.3f, size.z + 0.006f))).Paint(FoilOf(cat), 0.7f, 0.3f);
-                fTabs[i].Put(pos + new Vector3(0, 0, TabSide(cat) * (size.z * 0.5f + 0.06f)), If(!sep, new Vector3(W * TabWidth, size.y * 0.3f, 0.13f))).Paint(FoilOf(cat), 0.7f, 0.3f);
+                fFoil[i].Put(pos, If(!sep, new Vector3(size.x + 0.006f, FoilLook.Stack(size.y), size.z + 0.006f))).Paint(FoilOf(cat), 0.7f, 0.3f);
+                fTabs[i].Put(pos + new Vector3(0, 0, TabSide(cat) * (size.z * 0.5f + 0.06f)), If(!sep, new Vector3(W * TabWidth, FoilLook.Stack(size.y), 0.13f))).Paint(FoilOf(cat), 0.7f, 0.3f);
             }
             for (int i = 0; i < 2; i++)
             {

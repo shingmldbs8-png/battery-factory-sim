@@ -105,7 +105,7 @@ namespace BatteryFactory.App
         readonly WinderLayout.Run[] windRuns = new WinderLayout.Run[4];
         readonly float[] windEntries = new float[4];
         P[] cySupply;
-        BandMesh cathodeEdge;
+        BandMesh cathodeEdge, anodeEdge;
         LatheMesh[] cyFolds;
         readonly Vector2[] cyFoldOuter = new Vector2[2], cyFoldInner = new Vector2[2];
         float cyLabelTurns = -1f;
@@ -184,8 +184,8 @@ namespace BatteryFactory.App
             winder.Mount("tray", new Vector3(-.45f, 1.620f, 0), -1.01f);
             for (int i = 0; i < 2; i++)
             {
-                supplyEdges[i] = i == 0 ? Round(winder.Root, "cyl_pin", Copper, .58f, 1f, 1f)
-                    : Model(winder.Root, "cyl_pin", StageCoat, new Color(.32f, .34f, .37f), .38f, .12f,
+                supplyEdges[i] = Model(winder.Root, "cyl_pin", StageCoat,
+                    i == 0 ? FoilLook.Dry(false) : new Color(.32f, .34f, .37f), .38f, .12f,
                         PrimitiveType.Cylinder, Vector3.zero, Vector3.one);
                 float rot = i == 0 ? 180f : 0f;
                 winder.Mount("drive", new Vector3(WinderLayout.Cut, i == 0 ? .74f : 2.12f, 0), rot);
@@ -194,6 +194,11 @@ namespace BatteryFactory.App
                 rests[i] = winder.Mount("guide", Vector3.zero);
             }
             // 풀림 롤의 앞면에 얇은 전극 겹을 표시한다. 단위 원판과 함께 작아진다.
+            // 화면용 값. 얇은 구리 고리만 어두운 음극 옆면 앞으로 낸다.
+            anodeEdge = new BandMesh(supplyEdges[0].T, "cyf_anode_edge", StageFoil, 9, false);
+            anodeEdge.Shape(1, 9, .234f, .03f, .006f, -.72f, -.5f, 0, 0);
+            anodeEdge.T.localRotation = WindTurn;
+            anodeEdge.Paint(FoilLook.Metal(false), .72f, 1f);
             cathodeEdge = new BandMesh(supplyEdges[1].T, "cyf_cathode_edge", StagePaint, 9, false);
             cathodeEdge.Shape(1, 9, .234f, .03f, .012f, -.72f, -.5f, 0, 0);
             cathodeEdge.T.localRotation = WindTurn;
@@ -432,7 +437,9 @@ namespace BatteryFactory.App
         readonly Transform[] lensRails = new Transform[2], clampBars = new Transform[2], dieGuides = new Transform[2];
         readonly P[] hornPistons = new P[2], tapePistons = new P[2], laserPistons = new P[2];
         readonly P[] clampRods = new P[4], dieRods = new P[6], liftRods = new P[2];
-        readonly P[] electrodeRolls = new P[4], foilFaces = new P[4];
+        readonly P[] electrodeRolls = new P[4];
+        CylinderParts electrodeFoil;
+        readonly BandMesh[] foilFaces = new BandMesh[4];
         Transform liftBeam, cameraHead;
         P cameraLink;
         const float RailY = 1.36f, ReelX = 1.64f, RollY = .092f;
@@ -443,6 +450,8 @@ namespace BatteryFactory.App
             station.Mount("station", Vector3.zero);
             webRig = new MachineRig(g, "cyf_electrodes");
             webRig.Mount("feed", Vector3.zero);
+            electrodeFoil = new CylinderParts(2*(WindLayout.Teeth+6), () => FoilPlate(webRig.Root));
+            electrodeFoil.Init();
             hornRig = new MachineRig(g, "cyf_welder");
             tapeRig = new MachineRig(g, "cyf_taping");
             notchRig = new MachineRig(g, "cyf_notching");
@@ -467,8 +476,8 @@ namespace BatteryFactory.App
                 var point = new Vector3(x, RailY, z-.23f);
                 webRig.Mount("bridge", new Vector3(0, RailY, z-.23f));
                 hornRig.Mount("truck", point);
-                hornRig.Mount("anvil", new Vector3(x, WindLayout.StripY-.018f, z-.23f));
-                tapeRig.Mount("anvil", new Vector3(x, WindLayout.StripY-.018f, z-.23f));
+                hornRig.Mount("anvil", new Vector3(x, WindLayout.StripY-FoilLook.Sheet, z-.23f));
+                tapeRig.Mount("anvil", new Vector3(x, WindLayout.StripY-FoilLook.Sheet, z-.23f));
                 horns[i] = hornRig.Mount("horn", Vector3.zero);
                 hornPistons[i] = hornRig.Rod();
                 tapeSlides[i] = tapeRig.Mount("truck", point);
@@ -483,9 +492,9 @@ namespace BatteryFactory.App
                 for (int j = 0; j < 2; j++)
                 {
                     int n = i*2+j;
-                    electrodeRolls[n] = Model(webRig.Root, "cyl_spool", StageCoat, CoatOf(i == 0), .34f, .04f,
+                    electrodeRolls[n] = Model(webRig.Root, "cyl_spool", StageCoat, FoilLook.Dry(i == 0), .34f, .04f,
                         PrimitiveType.Cylinder, Vector3.zero, Vector3.one);
-                    foilFaces[n] = Round(webRig.Root, "cyl_pin", FoilOf(i == 0), .59f, 1f, 1f);
+                    foilFaces[n] = FoilLook.Rings(webRig.Root, StageFoil);
                 }
 
                 float sign = i == 0 ? 1 : -1;
@@ -530,34 +539,36 @@ namespace BatteryFactory.App
             weldRig.Show(disc && tag == "weld");
         }
 
+        // 호일 윗면은 그대로 두어 혼과 용접점, 테이프가 닿는 높이를 지킨다.
         void DrawElectrodePair(WorkpieceState s, WorkpieceSpec w, string tag, CylinderCycle cycle)
         {
             const float y = WindLayout.StripY, length = WindLayout.StripLength, d = WindLayout.StripDepth;
+            const float radius = y - FoilLook.Sheet - RollY;
             bool notch = tag == "notch";
             float offset = notch ? (.5f-s[Cy.Notch])*.52f : 0f;
             for (int i = 0; i < 2; i++)
             {
                 bool cat = i == 0;
                 float z = (i-.5f)*1.08f, x = cat ? 0f : -length*.32f;
-                Color foil = FoilOf(cat), coat = CoatOf(cat);
+                Color foil = FoilLook.Metal(cat), coat = FoilLook.Dry(cat);
                 float depth = d+(notch ? WindLayout.BareWidth : 0f);
                 float center = z-(depth-d)*.5f;
                 for (int j = 0; j < 2; j++)
                 {
                     int n = 2*i+j;
                     float side = j == 0 ? -1 : 1;
-                    float spin = notch ? .52f*s[Cy.Notch]/.24f*Mathf.Rad2Deg : 0f;
+                    float spin = notch ? .52f*s[Cy.Notch]/radius*Mathf.Rad2Deg : 0f;
                     var at = new Vector3(side*ReelX, RollY, center);
-                    electrodeRolls[n].Put(at, new Vector3(.48f,.48f,depth)).Rot(0,0,spin);
-                    foilFaces[n].Put(at-Vector3.forward*(depth*.5f+.006f), new Vector3(.458f,.458f,.012f)).Rot(0,0,spin);
+                    electrodeRolls[n].Put(at, new Vector3(2*radius,2*radius,depth)).Rot(0,0,spin);
+                    FoilLook.Face(foilFaces[n], at, radius, depth, foil);
                     if (notch)
                     {
                         float edge = offset+side*length*.5f;
-                        cyFront.Mark(new Vector3((edge+side*ReelX)*.5f,y-.009f,z-(d+WindLayout.BareWidth)*.5f),
-                            new Vector3(ReelX-side*edge,.018f,WindLayout.BareWidth),foil,.94f);
+                        electrodeFoil.Put(new Vector3((edge+side*ReelX)*.5f,y-FoilLook.Sheet*.5f,z-(d+WindLayout.BareWidth)*.5f),
+                            new Vector3(ReelX-side*edge,FoilLook.Sheet,WindLayout.BareWidth),foil,.94f);
                     }
                 }
-                cyFront.Mark(new Vector3(0,y-.009f,z), new Vector3(2*ReelX,.018f,d),foil,.95f);
+                electrodeFoil.Put(new Vector3(0,y-FoilLook.Sheet*.5f,z), new Vector3(2*ReelX,FoilLook.Sheet,d),foil,.95f);
                 if (notch)
                 {
                     cyFront.Mark(new Vector3(0,y+.008f,z),new Vector3(2*ReelX,.016f,d),coat);
@@ -573,6 +584,7 @@ namespace BatteryFactory.App
                 }
                 Labels.Add((cat ? "양극" : "음극", new Vector3(-1.34f,y+.04f,z+.21f)));
             }
+            electrodeFoil.End();
             Labels.Add((notch ? "끝단을 자르는 빛" : tag == "weld" ? "탭을 누르는 혼" : "절연 테이프",
                 new Vector3(1.13f,1.32f,-.32f)));
         }
@@ -584,13 +596,13 @@ namespace BatteryFactory.App
             float land = (length - run) * 0.5f, pitch = run / WindLayout.Teeth;
             float z = edge - depth * 0.5f;
             for (int i = -1; i <= 1; i += 2)
-                cyFront.Mark(new Vector3(offset + i * (run + land) * 0.5f, y - 0.009f, z), new Vector3(land, 0.018f, depth), foil, 0.95f);
+                electrodeFoil.Put(new Vector3(offset + i * (run + land) * 0.5f, y - FoilLook.Sheet*.5f, z), new Vector3(land, FoilLook.Sheet, depth), foil, 0.95f);
             for (int j = 0; j < WindLayout.Teeth; j++)
             {
                 float cut = Mathf.Clamp01(cycle.Change * WindLayout.Teeth - j);
                 float gap = pitch * 0.17f * cut;
-                cyFront.Mark(new Vector3(start + (j + 0.5f) * pitch - gap * 0.5f, y - 0.009f, z),
-                    new Vector3(pitch - gap, 0.018f, depth), foil, 0.95f);
+                electrodeFoil.Put(new Vector3(start + (j + 0.5f) * pitch - gap * 0.5f, y - FoilLook.Sheet*.5f, z),
+                    new Vector3(pitch - gap, FoilLook.Sheet, depth), foil, 0.95f);
             }
             float index = Mathf.Min(WindLayout.Teeth - 1, Mathf.FloorToInt(cycle.Change * WindLayout.Teeth));
             float sweep = Mathf.PingPong(cycle.Change * WindLayout.Teeth, 1f);
@@ -607,8 +619,8 @@ namespace BatteryFactory.App
                 // 잘려 나온 조각이 바로 아래 통으로 떨어진다.
                 float progress = Mathf.Repeat(cycle.Change*WindLayout.Teeth,1f);
                 if (index > 0f)
-                    cyFront.Mark(new Vector3(tip.x-pitch,y-.03f-.48f*progress*progress,z),
-                        new Vector3(pitch*.17f,.008f,depth*.92f),foil,.84f).Rot(68f*progress,0,0);
+                    electrodeFoil.Put(new Vector3(tip.x-pitch,y-.03f-.48f*progress*progress,z),
+                        new Vector3(pitch*.17f,FoilLook.Sheet,depth*.92f),foil,.84f).Rot(68f*progress,0,0);
             }
         }
 
@@ -859,6 +871,8 @@ namespace BatteryFactory.App
 
         void DisposeCylinderScenes()
         {
+            foreach (var face in foilFaces) face?.Dispose();
+            anodeEdge?.Dispose();
             cathodeEdge?.Dispose();
             if (cyFolds != null) foreach (var die in cyFolds) die.Dispose();
             if (cyRolls != null) foreach (var roll in cyRolls) roll.Dispose();

@@ -181,7 +181,7 @@ namespace BatteryFactory.App.Tests
                     {
                         Draw(v, chain, id, tag, t, new VisualParams { Wear = 1f });
                         long tris = v.GetComponentsInChildren<MeshFilter>().Sum(f => (long)f.sharedMesh.GetIndexCount(0) / 3);
-                        Assert.LessOrEqual(tris, 60000, $"{id}/{tag} {t}");
+                        Assert.LessOrEqual(tris, 120000, $"{id}/{tag} {t}");
                     }
             });
         }

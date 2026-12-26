@@ -88,7 +88,7 @@ namespace BatteryFactory.App
                         .Paint(sep ? Separator : cat ? CathodeBlack : new Color(0.30f, 0.29f, 0.30f), sep ? 0.1f : 0.4f);
                 }
                 for (int j = 0; j < 2; j++)
-                    fdTab[i][j].Put(new Vector3(0, 0, TabSide(j == 0) * (sh * 0.5f + 0.13f)), If(drop > 0f, new Vector3(sw * TabWidth, 0.014f, 0.26f))).Paint(FoilOf(j == 0), 0.7f, 0.3f);
+                    fdTab[i][j].Put(new Vector3(0, 0, TabSide(j == 0) * (sh * 0.5f + 0.13f)), If(drop > 0f, new Vector3(sw * TabWidth, FoilLook.Stack(h * .95f), 0.26f))).Paint(FoilOf(j == 0), 0.7f, 0.3f);
             }
 
             // 분리막 띠: 왼쪽으로 펼쳐지고, 접힐수록 짧아진다

@@ -59,12 +59,12 @@ namespace BatteryFactory.App
             {
                 float x = s*.703f;
                 Drum(n, x, 1.12f, .38f, .119f, .82f, Steel);
-                a.Add(Drum(n, x, 1.12f, -.133f, .40f, .73f, tabless ? AnodeFoil : CathodeFoil),
+                a.Add(ElectrodeDrum(n, x, 1.12f, -.133f, .40f, .73f, tabless ? AnodeFoil : CathodeFoil),
                     MotionKind.Spin, Vector3.up, 140f);
                 Drum(n, x, 1.12f, -.53f, .14f, .071f, Gunmetal);
             }
             LineBox(n, 0, 1.32f, -.07f, 1.41f, .026f, .63f, Slurry);
-            LineBox(n, 0, 1.32f, -.455f, 1.41f, .021f, .14f, tabless ? AnodeFoil : CathodeFoil);
+            LineBox(n, 0, 1.32f, -.455f, 1.41f, FoilLook.Line, .14f, tabless ? AnodeFoil : CathodeFoil);
             LineBox(n, 0, 1.036f, -.075f, .90f, .552f, .55f, Backplate);
             Transform mark;
             if (tabless)
@@ -139,8 +139,10 @@ namespace BatteryFactory.App
             {
                 var at = centers[i];
                 if (!model) Drum(n, at.x, at.y, .60f, .15f, .40f, Steel);
-                a.Add(Drum(n, at.x, at.y, .075f, .30f, .77f, colors[i]), MotionKind.Spin, Vector3.up, 150f, 1f, "wind");
-                feeds[i] = LineBox(n, 0, 0, .075f, 1, .018f, .67f, colors[i]);
+                var source = i % 2 == 0 ? Drum(n, at.x, at.y, .075f, .30f, .77f, colors[i])
+                    : ElectrodeDrum(n, at.x, at.y, .075f, .30f, .77f, colors[i]);
+                a.Add(source, MotionKind.Spin, Vector3.up, 150f, 1f, "wind");
+                feeds[i] = LineBox(n, 0, 0, .075f, 1, .018f, .67f, i % 2 == 0 ? colors[i] : Slurry);
             }
             var roll = Drum(n, .53f, 1.62f, .075f, .5f, .77f, RollColor);
             roll.name = LinePrefix+"cell";

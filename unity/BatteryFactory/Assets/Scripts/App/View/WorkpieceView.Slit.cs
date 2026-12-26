@@ -7,8 +7,6 @@ namespace BatteryFactory.App
 {
     public sealed partial class WorkpieceView
     {
-        /// <summary>호일 반 두께, 코팅 두께 배율 (띠가 롤에 감기는 게 보이도록 다른 장면보다 얇게).</summary>
-        const float FoilHalf = 0.012f, SlitCoatScale = 0.6f;
         /// <summary>기본 띠 속도 (무대 단위/초).</summary>
         const float WebSpeed = 0.55f;
 
@@ -25,12 +23,12 @@ namespace BatteryFactory.App
             }
 
             /// <summary>s0~s1 구간. 코팅 폭 c0~c1, 호일 폭 f0~f1. before &gt; after면 압착 롤 앞에서 얇아진다.</summary>
-            public void Shape(WebPath p, float s0, float s1, float c0, float c1, float f0, float f1, float before, float after, float travel, float step)
+            public void Shape(WebPath p, float s0, float s1, float c0, float c1, float f0, float f1, float halfFoil, float before, float after, float travel, float step)
             {
                 bool nip = before > after;
-                Foil.Shape(p, s0, s1, f0, f1, new RibbonMesh.Layer { Lo = -FoilHalf, Hi = FoilHalf }, travel, step);
-                Top.Shape(p, s0, s1, c0, c1, new RibbonMesh.Layer { Lo = FoilHalf, Hi = FoilHalf + after, Nip = nip ? 1 : 0, Before = before, After = after }, travel, step);
-                Bottom.Shape(p, s0, s1, c0, c1, new RibbonMesh.Layer { Lo = -FoilHalf - after, Hi = -FoilHalf, Nip = nip ? -1 : 0, Before = before, After = after }, travel, step);
+                Foil.Shape(p, s0, s1, f0, f1, new RibbonMesh.Layer { Lo = -halfFoil, Hi = halfFoil }, travel, step);
+                Top.Shape(p, s0, s1, c0, c1, new RibbonMesh.Layer { Lo = halfFoil, Hi = halfFoil + after, Nip = nip ? 1 : 0, Before = before, After = after }, travel, step);
+                Bottom.Shape(p, s0, s1, c0, c1, new RibbonMesh.Layer { Lo = -halfFoil - after, Hi = -halfFoil, Nip = nip ? -1 : 0, Before = before, After = after }, travel, step);
             }
 
             public void Paint(Color coat, float smooth, Color foil)
@@ -51,7 +49,8 @@ namespace BatteryFactory.App
         Web rsThick, rsThin;
         Web[] rsStrips;
         RibbonMesh[] rsScraps, rsBurrs;
-        P[] rsNips, rsBlocks, rsKnives, rsKnifeShafts, rsGuides, rsShafts, rsCores, rsWound, rsRings;
+        P[] rsNips, rsBlocks, rsKnives, rsKnifeShafts, rsGuides, rsShafts, rsCores, rsWound;
+        readonly BandMesh[] rsRings = new BandMesh[3];
         readonly WebPath rsMain = new WebPath(), rsScrapPath = new WebPath();
         readonly WebPath[] rsStripPath = { new WebPath(), new WebPath() };
         // 회전 각도: 압착 롤 · 칼 · 입구 안내 · 출구 안내 · 풀림 · 감김 위 · 감김 아래
@@ -147,7 +146,7 @@ namespace BatteryFactory.App
                 rsCores[i] = Model(g, i == 0 ? "wide_core" : "core", StagePaint, new Color(0.62f, 0.56f, 0.46f), 0.25f, 0f, PrimitiveType.Cylinder, Vector3.zero,
                     new Vector3(SlitLayout.CoreR * 2f, SlitLayout.CoreR * 2f, i == 0 ? 1.44f : 0.62f));
             rsWound = Many(3, () => Model(g, "wound_roll", StageCoat, CathodeBlack, 0.4f, 0f, PrimitiveType.Cylinder, Vector3.zero, new Vector3(2, 2, 1)));
-            rsRings = Many(3, () => Model(g, "wound_rings", StageFoil, Alu, 0.6f, 1f, PrimitiveType.Cylinder, Vector3.zero, new Vector3(1.94f, 1.94f, 1.01f)));
+            for (int i = 0; i < rsRings.Length; i++) rsRings[i] = FoilLook.Rings(g, StageFoil);
 
             // 축마다 뒤쪽 옆판에 베어링 집
             foreach (var c in new[]
@@ -168,6 +167,7 @@ namespace BatteryFactory.App
 
         void DisposePress()
         {
+            foreach (var r in rsRings) r?.Dispose();
             rsThick?.Dispose();
             rsThin?.Dispose();
             if (rsStrips != null) foreach (var s in rsStrips) s.Dispose();
@@ -178,14 +178,15 @@ namespace BatteryFactory.App
         void DrawPress(float[] e, WorkpieceSpec w, bool cat, string tag, VisualParams v)
         {
             float feed = e[(int)El.Feed], press = e[(int)El.Press], slit = e[(int)El.Slit], rew = e[(int)El.Rewind];
-            float hT = Mathf.Min(CoatUnit(w.DryUm(cat)) * SlitCoatScale, 0.088f), hP = Mathf.Min(CoatUnit(w.PressedUm(cat)) * SlitCoatScale, hT);
+            float hT = Mathf.Min(CoatUnit(w.DryUm(cat)), 0.088f), hP = Mathf.Min(CoatUnit(w.PressedUm(cat)), hT);
             SlitCoat = hP;
-            float halfT = FoilHalf + hT, halfP = FoilHalf + hP;
-            var dryC = Color.Lerp(CoatOf(cat), Color.gray, 0.22f);
-            var pressedC = Color.Lerp(CoatOf(cat), Color.white, 0.03f);
+            float halfFoil = FoilLook.Slit(cat) * .5f;
+            float halfT = halfFoil + hT, halfP = halfFoil + hP;
+            var dryC = FoilLook.Dry(cat);
+            var pressedC = Color.Lerp(FoilLook.Dry(cat), Color.black, .12f);
             string bad = v.ShowDefect ? v.RiskId : null;
             if (bad == "particle_crack") pressedC = Color.Lerp(pressedC, Warn, 0.25f);
-            var foil = FoilOf(cat);
+            var foil = FoilLook.Metal(cat);
 
             // ── 길 ──
             float unwindR = SlitLayout.UnwindR(feed, press, slit, Mathf.Clamp01(rew / 0.2f), halfT);
@@ -208,10 +209,10 @@ namespace BatteryFactory.App
             rsTail = tail;
             rsTravel += moved;
 
-            rsThick.Shape(main, Mathf.Min(tail, headThick), headThick, -SlitLayout.HalfCoat, SlitLayout.HalfCoat, -SlitLayout.HalfWeb, SlitLayout.HalfWeb, hT, hP, rsTravel, 0.045f);
+            rsThick.Shape(main, Mathf.Min(tail, headThick), headThick, -SlitLayout.HalfCoat, SlitLayout.HalfCoat, -SlitLayout.HalfWeb, SlitLayout.HalfWeb, halfFoil, hT, hP, rsTravel, 0.045f);
             rsThick.Paint(dryC, 0.1f, foil);
             float thin0 = Mathf.Max(tail, nipS);
-            rsThin.Shape(main, thin0, Mathf.Max(thin0, headThin), -SlitLayout.HalfCoat, SlitLayout.HalfCoat, -SlitLayout.HalfWeb, SlitLayout.HalfWeb, hP, hP, rsTravel, 0.25f);
+            rsThin.Shape(main, thin0, Mathf.Max(thin0, headThin), -SlitLayout.HalfCoat, SlitLayout.HalfCoat, -SlitLayout.HalfWeb, SlitLayout.HalfWeb, halfFoil, hP, hP, rsTravel, 0.25f);
             rsThin.Paint(pressedC, 0.4f, foil);
 
             // ── 칼 뒤: 앞 띠는 아래 축, 뒤 띠는 위 축으로. 가장자리 자투리는 통으로 ──
@@ -223,14 +224,14 @@ namespace BatteryFactory.App
                 if (scrap)
                 {
                     var r = rsScraps[edge++];
-                    r.Shape(rsScrapPath, 0f, tail > main.Length ? 0f : rsScrapPath.Length * Mathf.Clamp01(slit / 0.7f), z0, z1, new RibbonMesh.Layer { Lo = -FoilHalf, Hi = FoilHalf }, rsTravel, 0.12f);
+                    r.Shape(rsScrapPath, 0f, tail > main.Length ? 0f : rsScrapPath.Length * Mathf.Clamp01(slit / 0.7f), z0, z1, new RibbonMesh.Layer { Lo = -halfFoil, Hi = halfFoil }, rsTravel, 0.12f);
                     r.Paint(foil, 0.75f, 1f);
                     continue;
                 }
                 const float cut = 0.004f;   // 칼이 지나간 틈
                 var p = rsStripPath[lane];
                 float s1 = Mathf.Max(strip0, headStrip);
-                rsStrips[lane].Shape(p, strip0, s1, z0 + cut, z1 - cut, z0 + cut, z1 - cut, hP, hP, rsTravel, 0.25f);
+                rsStrips[lane].Shape(p, strip0, s1, z0 + cut, z1 - cut, z0 + cut, z1 - cut, halfFoil, hP, hP, rsTravel, 0.25f);
                 rsStrips[lane].Paint(pressedC, 0.4f, foil);
                 for (int k = 0; k < 2; k++)
                 {
@@ -273,16 +274,17 @@ namespace BatteryFactory.App
             for (int i = 0; i < 3; i++)
             {
                 var c = i == 0 ? SlitLayout.Unwind : i == 1 ? SlitLayout.RewindUp : SlitLayout.RewindDown;
-                float sign = i == 1 ? 1f : -1f, z = i == 0 ? 0f : SlitLayout.RewindZ(i == 1), len = i == 0 ? SlitLayout.HalfCoat * 2f : 0.542f;
+                float sign = i == 1 ? 1f : -1f, z = i == 0 ? 0f : SlitLayout.RewindZ(i == 1), len = i == 0 ? SlitLayout.HalfWeb * 2f : 0.542f;
                 At(rsShafts[i], c.x, c.y, 0).Rot(0, 0, sign * rsSpin[4 + i]);
                 At(rsCores[i], c.x, c.y, z).Rot(0, 0, sign * rsSpin[4 + i]);
-                float r = (i == 0 ? unwindR - 2f * halfT : rewindR - 2f * halfP) + 0.002f;
+                // 풀림 롤의 옆면은 바깥 호일의 안쪽까지 채운다. 모서리 폭 보정은 화면용 값이다.
+                float r = i == 0 ? unwindR - halfT - halfFoil + .002f : rewindR - 2f * halfP + .002f;
                 bool on = r > SlitLayout.CoreR + 0.006f;
                 rsWound[i].On = rsRings[i].On = on;
                 if (!on) continue;
                 At(rsWound[i], c.x, c.y, z).Rot(0, 0, sign * rsSpin[4 + i]).Paint(i == 0 ? dryC : pressedC, i == 0 ? 0.1f : 0.4f, 0f);
-                At(rsRings[i], c.x, c.y, z).Rot(0, 0, sign * rsSpin[4 + i]).Paint(foil, 0.6f, 1f);
-                rsWound[i].T.localScale = rsRings[i].T.localScale = new Vector3(r, r, len);
+                FoilLook.Face(rsRings[i], new Vector3(c.x,c.y,z), r, len, foil);
+                rsWound[i].T.localScale = new Vector3(r, r, len);
             }
 
             if (tag == "press")

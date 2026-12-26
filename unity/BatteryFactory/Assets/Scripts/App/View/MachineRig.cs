@@ -46,6 +46,7 @@ namespace BatteryFactory.App
                     case "gold": color = Gold; metal = 0f; break;
                 }
                 string name = parent.name + "_" + finish;
+                if (name == "cyf_elback_steel") smooth = .91f;
                 var p = Model(parent, name, metal > 0f ? StageSteel : StagePaint, color, smooth, metal,
                     round ? PrimitiveType.Cylinder : PrimitiveType.Cube, center, size);
                 if (size == Vector3.zero && p.R.transform != p.T) p.Hide();
@@ -67,6 +68,68 @@ namespace BatteryFactory.App
                     Unit(finish, 0, 0, z, radius*2f, radius*2f, length, true);
                 switch (name)
                 {
+                    // 전극 설비. 위치와 크기는 화면용 값이다.
+                    case "elback":
+                    case "eltension":
+                    case "eldraw":
+                    case "elsupport":
+                        float radius = name == "elback" ? .34f : name == "eldraw" ? .15f : name == "eltension" ? .09f : .08f;
+                        Shaft("steel",0,radius,1.53f);
+                        Shaft("iron",1.09f,.065f,.70f);
+                        Shaft("black",-.793f,.034f,.067f);
+                        break;
+                    case "eldie":
+                        Unit("steel",-.072f,.048f,0,.144f,.096f,1.32f);
+                        Unit("iron",-.185f,.25f,0,.31f,.33f,1.32f);
+                        Unit("black",-.417f,.47f,.246f,.36f,.24f,1.94f);
+                        if (WorkModels.Find("cyf_eldie_steel") == null)
+                            Slide(SteelBright,new Vector3(-.49f,.68f,.36f),new Vector3(.10f,.21f,.10f));
+                        break;
+                    case "elrail":
+                        Unit("black",0,.79f,1.34f,.82f,1.24f,.18f);
+                        Unit("steel",0,.79f,1.213f,.24f,1.19f,.079f);
+                        Unit("iron",0,1.34f,1.14f,.40f,.12f,.22f);
+                        break;
+                    case "eldose":
+                        Unit("iron",0,-.043f,.39f,.51f,.086f,1.09f);
+                        Unit("black",0,-.23f,.24f,.27f,.32f,.62f);
+                        Unit("steel",.22f,-.27f,0,.39f,.105f,.105f);
+                        Detail("blue");
+                        if (WorkModels.Find("cyf_eldose_steel") == null)
+                            Slide(SteelBright,new Vector3(0,.492f,0),new Vector3(.42f,.05f,.42f));
+                        break;
+                    case "eloven":
+                        Unit("panel",0,0,.96f,2.1f,1.95f,.245f);
+                        Unit("white",0,.913f,0,2.18f,.207f,1.77f);
+                        Unit("iron",0,-.869f,0,2.12f,.76f,1.77f);
+                        Detail("black"); Detail("steel");
+                        if (WorkModels.Find("cyf_eloven_white") == null)
+                        {
+                            for (int i = -1; i <= 1; i++)
+                            {
+                                Slide(ShaftSteel,new Vector3(.70f*i,.705f,0),new Vector3(.48f,.26f,1.5f));
+                                Slide(ShaftSteel,new Vector3(.70f*i,-.38f,0),new Vector3(.48f,.31f,1.5f));
+                                Slide(SteelBright,new Vector3(.70f*i,1.12f,.24f),new Vector3(.25f,.26f,.25f));
+                            }
+                            Slide(ShaftSteel,new Vector3(0,1.32f,.24f),new Vector3(1.82f,.18f,.18f));
+                        }
+                        break;
+                    case "elgauge":
+                        Unit("iron",0,1.047f,1,.214f,2.10f,.21f);
+                        Unit("steel",0,2.02f,.085f,.142f,.115f,1.92f);
+                        Unit("black",0,.62f,.085f,.142f,.115f,1.92f);
+                        break;
+                    case "elprobe":
+                        Unit("black",0,0,0,.23f,.161f,.212f);
+                        Unit("iron",0,-.126f,0,.127f,.13f,.135f);
+                        Unit("steel",0,-.19f,0,.114f,.08f,.114f);
+                        Detail("blue"); break;
+                    case "elpanel":
+                        Unit("white",0,0,0,.57f,.71f,.158f);
+                        Unit("iron",0,0,.28f,.088f,.12f,.74f);
+                        Unit("black",0,.069f,-.083f,.499f,.482f,.042f);
+                        Unit("blue",0,.069f,-.109f,.4f,.31f,.013f);
+                        Detail("panel"); Detail("red"); break;
                     case "ram":
                         Unit("iron", 0,.21f,.76f,.31f,.19f,1.36f);
                         Unit("black", 0,.046f,0,.31f,.092f,.31f);

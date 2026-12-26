@@ -148,7 +148,7 @@ namespace BatteryFactory.App
         void DrawCoating(Painter2D p, Rect r)
         {
             float foilY = r.yMax - 22;
-            Fill(p, new Rect(r.x, foilY, r.width, 8), Foil);
+            Fill(p, new Rect(r.x, foilY, r.width, 3), Foil);
             float thick = Mathf.Lerp(14f, r.height - 44f, Params.Thickness);
             float width = StageTag == "unwind" ? 0f : StageTag == "die" ? r.width * T : r.width;
             var layer = new Rect(r.x, foilY - thick, width, thick);
@@ -179,7 +179,7 @@ namespace BatteryFactory.App
             float pressed = StageTag == "press" ? T : StageTag == "feed" ? 0f : 1f;
             float squeeze = Mathf.Lerp(1f, Mathf.Lerp(0.55f, 0.85f, Params.Gap), pressed);
             float foilY = r.yMax - 18;
-            Fill(p, new Rect(r.x, foilY, r.width, 6), Foil);
+            Fill(p, new Rect(r.x, foilY, r.width, 3), Foil);
             int cols = 12, rows = 5;
             float cw = (r.width - 20) / cols;
             float rh = (r.height - 50) / rows * squeeze;
