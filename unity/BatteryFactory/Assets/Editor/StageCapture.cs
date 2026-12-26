@@ -52,7 +52,7 @@ public static class StageCapture
     /// <summary>
     /// 원통형 장면을 단계마다 찍는다 (docs/design/14_cylindrical.md). 이름표 자리는 같은 이름의 .txt에 남긴다.
     /// 명령줄: -executeMethod StageCapture.RunCylinder -shotDir &lt;폴더&gt; [-shotSize 21700,4680] [-shotStep cyl_wind,cyl_bead] [-shotT 0.15,0.6,1]
-    /// 단계 이름 대신 finished(완성품)와 line(공장 라인)도 쓸 수 있다.
+    /// 단계 이름 대신 finished(완성품), line(공장 라인), machine(조립·활성화 설비를 한 대씩)도 쓸 수 있다.
     /// </summary>
     public static void RunCylinder()
     {
@@ -109,6 +109,7 @@ public static class StageCapture
                 }
             UnityEngine.Object.DestroyImmediate(go);
             if (Want("line")) { Line(method, Path.Combine(dir, size + "_99_line.png")); count++; }
+            if (Want("machine")) count += Machines(method, dir, size);
         }
         Debug.Log($"원통형 촬영 완료: {count}장 → {dir}");
     }
@@ -161,6 +162,48 @@ public static class StageCapture
         UnityEngine.Object.DestroyImmediate(cg);
         UnityEngine.Object.DestroyImmediate(go);
         rt.Release();
+    }
+
+    /// <summary>원통형 조립·활성화 설비를 공정 확대 시점으로 한 대씩 찍는다: 평소 모습과 작업 중(덮개가 투명해진 모습).</summary>
+    static int Machines(string method, string dir, string size)
+    {
+        var go = new GameObject("line");
+        var line = go.AddComponent<FactoryLine>();
+        line.Build(method);
+        line.ApplyVisuals(id => VisualParams.Current(id));
+        var cg = new GameObject("cam");
+        var cam = cg.AddComponent<Camera>();
+        cam.orthographic = true;
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.17f, 0.20f, 0.25f);
+        cam.farClipPlane = 200f;
+        cam.transform.rotation = Quaternion.Euler(CameraController.Pitch, 45f, 0);
+        var rt = new RenderTexture(960, 600, 24) { antiAliasing = 4 };
+        cam.targetTexture = rt;
+        int count = 0;
+        for (int i = 0; i < line.Nodes.Count; i++)
+        {
+            var n = line.Nodes[i];
+            if (n.StepId.StartsWith("cathode") || n.StepId.StartsWith("anode")) continue;
+            var box = n.LocalBox;
+            cam.orthographicSize = CameraController.SizeForRadius(Mathf.Max(1.2f, box.extents.magnitude), 1.6f, 0f);
+            cam.transform.position = n.transform.TransformPoint(box.center) - cam.transform.forward * 60f;
+            foreach (bool open in new[] { false, true })
+            {
+                line.SetPassing(open ? n.StepId : null, open ? 0.6f : 0f);
+                var animator = line.AnimatorOf(n.StepId);
+                if (open && animator != null) animator.Advance(0.5f);
+                cam.Render();
+                cam.Render();
+                Write(rt, Path.Combine(dir, $"{size}_98_{i:00}_{n.StepId}_{(open ? "work" : "idle")}.png"));
+                count++;
+            }
+        }
+        cam.targetTexture = null;
+        UnityEngine.Object.DestroyImmediate(cg);
+        UnityEngine.Object.DestroyImmediate(go);
+        rt.Release();
+        return count;
     }
 
     static void Capture(string dir, System.Collections.Generic.List<string> chain)

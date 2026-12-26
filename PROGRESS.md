@@ -183,7 +183,7 @@
   - 화면용 결정: 건조로 뒤 선반의 대기 셀은 42% 크기, 크림핑은 여러 번 누르는 것을 한 번으로 줄임. 건조로 안쪽과 주액 진공 방은 대표 구성 (확인 필요)
 
 ## 다음 할 일
-- **원통형 그래픽 개선**: 1~3묶음 끝. 사용자가 3묶음 전후 그림을 보고 진행을 정하면 → `powershell -ExecutionPolicy Bypass -File tools/run_codex_cylinder.ps1 -Batch 4` (공장 라인 설비) → 전체 테스트·실행 파일·60 fps 확인. 코덱스가 중간에 끊기면 `codex exec resume <세션 번호>`로 이어감
+- **원통형 그래픽 개선**: 1~3묶음 끝, 사용자가 4묶음 진행 결정(2026-12-26) → `powershell -ExecutionPolicy Bypass -File tools/run_codex_cylinder.ps1 -Batch 4` (공장 라인 설비) → 전체 테스트·실행 파일·60 fps 확인. 코덱스가 중간에 끊기면 `codex exec resume <세션 번호>`로 이어감
 - **원통형 사용자 확인** (AT-18·19): 아래 "PC에서 확인할 것" 참고. 고칠 점이 있으면 장면별로 수정
 - **화면 품질 시범 판단** (`docs/design/13_visual_pilot.md` 13.9): 슬리팅·롤프레스 장면 구현 완료. 그림 4장(`docs/screenshots/31_visual_pilot.png`)을 보고 다른 공정으로 넓힘 / 일부만 / 중단을 정하면 이어서 설계
 - **갤럭시탭 앱**: 태블릿에 설치해 확인 (켜지는지, 조건·결과가 나오는지(JSON 코드 제거 문제), 터치 감각, 글자 크기, S펜, 프레임, 저장 유지)
@@ -236,7 +236,7 @@
 - 6번 clone 주소: https://github.com/shingmldbs8-png/battery-factory-sim.git
 
 ## 다음 세션 시작 명령
-- 원통형 그래픽: "15_cylinder_realism 4묶음 시작해줘"
+- 원통형 그래픽: "15_cylinder_realism 4묶음 결과 확인하고 이어서 진행해줘"
 - 클라우드: "prompts/03_content.md 진행해줘"
 - 각형: `docs/design/06_formats.md` 승인 후 구현 시작 ("06_formats 설계 승인, 구현 진행해줘"). PC에서 하려면 Python 3.12 + numpy 환경 필요
 - 집 PC에서 PyBaMM 실행: `uv run --no-project --python 3.15 --with-requirements sim/requirements.txt python -m ...` (2026-12-15 확인, 사용 통계는 `PYBAMM_DISABLE_TELEMETRY=true`)
