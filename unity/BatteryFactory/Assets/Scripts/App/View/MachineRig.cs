@@ -42,6 +42,7 @@ namespace BatteryFactory.App
                     case "white": color = Enamel; smooth = .4f; metal = 0f; break;
                     case "red": color = new Color(1f,.08f,.03f); metal = 0f; break;
                     case "blue": color = ToolBlue; metal = 0f; break;
+                    case "copper": color = Copper; break;
                     case "gold": color = Gold; metal = 0f; break;
                 }
                 string name = parent.name + "_" + finish;
@@ -66,6 +67,84 @@ namespace BatteryFactory.App
                     Unit(finish, 0, 0, z, radius*2f, radius*2f, length, true);
                 switch (name)
                 {
+                    case "ram":
+                        Unit("iron", 0,.21f,.76f,.31f,.19f,1.36f);
+                        Unit("black", 0,.046f,0,.31f,.092f,.31f);
+                        Unit("steel", 0,.24f,0,.23f,.41f,.23f);
+                        Detail("blue"); break;
+                    case "socket":
+                        Unit("black", 0,.147f,0,.216f,.096f,.198f);
+                        Unit("steel", 0,.06f,0,.135f,.12f,.135f); break;
+                    case "pressbed":
+                        Unit("black", 0,-.205f,.04f,2.63f,.36f,1.48f);
+                        Unit("iron", 0,2.49f,.07f,2.37f,.139f,.44f);
+                        Detail("steel");
+                        if (WorkModels.Find("cyf_pressbed_steel") == null)
+                            for (int i = -1; i <= 1; i += 2)
+                                for (int j = -1; j <= 1; j += 2)
+                                    Slide(SteelBright, new Vector3(i*1.04f,1.20f,.05f+j*.56f),new Vector3(.128f,2.8f,.128f));
+                        break;
+                    case "platen":
+                        Unit("iron", 0,.06f,.106f,2.29f,.12f,.406f);
+                        Detail("steel"); Detail("black"); break;
+                    case "shoe":
+                        Unit("black", .049f,0,0,.098f,.407f,.163f);
+                        Unit("iron", .196f,0,0,.206f,.279f,.219f);
+                        Detail("steel"); break;
+                    case "bus":
+                        Unit("black", 0,.105f,.76f,.31f,.19f,1.36f);
+                        Unit("steel", 0,.18f,0,.25f,.18f,.25f);
+                        Unit("copper", 0,.06f,0,.17f,.12f,.17f); break;
+                    case "oven":
+                        Unit("panel", 0,1,1.24f,2.15f,2.4f,.29f);
+                        Unit("white", 0,2.19f,.23f,2.48f,.185f,1.84f);
+                        Unit("steel", 0,-.049f,.12f,2.04f,.078f,1.37f);
+                        Detail("black"); Detail("iron");
+                        if (WorkModels.Find("cyf_oven_white") == null)
+                            for (int i = -1; i <= 1; i += 2)
+                                Slide(Enamel,new Vector3(i*1.12f,1.03f,.24f),new Vector3(.21f,2.4f,1.8f));
+                        break;
+                    case "door":
+                        Unit("white", 1.09f,0,0,2.18f,2.18f,.17f);
+                        Unit("iron", 1.09f,0,0,1.22f,1.22f,.25f,true);
+                        Detail("black"); Detail("steel"); break;
+                    case "heater":
+                        Unit("black", 0,0,.014f,.432f,1.42f,.098f);
+                        Unit("red", 0,0,-.071f,.284f,1.16f,.024f);
+                        Detail("steel"); break;
+                    case "pump":
+                        Unit("black", 0,0,.98f,.25f,.459f,.92f);
+                        Unit("iron", 0,0,.508f,.24f,.38f,.068f);
+                        Unit("steel", 0,0,.409f,.19f,.476f,.19f);
+                        Detail("blue"); break;
+                    case "manifold":
+                        Unit("iron", 0,0,0,2.92f,.131f,.186f);
+                        Detail("steel"); Detail("black"); break;
+                    case "hood":
+                        Unit("iron", 0,0,-.55f,3.09f,.062f,.075f);
+                        Unit("black", 0,-1.809f,-.55f,3.07f,.035f,.067f);
+                        Detail("steel"); break;
+                    case "stand":
+                        Unit("black", 0,-.083f,0,.91f,.079f,.145f);
+                        Unit("iron", 0,-.185f,0,.27f,.27f,.132f);
+                        Unit("steel", 0,-.332f,0,.36f,.102f,.206f); break;
+                    case "supply":
+                        Shaft("blue",0,.343f,.685f); Shaft("steel",0,.086f,.811f);
+                        Shaft("iron",-.35f,.159f,.039f); Detail("black"); break;
+                    case "shear":
+                        Unit("black", 0,0,0,.139f,.183f,.815f);
+                        Unit("steel", .088f,0,0,.054f,.028f,.742f); Detail("iron"); break;
+                    case "tower":
+                        Unit("iron", 0,1.602f,0,.18f,3.974f,.194f);
+                        Unit("steel", 0,-.332f,0,.326f,.107f,.357f); Detail("black"); break;
+                    case "header":
+                        Unit("panel", 0,0,0,6.49f,1.30f,.118f);
+                        Detail("iron"); Detail("steel"); break;
+                    case "gate":
+                        Unit("black", 0,-.197f,0,1.58f,.371f,.81f);
+                        Unit("white", -.62f,.77f,0,.245f,1.70f,.71f);
+                        Unit("iron", .62f,.77f,0,.245f,1.70f,.71f);
+                        Detail("steel"); break;
                     case "station":
                         Unit("panel", 0, 1.21f, 1.49f, 6.5f, 3.22f, .12f);
                         Unit("white", 0, -.68f, -.36f, 6.5f, .5f, 3.7f);

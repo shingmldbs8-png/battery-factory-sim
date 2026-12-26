@@ -13,7 +13,7 @@ OUT = ROOT / "unity/BatteryFactory/Assets/Resources/Models/cylinder_frames.fbx"
 PREVIEW = ROOT / ".codex_check/preview"
 parts = {}
 models = {}
-colors = {"panel": (.35, .39, .44), "steel": (.78, .80, .83), "iron": (.46, .51, .56), "red": (1, .08, .03),
+colors = {"copper": (.82,.46,.23), "panel": (.35, .39, .44), "steel": (.78, .80, .83), "iron": (.46, .51, .56), "red": (1, .08, .03),
           "black": (.10, .11, .12), "white": (.86, .87, .88), "blue": (.10, .62, 1.0),
           "gold": (.96, .68, .12), "film": (.74, .76, .79), "graphite": (.25, .25, .27), "edge": (.32, .34, .37), "foil": (.62, .34, .18)}
 
@@ -444,6 +444,382 @@ def transfer_parts():
         bolt("dieguide_steel", x, 0, -.206, .014)
 
 
+def seal_parts():
+    # 화면용 값. 공통 구동부의 원점은 막대가 나오는 면, 누름쇠의 원점은 아래 면이다.
+    box("ram_iron", (0, .21, .76), (.31, .19, 1.36), .019)
+    box("ram_black", (0, .21, 1.36), (.52, .43, .14), .016)
+    bar("ram_steel", (0, .24, 0), .123, .39, 1, 40)
+    for y in (.046, .44):
+        box("ram_black", (0, y, 0), (.31, .092, .31), .014)
+        for x in (-.103, .103):
+            bolt("ram_steel", x, y, -.156)
+        bar("ram_iron", (.18, y, .045), .026, .09, 0, 12)
+    for x in (-.106, .106):
+        bar("ram_iron", (x, .24, -.104), .013, .36, 1, 12)
+    for i in range(2):
+        bar("ram_black", (.22, .046+i*.394, .73), .014, 1.37, 2, 12)
+    box("ram_blue", (0, .049, -.16), (.074, .016, .014))
+    turn("socket_steel", (0, 0, 0), [(0, .066), (.006, .074), (.042, .074), (.049, .085),
+         (.089, .085), (.098, .073), (.125, .073)], 32, 1)
+    box("socket_black", (0, .147, 0), (.216, .096, .198), .012)
+    for x in (-.07, .07):
+        bolt("socket_steel", x, .147, -.10)
+    # 4개 기둥과 위판의 안내 통. 가운데 앞은 열어 둔다.
+    for x in (-1.04, 1.04):
+        for z in (-.51, .61):
+            bar("pressbed_steel", (x, 1.20, z), .064, 2.8, 1, 32)
+            for y in (-.033, 2.578):
+                bar("pressbed_black", (x, y, z), .119, .102, 1)
+                bar("pressbed_iron", (x, y+.059, z), .095, .027, 1)
+            bar("platen_steel", (x, .084, z), .106, .214, 1)
+            bar("platen_black", (x, .174, z), .115, .035, 1)
+        box("platen_iron", (x, .06, .05), (.284, .12, 1.39), .017)
+        box("pressbed_iron", (x, 2.49, .05), (.34, .139, 1.45), .017)
+        for dx in (-.078, .078):
+            bolt("platen_steel", x+dx, .058, -.65, .023)
+    box("platen_iron", (0, .06, .106), (2.02, .12, .406), .014)
+    box("platen_black", (0, .062, -.10), (1.68, .089, .037))
+    box("pressbed_iron", (0, 2.49, .07), (2.22, .139, .44), .02)
+    box("pressbed_black", (0, -.205, .04), (2.63, .36, 1.48), .034)
+    box("pressbed_iron", (0, -.06, .04), (2.69, .10, 1.53), .022)
+    for i in range(-3, 4):
+        bolt("platen_steel", i*.25, .062, -.12)
+        bolt("pressbed_steel", i*.37, -.18, -.705, .024)
+    # 왼쪽은 같은 받침을 반 바퀴 돌려 쓴다. 접촉면은 x=0이다.
+    box("shoe_black", (.049, 0, 0), (.098, .407, .163), .012)
+    box("shoe_iron", (.196, 0, 0), (.206, .279, .219), .014)
+    for y in (-.091, .091):
+        for x in (.144, .248):
+            bolt("shoe_steel", x, y, -.111)
+            bolt("shoe_steel", x, y, .111)
+    # 두 전극의 전선 연결부
+    box("bus_black", (0, .105, .76), (.31, .19, 1.36), .018)
+    bar("bus_steel", (0, .18, 0), .13, .18, 1)
+    turn("bus_copper", (0, 0, 0), [(0, .078), (.016, .085), (.064, .085),
+         (.069, .11), (.12, .11)], 32, 1)
+    for x in (-.1, .1):
+        bolt("bus_steel", x, .10, .074)
+    # 대표 구성. 건조로 안쪽과 단열 문, 둥근 창, 선반
+    for side in (-1, 1):
+        x = side*1.12
+        box("oven_white", (x, 1.03, .24), (.209, 2.4, 1.8), .033)
+        box("oven_iron", (x, 1.03, -.664), (.164, 2.33, .046), .013)
+        box("oven_black", (side*1.01, 1.03, .26), (.052, 2.23, 1.65))
+        for j in range(7):
+            bolt("oven_steel", x, .06+j*.318, -.694, .024)
+        for y in (.21, 1.79):
+            bar("oven_steel", (x, y, -.758), .067, .309, 1)
+            box("oven_black", (x, y, -.724), (.129, .11, .144))
+    for y in (-.125, 2.19):
+        box("oven_white", (0, y, .23), (2.48, .185, 1.84), .025)
+    box("oven_panel", (0, 1, 1.24), (2.15, 2.4, .29))
+    for y in (-.049, 1.99):
+        box("oven_steel", (0, y, .12), (2.04, .078, 1.37))
+        box("oven_black", (0, y, -.571), (1.95, .061, .043))
+        for i in range(-5, 6):
+            box("oven_iron", (i*.171, y, -.595), (.114, .038, .012))
+    for x in (-.73,.73):
+        box("oven_iron", (x,-.29,.16), (.24,.21,1.39))
+    # 문 가운데 둥근 구멍
+    bm = mesh("door_white")
+    rings = []
+    for z, radial in ((-.086, False), (.086, False), (.086, True), (-.086, True)):
+        ring = []
+        for i in range(56):
+            a = (i+.5)*math.tau/56
+            x, y = math.cos(a), math.sin(a)
+            f = .49 if radial else 1.09/max(abs(x), abs(y))
+            ring.append(bm.verts.new(xyz((1.09+x*f, y*f, z))))
+        rings.append(ring)
+    for j in range(4):
+        for i in range(56):
+            bm.faces.new((rings[j-1][i-1], rings[j][i-1], rings[j][i], rings[j-1][i]))
+    for sign in (-1,1):
+        turn("door_iron", (1.09,0,0), [(sign*z,r) for z,r in ((.075,.61),(.114,.61),(.129,.596),
+             (.129,.49),(.11,.463),(.01,.463),(.01,.51))], 56, caps=False)
+        for i in range(12):
+            a = math.tau*i/12
+            bolt("door_steel",1.09+.552*math.sin(a),.552*math.cos(a),sign*.135,.024)
+    for y in (-.79,.79):
+        box("door_black", (.06,y,0), (.18,.13,.212))
+    # 열선은 판 위의 한 줄로 잇는다.
+    box("heater_black", (0, 0, .014), (.432, 1.42, .098), .02)
+    for x in (-.19,.19):
+        box("heater_steel", (x, 0, -.044), (.034, 1.39, .03))
+        for y in (-.647,.647):
+            bolt("heater_steel", x, y, -.062, .013)
+    for i in range(10):
+        y = -.585+.13*i
+        bar("heater_red", (0,y,-.071), .017, .303, 0, 12)
+        if i < 9:
+            bar("heater_red", ((-1)**i*.143,y+.065,-.071), .017, .137, 1, 12)
+    # 대표 구성. 3개의 정량 펌프와 노즐, 진공 방의 위 틀
+    box("pump_black", (0, 0, .98), (.25, .459, .92), .025)
+    box("pump_iron", (0, 0, .508), (.24, .38, .068))
+    bar("pump_steel", (0,0,.409), .094, .476, 1)
+    for y in (-.19,.19):
+        bar("pump_black", (0,y,.409), .116, .064, 1)
+    box("pump_blue", (0,.144,.31), (.086,.024,.025))
+    for i in range(5):
+        box("pump_iron", (-.021,.081-i*.036,.312), (.069 if i%2 else .093,.009,.012))
+    box("manifold_iron", (0, 0, 0), (2.92,.131,.186), .014)
+    for i in range(-5,6):
+        bolt("manifold_steel", i*.268,0,-.096,.019)
+    box("manifold_black", (0,0,.099), (2.94,.078,.047))
+    for x in (-1.51,1.51):
+        box("hood_iron", (x, -.91, .02), (.074,1.82,1.16))
+        box("hood_black", (x, -.905, -.572), (.087,1.83,.046))
+        for i in range(5):
+            bolt("hood_steel", x,-.12-i*.392,-.598)
+    for z in (-.55,.59):
+        box("hood_iron", (0,0,z), (3.09,.062,.075))
+        box("hood_black", (0,-1.809,z), (3.07,.035,.067))
+    # 이송대와 튜브 공급 롤
+    for x in (-.34,.34):
+        box("stand_iron", (x,-.185,0), (.096,.27,.132))
+        box("stand_steel", (x,-.332,0), (.19,.102,.206))
+        bolt("stand_steel", x,-.164,-.068)
+    box("stand_black", (0,-.083,0), (.91,.079,.145))
+    bar("supply_blue", (0,0,0), .343, .685, n=56)
+    bar("supply_steel", (0,0,0), .086,.811)
+    bar("supply_iron", (0,0,-.35), .159,.039,n=36)
+    for i in range(6):
+        a = i*math.tau/6
+        bolt("supply_black", .123*math.cos(a),.123*math.sin(a),-.373)
+    box("shear_black", (0,0,0), (.139,.183,.815))
+    box("shear_steel", (.088,0,0), (.054,.028,.742))
+    for y in (-.051,.051):
+        bolt("shear_iron",0,y,-.411,.019)
+    # 긴 안내 기둥
+    box("tower_iron", (0,1.602,0), (.18,3.974,.194), .013)
+    box("tower_black", (0,1.602,-.10), (.051,3.91,.021))
+    box("tower_steel", (0,-.332,0), (.326,.107,.357))
+    for i in range(8):
+        bolt("tower_steel",0,.02+i*.47,-.111)
+    # 위쪽 뒤판
+    box("header_panel", (0,0,0), (6.49,1.30,.118), .017)
+    for x in (-2.57,-1.31,0,1.31,2.57):
+        box("header_iron", (x,0,-.091), (.125,1.29,.095))
+        for y in (-.53,0,.53):
+            bolt("header_steel", x,y,-.143)
+    # 열을 주는 통로
+    for x in (-.62,.62):
+        box("gate_white", (x,.77,0), (.245,1.70,.71), .028)
+        box("gate_iron", (x,.77,-.362), (.192,1.61,.042))
+        for y in (.048,1.46):
+            bolt("gate_steel",x,y,-.387,.028)
+        for j in range(6):
+            box("gate_black", (x,.60+j*.069,-.388), (.113,.025,.016))
+    box("gate_black", (0,-.197,0), (1.58,.371,.81), .024)
+
+
+SEAL_STAGES = ("insert", "bottom", "terminal", "dry", "fill", "vacuum", "cap", "crimp", "sleeve", "plug", "out")
+
+
+def preview_seal(kind, place):
+    # 화면용 값. 캔과 도구가 맞닿는 높이와 절단 방향을 무대와 맞춘다.
+    wide = kind not in ("bottom", "cap", "sleeve", "vacuum")
+    r = .43125 if wide else .225
+    h = 1.5 if kind in ("dry", "fill", "sleeve", "plug", "out") else 1.59
+    cut = kind not in ("plug", "sleeve", "out")
+    back = 1.22 if kind == "insert" else 0
+    floor = -.98 if kind == "terminal" else -.30 if kind == "out" else 0
+    place("station", (1.04 if kind == "out" else 0, floor, back))
+    if kind in ("insert", "sleeve", "bottom", "terminal"):
+        place("header", (0,3.46+floor,1.49+back))
+    def shell(x,y,z,r,high,mat,open_front=True,inner=.9):
+        bm = mesh("sample_"+mat)
+        last = None
+        gap = math.radians(58 if open_front else 0)
+        for i in range(49):
+            a = gap + (math.tau-gap*2)*i/48
+            row = [bm.verts.new(xyz((x+rr*math.sin(a),y+dy,z-rr*math.cos(a))))
+                   for rr,dy in ((r,0),(r,high),(inner*r,high),(inner*r,0))]
+            if last:
+                for j in range(4):
+                    bm.faces.new((last[j-1],last[j],row[j],row[j-1]))
+            else:
+                bm.faces.new(row)
+            last = row
+        bm.faces.new(last)
+    def cell(x,y,z,full=True):
+        shell(x,y,z,r,h,"steel",cut and full,.944)
+        if not full:
+            return
+        if cut:
+            lift = .48 if kind=="insert" else 0
+            for j in range(12):
+                shell(x,y+.043+lift,z,r*(.91-j*.065),1.31,"film" if j%2 else "edge",True,.932)
+            if kind == "fill":
+                shell(x,y+.03,z,r*.929,.57,"blue",True,.04)
+        if kind in ("dry","cap","crimp","fill","plug","out"):
+            shell(x,y+1.39+(.37 if kind=="cap" else 0),z,r*.90,.052,"steel",cut,.115)
+    def shaft(x,y0,y1,z=0,rad=.048,mat="steel"):
+        bar("sample_"+mat,(x,(y0+y1)/2,z),rad,abs(y1-y0),1)
+    def press(y,at):
+        place("ram",(0,y,0))
+        place("socket",(0,at,0))
+        shaft(0,at+.17,y)
+    def grips(y):
+        for s in (-1,1):
+            place("shoe",(s*r,y,0),ry=0 if s>0 else math.pi)
+            bar("sample_steel",(s*(r+.29+1.15)/2,y,0),.047,1.15-r-.29,0)
+            box("sample_black",(s*1.22,y,.66),(.23,.29,1.55))
+    if kind != "out":
+        cell(0,0,0)
+    if kind == "insert":
+        track = 2*r+.17
+        shaft(0,-.34,0,track,track+r+.09,"iron")
+        shaft(0,0,.24,track,track-r-.026,"black")
+        for i in range(1,6):
+            a = math.pi*i/3
+            x,z = track*math.sin(a),track*(1-math.cos(a))
+            cell(x,0,z,False)
+            shaft(x,.002,.036,z,r+.055,"black")
+        shell(0,.122,0,r+.055,.12,"iron",True,.89)
+        shell(0,h,0,r+.05,.107,"steel",True,.91)
+        shaft(0,1.84,1.905,0,r*.68)
+        press(3.46,1.905)
+        for s in (-1,1):
+            place("tower",(s*1.77,0,1.43))
+        place("beam",(0,3.49,1.43))
+        return (-.24,1.515,0),8,8,6.103
+    if kind in ("bottom","terminal"):
+        grips(.68)
+        if wide:
+            shaft(0,-.019,.04,0,.15)
+            place("socket",(0,-.123,0),rz=math.pi)
+            shaft(0,-.123,-.019,0,.068,"copper")
+            place("ram",(0,-.79,0),rz=math.pi)
+            shaft(0,-.79,-.297)
+            return (0,.54,0),-12,-17,4.64
+        place("bus",(0,0,0),rz=math.pi)
+        press(3.65,1.74)
+        shaft(0,.015,1.74,0,.03,"copper")
+        for y in (-.07,1.884):
+            box("sample_black",(-.98,y,.20),(.217,.161,.194))
+            bar("sample_black",(-.511,y,0),.039,.91,0)
+            bar("sample_black",(-.96,y,.107),.039,.227)
+        place("tower",(-.98,0,.31))
+        return (0,.85,0),-10,6,4.58
+    if kind=="dry":
+        place("oven",(0,-.028,0))
+        place("door",(-1.12,1,-.755),ry=math.radians(120))
+        for s in (-1,1):
+            place("heater",(s*.706,.851,1.036))
+        return (-.23,.94,0),-11,9,5.58
+    if kind in ("fill","vacuum"):
+        place("deck",(0,-.038,0))
+        place("hood",(0,1.84,0))
+        y = 2.02 if wide else 2.32
+        place("manifold",(0,y,0))
+        for s in (-1,1):
+            place("mast",(s*1.68,0,.21))
+            shaft(s*1.68,1.57,2.5,.21)
+            shaft(s*1.6,1.84,2.48,.48,.029)
+            box("sample_iron",(s*1.57,1.84,.48),(.21,.092,.234))
+            box("sample_black",(s*1.68,2.52,.738),(.244,.19,1.4))
+            box("sample_black",(s*1.55,y,.067),(.37,.179,.39))
+        for x in (-2*r-.11,0,2*r+.11):
+            if x:
+                cell(x,0,0)
+            place("pump",(x,2.29,0))
+            place("socket",(x,y-.25,0))
+            shaft(x,1.43 if wide else 1.88,y-.25,0,.028)
+            shaft(x,-.038,0,0,r+.039,"iron")
+            bar("sample_film",(x,2.09,.21),.026,.40)
+            shaft(x,2.09,y-.13,.027,.026,"film")
+        return (0,1.097,0),-7,9,5.34
+    if kind in ("crimp","cap"):
+        place("pressbed",(0,-.028,0))
+        shaft(0,-.038,0,0,r+.039,"iron")
+        grips(.641)
+        place("ram",(0,2.52,0))
+        if kind=="crimp":
+            shell(0,1.52,0,r+.08,.18,"iron",True,.666)
+            place("platen",(0,1.7,0))
+            shaft(0,1.8,2.52,0,.097)
+        else:
+            shaft(0,1.812,1.874,0,.096)
+            place("socket",(0,1.874,0))
+            shaft(0,1.99,2.52)
+            tip = Vector((0,1.812,.09))
+            axis = Vector((-.68,-.18,-.71)).normalized()
+            guide = tip+axis*1.04
+            for group,offset in (("socket",.38), ("samplepin",0)):
+                if group == "samplepin":
+                    bar("samplepin_copper",(0,.19,0),.014,.38,1)
+                    bar("samplepin_steel",(0,.8,0),.031,.48,1)
+                    finish("samplepin_copper")
+                    finish("samplepin_steel")
+                before = set(bpy.context.scene.objects)
+                place(group,tuple(tip+axis*offset))
+                for ob in set(bpy.context.scene.objects)-before:
+                    ob.rotation_euler = Vector((0,0,1)).rotation_difference(Vector(xyz(axis))).to_euler()
+            box("sample_black",guide,(.18,.173,.18))
+            box("sample_iron",(guide.x,guide.y,(1.43+guide.z)/2),(.125,.11,1.43-guide.z))
+        return (0,1,0),-13,8,4.68+.58*r
+    if kind=="sleeve":
+        place("gate")
+        for s in (-1,1):
+            place("heater",(s*.496,.759,0),ry=s*math.pi/2)
+            place("tower",(s*.871,0,.529))
+            x = s*(r+.116)
+            box("sample_iron",(s*.873,1.53,.014),(.217,.143,1.16))
+            box("sample_black",(x,1.53,-.25),(.065,.067,.56))
+            bar("sample_steel",((s*.87+x)/2,1.53,-.49),.027,.87-abs(x),0)
+            place("clamp",(x+s*.027,1.53,0),rz=s*math.pi/2)
+        place("supply",(-1.56,2.24,0))
+        bar("sample_steel",(-1.56,2.24,.91),.072,1.08)
+        place("shear",(.419,3.137,0),rz=math.pi)
+        bar("sample_steel",(.61,3.137,0),.031,.42,0)
+        box("sample_iron",(.866,3.137,.231),(.176,.184,.66))
+        box("sample_blue",(-.589,3.223,0),(1.078,.014,.68))
+        box("sample_blue",(-1.217,2.687,0),(.014,.894,.68))
+        bar("sample_steel",(-1.128,3.134,0),.083,.742)
+        bar("sample_steel",(-1.128,3.134,.88),.035,1.1)
+        bar("sample_steel",(-.05,3.173,0),.045,.75)
+        bar("sample_steel",(-.05,3.173,.88),.023,1.1)
+        box("sample_blue",(0,3.165,0),(.014,.086,.68))
+        shell(0,.10,0,r+.022,1.5,"blue",False,.974)
+        return (-.30,1.60,0),-3,0,6.39
+    if kind=="plug":
+        place("deck")
+        place("optic",(-.57,1.86,.05))
+        box("sample_iron",(-.57,2.16,.795),(.188,.114,1.29))
+        box("sample_black",(-.285,2.16,1.31),(.77,.16,.233))
+        ribbon("sample_red",[(-.57,1.86,-.6),(.05,1.47,-.6)],.009,.009)
+        press(2.29,1.89)
+        shaft(0,1.71,1.89,0,.027)
+        shaft(0,1.43,1.47,0,.066,"copper")
+        return (0,.98,0),-22,33,4.36
+    cell(1.536,.038,-.11)
+    bm = mesh("sample_iron")
+    for i in range(33):
+        u = i/32
+        x,y,z = u*2.56,-.24*max(0,4*u-3),.184*math.sin(u*math.tau)
+        ang = math.atan(.184*math.tau*math.cos(u*math.tau)/2.56)
+        row = []
+        for side in (-1,1):
+            dx,dz = -math.sin(ang)*side*.54,math.cos(ang)*side*.54
+            for dy in (-.08,0) if side < 0 else (0,-.08):
+                row.append(bm.verts.new(xyz((x+dx,y+dy,z+dz))))
+            if i%4==0:
+                box("sample_black",(x+dx,y+.052,z+dz),(.044,.18,.044))
+            bar("sample_steel",(x+dx,y+.142,z+dz),.019,.142,0)
+        if i:
+            for j in range(4):
+                bm.faces.new((prev[j-1],prev[j],row[j],row[j-1]))
+        prev = row
+        if i%8==0:
+            place("stand",(x,-.30,z))
+            box("sample_iron",(x,(y-.43)/2,z),(.29,y+.27,.178))
+    shaft(-.671,-.17,-.01,0,1.14,"black")
+    shaft(-.671,-.685,-.17,0,.46,"iron")
+    shaft(1.536,0,.038,-.11,r+.039,"black")
+    return (1.14,.64,0),-8,23,5.28
+
+
 def finish(only=None):
     for key in [only] if only else list(parts):
         bm = parts.pop(key)
@@ -796,6 +1172,8 @@ def preview(kind, released=False):
         bar("sample_iron", (0, 1.64, 0), .45, .085, 1, 48)
         turn("sample_steel", (0, 0, 0), [(0, .42), (.012, .43), (1.31, .43), (1.35, .39),
              (1.39, .43), (1.60, .43)], 64, 1)
+    elif kind in SEAL_STAGES:
+        target, yaw, pitch, dist = preview_seal(kind, place)
     else:
         target, yaw, pitch, dist = preview_station(kind, place)
     finish()
@@ -819,10 +1197,10 @@ def preview(kind, released=False):
     ob.rotation_euler = (target-ob.location).to_track_quat("-Z", "Y").to_euler()
     camera.lens = 36/(2*1.6*math.tan(math.pi/12))
     scene.render.engine = "CYCLES"
-    scene.cycles.samples = 5
+    scene.cycles.samples = 3 if kind in SEAL_STAGES else 5
     scene.cycles.use_denoising = True
     scene.render.resolution_x, scene.render.resolution_y = 1120, 700
-    scene.render.resolution_percentage = 100
+    scene.render.resolution_percentage = 72 if kind in SEAL_STAGES else 100
     scene.render.filepath = str(PREVIEW / (kind+("_finish" if released else "")+".png"))
     bpy.ops.render.render(write_still=True)
     for key in list(models):
@@ -835,9 +1213,12 @@ if __name__ == "__main__":
     winder()
     beader()
     stations()
+    seal_parts()
     finish()
     export()
     PREVIEW.mkdir(parents=True, exist_ok=True)
+    for stage in SEAL_STAGES:
+        preview(stage)
     for stage in ("tab", "apply", "notch", "scan", "pick", "disc", "fold"):
         preview(stage)
     preview("wind")

@@ -316,6 +316,229 @@ namespace BatteryFactory.App.Tests
             Assert.AreEqual(Mathf.CeilToInt(view.State[Cy.Disc]*5f),rows);
         }
 
+        // 실제 난간과 기둥의 폭을 포함해 받침 고리 전체가 안쪽에 있는지 잰다.
+        static void CheckExit(Action<float> draw, WorkpieceView view, string size)
+        {
+            draw(0);
+            var nodes = view.GetComponentsInChildren<Transform>();
+            var belt = nodes.Single(n => n.name == "cyf_belt").GetComponent<MeshFilter>();
+            var seat = nodes.Single(n => n.name == "cyf_nest");
+            var cell = nodes.Single(n => n.name == "cyl_cell");
+            var edges = belt.sharedMesh.vertices;
+            int end = edges.Length-8;
+            Assert.AreEqual(edges[end].x,edges[end+1].x,.0001f,size);
+            Assert.AreEqual(edges[end].z,edges[end-8].z,.0001f,size);
+            Assert.AreEqual(edges[end+1].z,edges[end-7].z,.0001f,size);
+            var rails = nodes.Where(n => n.name == "cyf_guard").ToArray();
+            var posts = nodes.Where(n => n.name == "cyf_stanchion").ToArray();
+            Assert.AreEqual(end/4,rails.Length,size);
+            Assert.IsNotEmpty(posts);
+            Vector2 Plan(Vector3 p) => new Vector2(p.x,p.z);
+            var segments = new List<(Vector2 a,Vector2 b,float half)>();
+            foreach (var bar in rails.Concat(posts))
+            {
+                var reach = bar.localRotation*Vector3.forward*(bar.localScale.z*.5f);
+                var a = Plan(bar.localPosition-reach);
+                var b = Plan(bar.localPosition+reach);
+                segments.Add((a,b,bar.localScale.x*.707107f));
+            }
+            // 난간의 양 끝과 바닥판의 양 끝이 같은 단면을 쓴다.
+            for (int side = 0; side < 2; side++)
+            {
+                var tip = Plan(edges[end+side]);
+                Assert.IsTrue(segments.Any(line => (line.b-tip).sqrMagnitude < 1e-8f &&
+                    (line.b-line.a).sqrMagnitude > .0001f),size);
+            }
+            float radius = seat.GetComponent<MeshFilter>().sharedMesh.bounds.extents.x;
+            var floor = belt.GetComponent<Renderer>();
+            // 128구간 사이의 이동량 절반보다 큰 여유를 남겨 표본 사이까지 검사한다.
+            var times = Enumerable.Range(0,129).Select(i => i/128f).Concat(new[] { .21f,.6f,.94f });
+            foreach (float time in times)
+            {
+                draw(time);
+                var p = Plan(seat.localPosition);
+                Assert.Less((seat.position-cell.position).magnitude,.0001f,size);
+                foreach (var line in segments)
+                {
+                    var d = line.b-line.a;
+                    float u = Mathf.Clamp01(Vector2.Dot(p-line.a,d)/Mathf.Max(d.sqrMagnitude,1e-9f));
+                    float gap = (p-line.a-u*d).magnitude-radius-line.half;
+                    if (gap < .015f) Assert.Fail($"{size} 이송대 {time} 고리와 난간 사이 {gap}");
+                }
+                if (time != 0 && time != 1) continue;
+                // 양 끝에서는 고리 바깥 둘레 아래에도 바닥이 있어야 한다.
+                for (int j = 0; j < 32; j++)
+                {
+                    float a = (j+.5f)*Mathf.PI/16;
+                    var sample = seat.position+radius*new Vector3(Mathf.Sin(a),0,Mathf.Cos(a));
+                    Assert.IsTrue(BlocksView(floor,sample+Vector3.up*.1f,sample-Vector3.up*.4f),size);
+                }
+            }
+        }
+
+        // 3묶음. 단면을 향한 시선이 기계에 닿는지 실제 삼각형으로 확인한다.
+        static void CheckSeal(WorkpieceView view, WorkpieceSpec spec, string id, string tag, float time)
+        {
+            var nodes = view.GetComponentsInChildren<Transform>();
+            var parts = view.GetComponentsInChildren<Renderer>();
+            var cell = nodes.Single(n => n.name == "cyl_cell");
+            var shell = cell.GetComponentsInChildren<MeshFilter>().Single(f => f.name == "캔");
+            var frame = nodes.Single(n => n.name == "cyf_seal_frame");
+            Assert.IsNotEmpty(frame.GetComponentsInChildren<Renderer>());
+            string where = spec.CanSize+" "+id+"/"+tag+" "+time;
+            var eye = view.Cam.transform.position;
+            var c = CanProfile.Of(spec);
+            float k = 1.5f/c.Height, r = c.R*k;
+            float lo = 1f, hi = 0f;
+            foreach (var vertex in shell.sharedMesh.vertices)
+            {
+                if (vertex == Vector3.zero) continue;
+                var screen = view.Cam.WorldToViewportPoint(shell.transform.TransformPoint(vertex));
+                lo = Mathf.Min(lo,screen.y);
+                hi = Mathf.Max(hi,screen.y);
+            }
+            Assert.GreaterOrEqual(hi-lo,.45f,where);
+            Assert.GreaterOrEqual(lo,0,where);
+            Assert.LessOrEqual(hi,1,where);
+
+            void Visible(Vector3 local)
+            {
+                var p = cell.TransformPoint(local);
+                var screen = view.Cam.WorldToViewportPoint(p);
+                Assert.That(screen.x,Is.InRange(.01f,.99f),where);
+                Assert.That(screen.y,Is.InRange(.01f,.99f),where);
+                var ray = new Ray(eye,p-eye);
+                foreach (var part in parts)
+                {
+                    if (part.transform.IsChildOf(cell) || part.sharedMaterial == WorkpieceView.Glass) continue;
+                    if (!part.bounds.IntersectRay(ray,out float distance) || distance >= Vector3.Distance(eye,p)) continue;
+                    Assert.IsFalse(BlocksView(part,eye,p),where+" "+part.name+" "+local);
+                }
+            }
+            Visible(new Vector3(.35f*r,.75f,-.54f*r));
+            Visible(new Vector3(-.38f*r,1.22f,-.55f*r));
+            if (tag == "dry")
+            {
+                var queue = nodes.Where(n => n.name == "cyf_waiting_shell").ToArray();
+                Assert.AreEqual(2,queue.Select(n => n.localPosition.y).Distinct().Count(),where);
+                foreach (var can in queue)
+                {
+                    var bounds = can.GetComponent<Renderer>().bounds;
+                    Assert.Greater(bounds.min.z,cell.position.z+r,where);
+                }
+            }
+            if (tag == "dry" || tag == "vacuum")
+            {
+                var particles = nodes.Where(n => n.name == "cyf_vapor").ToArray();
+                float progress = CylinderCycle.At(tag == "dry" ? Cy.Dried : Cy.Vacuum,time).Change;
+                if (progress > 0 && progress < 1)
+                {
+                    Assert.IsNotEmpty(particles,where);
+                    Assert.AreEqual(1,particles.Select(n => n.GetComponent<MeshFilter>().sharedMesh).Distinct().Count(),where);
+                    float span = particles.Max(n => n.position.y)-particles.Min(n => n.position.y);
+                    Assert.Greater(span,.4f,where);
+                }
+                else Assert.IsEmpty(particles,where);
+            }
+            if (tag == "inject" || tag == "vacuum")
+            {
+                var seats = nodes.Where(n => n.name == "cyf_nest").OrderBy(n => n.localPosition.x).ToArray();
+                Assert.AreEqual(3,seats.Length);
+                var tips = nodes.Where(n => n.name == "cyf_socket").OrderBy(n => n.localPosition.x).ToArray();
+                Assert.AreEqual(3,tips.Length);
+                for (int i = 0; i < seats.Length; i++)
+                {
+                    float x = seats[i].localPosition.x;
+                    Assert.AreEqual(x,tips[i].localPosition.x,.0001f,where);
+                    Assert.Less(Mathf.Abs(x)+r+.039f,1.45f,where);
+                    if (i > 0) Assert.Greater(x-seats[i-1].localPosition.x,2*(r+.039f),where);
+                }
+                var liquid = cell.GetComponentsInChildren<MeshFilter>().FirstOrDefault(f => f.name == "전해액");
+                if (liquid != null && time >= .6f)
+                    Visible(new Vector3(.52f*r,liquid.sharedMesh.bounds.max.y,-.42f*r));
+                Visible(new Vector3(.22f*r,(spec.Tabless ? c.Seat : c.OpenHeight)*k,-.31f*r));
+            }
+            if (tag == "weld" || tag == "crimp" || tag == "cap")
+            {
+                var jaws = nodes.Where(n => n.name == "cyf_shoe").ToArray();
+                Assert.AreEqual(2,jaws.Length);
+                foreach (var jaw in jaws)
+                {
+                    var pad = jaw.Find("cyf_shoe_black").GetComponentInChildren<Renderer>().bounds;
+                    Assert.AreEqual(r,Mathf.Abs(pad.center.x-cell.position.x)-pad.extents.x,.001f,where);
+                }
+                if (tag == "weld")
+                {
+                    float y = spec.Tabless ? -c.StudRise*k : (c.RollBottom-c.Dia*.001f)*k;
+                    Visible(new Vector3(0,y,-.073f));
+                    if (spec.Tabless)
+                    {
+                        var socket = nodes.Single(n => n.name == "cyf_socket");
+                        float gap = .42f*(1-CylinderCycle.At(Cy.Joint,time).Reach);
+                        Assert.AreEqual(y-gap,socket.localPosition.y+.104f,.0001f,where);
+                    }
+                }
+                else
+                {
+                    Visible(new Vector3(.68f*r,shell.sharedMesh.bounds.max.y-.025f,-.5f*r));
+                    if (tag == "crimp")
+                    {
+                        var die = nodes.Single(n => n.name == "cyl_die").GetComponent<MeshFilter>();
+                        var plate = nodes.Single(n => n.name == "cyf_platen");
+                        Assert.AreEqual(die.sharedMesh.bounds.max.y,plate.localPosition.y,.0001f,where);
+                    }
+                }
+            }
+            if (tag == "plug")
+            {
+                var head = nodes.Single(n => n.name == "cyf_plug_head");
+                // 첫 용접선의 한가운데는 가려진다. 같은 자리의 윗면과 누름봉이 떠난 마개 중심을 본다.
+                float welded = CylinderCycle.At(Cy.Plug,time).Change;
+                float rise = welded > 0 ? WorkpieceView.RivetTraceWidth(spec)*.5f+.0001f : 0;
+                var top = head.localPosition+Vector3.up*head.localScale.y;
+                Visible(top+new Vector3(0,rise,-.15f*r));
+                if (welded >= .15f) Visible(top);
+            }
+            if (tag == "insert")
+            {
+                var wheel = nodes.Where(n => n.name == "cyf_pocket").ToArray();
+                Assert.AreEqual(6,wheel.Length);
+                Assert.AreEqual(5,nodes.Count(n => n.name == "cyf_blank"));
+                for (int i = 0; i < 6; i++)
+                {
+                    var pocket = wheel[i].GetComponent<MeshFilter>().sharedMesh;
+                    float radius = pocket.vertices.Where(p => p != Vector3.zero).Min(p => new Vector2(p.x,p.z).magnitude);
+                    Assert.AreEqual(r,radius,.0001f,where);
+                    Assert.Greater(Vector3.Distance(wheel[i].position,wheel[(i+1)%6].position),2*(r+.055f),where);
+                }
+            }
+            // 용접 전선은 굽고 실린더는 각 안내대의 축을 따라 움직인다.
+            int count = 0;
+            foreach (var rod in nodes.Where(n => n.name == "cyl_pin"))
+            {
+                Vector3 axis;
+                switch (rod.parent.name)
+                {
+                    case "cyf_side_grip":
+                    case "cyf_wrapping": axis = Vector3.right; break;
+                    case "cyf_tab_contact": axis = new Vector3(-.68f,-.18f,-.71f); break;
+                    case "cyf_indexer":
+                    case "cyf_under":
+                    case "cyf_resistance":
+                    case "cyf_press":
+                    case "cyf_dosing":
+                    case "cyf_riveter": axis = Vector3.up; break;
+                    default: continue;
+                }
+                float angle = Vector3.Angle(rod.forward,rod.parent.TransformDirection(axis));
+                Assert.LessOrEqual(Mathf.Min(angle,180-angle),1f,where+" "+rod.parent.name);
+                count++;
+            }
+            int expected = tag == "out" || tag == "dry" ? 0 : tag == "vacuum" || tag == "inject" ? 4 :
+                tag == "cap" && !spec.Tabless ? 4 : tag == "insert" || tag == "plug" ? 1 : 3;
+            Assert.AreEqual(expected,count,where);
+        }
+
         // 함침 단면과 완성품에서 같은 부품이 나타나고, 분해할 때 캡과 젤리롤을 따라가는지 본다.
         static void CheckCell(WorkpieceView view, WorkpieceSpec spec, float exploded, bool finished = false)
         {
@@ -447,6 +670,23 @@ namespace BatteryFactory.App.Tests
                             Assert.LessOrEqual(go.GetComponentsInChildren<MeshFilter>()
                                 .Sum(f => (long)f.sharedMesh.GetIndexCount(0)/3),120000,id+tag);
                         }
+                    var seals = new[] { "cyl_insert", w.Tabless ? "cyl_terminal" : "cyl_bottom",
+                        w.Tabless ? "cyl_crimp_hole" : "cyl_crimp", w.Tabless ? "cyl_dry_hole" : "cyl_dry",
+                        w.Tabless ? "cyl_fill_hole" : "cyl_fill", w.Tabless ? "cyl_plug" : "cyl_sleeve" };
+                    foreach (var id in seals)
+                        for (int j = 0; j < DetailCatalog.For(id).Length; j++)
+                        {
+                            Draw(web,0,1);
+                            if (DetailCatalog.For(id)[j].Tag == "out")
+                                CheckExit(time => Draw(id,j,time),view,w.CanSize);
+                            foreach (float time in new[] { 0f,.21f,.6f,.94f,1f })
+                            {
+                                Draw(id,j,time);
+                                CheckSeal(view,w,id,DetailCatalog.For(id)[j].Tag,time);
+                                Assert.LessOrEqual(go.GetComponentsInChildren<MeshFilter>()
+                                    .Sum(f => (long)f.sharedMesh.GetIndexCount(0)/3),120000,id);
+                            }
+                        }
                     if (w.Tabless)
                     {
                         Draw("cyl_bead",0,1f);
@@ -480,6 +720,8 @@ namespace BatteryFactory.App.Tests
                     {
                         Draw(web,i%DetailCatalog.For(web).Length,i/99f);
                         Draw(transfer,i%DetailCatalog.For(transfer).Length,i/99f);
+                        var seal = seals[i%seals.Length];
+                        Draw(seal,i/seals.Length%DetailCatalog.For(seal).Length,i/99f);
                         int stage = i%4;
                         Draw(stage == 3 ? "cyl_bead" : "cyl_wind", stage%3, i/99f);
                     }
