@@ -199,7 +199,7 @@
   - 코덱스가 고치는 도중 사용 한도에 걸려 자체 마무리 보고 없이 멈춤. 결과물은 Claude가 전부 다시 검사했고, 탱크 유리 색 한 줄은 Claude가 고침
 
 ## 다음 할 일
-- **전극 공정 그래픽 + 얇은 호일**: 설계 `docs/design/16_electrode_realism.md` 승인(2026-12-26). 지시서 `prompts/12_codex_electrode_realism.md`. **1묶음 끝, 사용자가 전후 그림(`docs/screenshots/42_electrode_batch1.png`)을 보고 AT-22를 판단** → 2묶음(믹싱 장면 + 롤프레스·슬리팅 틀) → 3묶음(공장 라인 전극 설비 6대)
+- **전극 공정 그래픽 + 얇은 호일**: 설계 `docs/design/16_electrode_realism.md` 승인(2026-12-26). 지시서 `prompts/12_codex_electrode_realism.md`. 1묶음 끝, 호일 두께 사용자 승인(AT-22 통과) → **2묶음(믹싱 장면 + 롤프레스·슬리팅 틀) 제작 중** → 3묶음(공장 라인 전극 설비 6대)
 - **원통형 그래픽 개선**: 1~4묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/37~40`)과 실행 파일을 보고 AT-20·21을 판단. 고칠 점이 있으면 장면별로 수정
 - **원통형 사용자 확인** (AT-18·19): 아래 "PC에서 확인할 것" 참고. 고칠 점이 있으면 장면별로 수정
 - **화면 품질 시범 판단** (`docs/design/13_visual_pilot.md` 13.9): 슬리팅·롤프레스 장면 구현 완료. 그림 4장(`docs/screenshots/31_visual_pilot.png`)을 보고 다른 공정으로 넓힘 / 일부만 / 중단을 정하면 이어서 설계
