@@ -161,7 +161,12 @@ namespace BatteryFactory.App.Tests
 
         // 한 메시로 합친 레일 사이의 빈 곳은 경계 안에 있어도 면에 닿지 않는다.
         static bool BlocksView(Renderer part, Vector3 eye, Vector3 target)
+            => SurfaceFraction(part, eye, target, false) < 1f;
+
+        // 가림은 한 면만 만나도 된다. 제품의 겉면을 찾을 때는 가장 가까운 면까지 잰다.
+        static float SurfaceFraction(Renderer part, Vector3 eye, Vector3 target, bool nearest)
         {
+            float limit = 1f;
             var mesh = part.GetComponent<MeshFilter>().sharedMesh;
             var vertices = mesh.vertices;
             var triangles = mesh.triangles;
@@ -182,9 +187,13 @@ namespace BatteryFactory.App.Tests
                 float v = Vector3.Dot(delta, q)/det;
                 if (v < 0f || u+v > 1f) continue;
                 float t = Vector3.Dot(ac, q)/det;
-                if (t > 0f && t < 1f) return true;
+                if (t > 0f && t < limit)
+                {
+                    if (!nearest) return t;
+                    limit = t;
+                }
             }
-            return false;
+            return limit;
         }
 
         [Test]
@@ -702,6 +711,12 @@ namespace BatteryFactory.App.Tests
                     foreach (var mesh in models)
                     {
                         StringAssert.StartsWith("cyf_", mesh.name);
+                        // 같은 파일의 라인 설비는 아래에서 두 라인을 모두 지어 확인한다.
+                        if (mesh.name.StartsWith("cyf_line_"))
+                        {
+                            Assert.IsFalse(names.Contains(mesh.name), mesh.name);
+                            continue;
+                        }
                         Assert.AreEqual(!fallback, names.Contains(mesh.name), mesh.name);
                         if (!fallback) Assert.AreSame(mesh, WorkModels.Find(mesh.name));
                     }
@@ -744,6 +759,262 @@ namespace BatteryFactory.App.Tests
                 GameSession.Persist = persist;
                 WorkModels.ForcePrimitives = force;
             }
+        }
+
+        // 화면 좌표는 아래로 갈수록 커진다. 4680 라인에서 건조기, 주액기, 구멍 막음 용접기 순으로 놓이는 경우.
+        [Test]
+        public void IT101_LabelsStayNearTheirMachines()
+        {
+            var taken = new List<Rect> { new Rect(850, 562, 80, 26) };
+            var filler = new Rect(756, 558, 102, 26);
+            float up = FactoryController.LabelLift(filler, taken);
+            Assert.AreEqual(24f, up, .01f, "이웃과 크게 겹치면 한 칸 위로");
+            filler.y -= up;
+            taken.Add(filler);
+            var plug = new Rect(672, 558, 105, 26);
+            float slip = FactoryController.LabelLift(plug, taken);
+            Assert.AreEqual(-4f, slip, .01f, "살짝 걸리면 두 칸 올리지 않고 조금 내림");
+            plug.y -= slip;
+            foreach (var q in taken) Assert.IsFalse(q.Overlaps(plug));
+            Assert.AreEqual(0f, FactoryController.LabelLift(new Rect(0, 0, 80, 26), taken));
+        }
+
+        [TestCase("winding", 16)]
+        [TestCase("winding_tabless", 17)]
+        public void IT13_CylinderEquipmentIsTappable(string method, int expected)
+        {
+            var lineGo = new GameObject("line");
+            var camGo = new GameObject("cam", typeof(Camera));
+            try
+            {
+                var line = lineGo.AddComponent<FactoryLine>();
+                line.Build(method);
+                Assert.AreEqual(expected, line.Nodes.Count);
+                var cam = camGo.GetComponent<Camera>();
+                var cc = camGo.AddComponent<CameraController>();
+                camGo.transform.rotation = Quaternion.Euler(CameraController.Pitch, CameraController.Yaw, 0f);
+                cam.orthographic = true;
+                cc.Bounds = line.WorldBounds();
+                cc.DefaultFocus = line.Center();
+                cc.FitWidth = FactoryLine.LineLength;
+                cc.ResetView();
+                Physics.SyncTransforms();
+                foreach (var n in line.Nodes)
+                {
+                    var box = n.GetComponent<BoxCollider>();
+                    Assert.IsNotNull(box, n.StepId);
+                    Assert.Greater(Mathf.Min(box.size.x, box.size.z), .5f, n.StepId);
+                    var center = cam.WorldToScreenPoint(n.transform.TransformPoint(box.center));
+                    Assert.IsTrue(Physics.Raycast(cam.ScreenPointToRay(center), out var hit, 500f), n.StepId);
+                    Assert.AreSame(n, hit.collider.GetComponentInParent<EquipmentNode>(), n.StepId);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(lineGo);
+                Object.DestroyImmediate(camGo);
+            }
+        }
+
+        // 라인의 삼각형과 그리는 부품 수는 숨겨 둔 제품까지 모두 센다.
+        [TestCase(false)]
+        [TestCase(true)]
+        public void IT100_IT101_LineModelsAndVisibility(bool fallback)
+        {
+            bool force = WorkModels.ForcePrimitives;
+            var go = new GameObject("factory");
+            try
+            {
+                WorkModels.ForcePrimitives = fallback;
+                var line = go.AddComponent<FactoryLine>();
+                var used = new HashSet<Mesh>();
+                foreach (string method in new[] { "winding", "winding_tabless" })
+                {
+                    line.Build(method);
+                    var nodes = line.Nodes.Where(n => !n.StepId.Contains(".")).ToArray();
+                    Assert.AreEqual(method == "winding" ? 10 : 11, nodes.Length);
+                    foreach (var n in nodes)
+                    {
+                        var parts = n.GetComponentsInChildren<Renderer>(true);
+                        string id = n.StepId;
+                        Assert.LessOrEqual(parts.Length, 60, id);
+                        long triangles = 0;
+                        foreach (var part in parts)
+                        {
+                            var mesh = part.GetComponent<MeshFilter>().sharedMesh;
+                            for (int i = 0; i < mesh.subMeshCount; i++) triangles += (long)mesh.GetIndexCount(i)/3;
+                            if (mesh.name.StartsWith("cyf_line_"))
+                            {
+                                Assert.IsFalse(fallback);
+                                Assert.AreSame(mesh, WorkModels.Find(mesh.name));
+                                Assert.Less((part.transform.lossyScale-Vector3.one).magnitude, .0001f, mesh.name);
+                                used.Add(mesh);
+                            }
+                        }
+                        Assert.LessOrEqual(triangles, 6000, id);
+                        Assert.IsTrue(parts.Any(r => r.name.StartsWith("cyf_line_") && r.name.EndsWith("_white")), id);
+                        Assert.IsTrue(parts.Any(r => r.name.EndsWith("_glass") && r.sharedMaterial == WorkpieceView.Glass), id);
+                        foreach (string part in new[] { "tower_red", "tower_gold", "tower_green", "console_blue" })
+                            Assert.IsTrue(parts.Any(r => r.name == "cyf_line_"+part), id+"/"+part);
+                        CheckLineColors(n, parts);
+                        var box = n.LocalBox;
+                        box.center += n.transform.localPosition;
+                        foreach (var other in line.Nodes)
+                        {
+                            if (n == other) continue;
+                            var neighbor = other.LocalBox;
+                            neighbor.center += other.transform.localPosition;
+                            Assert.IsFalse(box.Intersects(neighbor), id+"/"+other.StepId);
+                        }
+                        if (id == "cell_drying" || id == "aging_degassing" || id == "formation")
+                        {
+                            Assert.Greater(n.CoverCount, 0);
+                            CheckLineView(n, parts);
+                        }
+                        if (id == "cyl_finish") CheckFinisher(line, n, parts, method == "winding_tabless");
+                        foreach (float t in new[] { .06f, .24f, .37f, .62f, .88f })
+                        {
+                            line.SetPassing(id, t);
+                            line.AnimatorOf(id).Advance(.41f);
+                            CheckLineView(n, parts);
+                        }
+                        line.SetPassing(null, 0);
+                    }
+                }
+                var models = Resources.LoadAll<Mesh>("Models/cylinder_frames").Where(m => m.name.StartsWith("cyf_line_")).ToArray();
+                Assert.IsNotEmpty(models);
+                foreach (var model in models) Assert.AreEqual(!fallback, used.Contains(model), model.name);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+                WorkModels.ForcePrimitives = force;
+            }
+        }
+
+        static void CheckFinisher(FactoryLine line, EquipmentNode n, Renderer[] parts, bool tabless)
+        {
+            if (tabless)
+            {
+                var beam = parts.Single(r => r.name == "cyf_line_plug_beam");
+                Assert.IsFalse(beam.gameObject.activeSelf);
+                foreach (float t in new[] { .10f, .32f, .48f, .60f })
+                {
+                    line.SetPassing(n.StepId, t);
+                    Assert.AreEqual(t == .32f, beam.gameObject.activeSelf);
+                }
+                line.SetPassing(null, 0);
+                Assert.IsFalse(beam.gameObject.activeSelf);
+                return;
+            }
+
+            var cell = parts.Single(r => r.name == "cyf_line_cell" && r.transform.localPosition.x < 0);
+            var tube = parts.Single(r => r.name == "cyf_line_wrap");
+            var head = n.transform.Find("cyf_line_sleeve");
+            float home = head.localPosition.y;
+            var block = new MaterialPropertyBlock();
+            Color BaseColor(Renderer r)
+            {
+                r.GetPropertyBlock(block);
+                return block.GetColor("_BaseColor");
+            }
+            var bare = BaseColor(parts.Single(r => r.name == "cyf_line_cell" && r != cell));
+            Assert.AreNotEqual(bare, BaseColor(tube));
+            Assert.Greater(home, tube.bounds.max.y);
+            CheckLineView(n, parts);
+            foreach (float t in new[] { .32f, .50f, .60f, .70f, .75f, .88f })
+            {
+                line.SetPassing(n.StepId, t);
+                line.AnimatorOf(n.StepId).Advance(.41f);
+                Assert.AreEqual(t >= .50f, cell.gameObject.activeSelf);
+                Assert.AreEqual(cell.gameObject.activeSelf, tube.gameObject.activeSelf);
+                if (t < .50f) continue;
+                Assert.AreEqual(bare, BaseColor(cell));
+                Assert.Greater(tube.transform.localScale.x, cell.transform.localScale.x);
+                Assert.Greater(tube.bounds.max.y, cell.bounds.max.y);
+                if (t <= .60f) Assert.Greater(tube.bounds.min.y, cell.bounds.max.y);
+                if (t < .75f) Assert.AreEqual(head.position.y, tube.bounds.max.y, .001f);
+                else
+                {
+                    Assert.AreEqual(home, head.localPosition.y, .001f);
+                    Assert.AreEqual(cell.bounds.min.y, tube.bounds.min.y, .02f);
+                    Assert.AreEqual(cell.bounds.max.y, tube.bounds.max.y, .02f);
+                }
+                CheckLineView(n, parts);
+            }
+            line.SetPassing(null, 0);
+        }
+
+        // 등록이 빠진 부품은 선택과 흐리게 처리에 반응하지 않는다.
+        static void CheckLineColors(EquipmentNode node, Renderer[] parts)
+        {
+            var block = new MaterialPropertyBlock();
+            Color Read(Renderer r)
+            {
+                r.GetPropertyBlock(block);
+                return block.GetColor("_BaseColor");
+            }
+            var colors = parts.Select(Read).ToArray();
+            node.SetSelected(true);
+            for (int i = 0; i < parts.Length; i++)
+                Assert.AreNotEqual(colors[i], Read(parts[i]), node.StepId+"/"+parts[i].name);
+            node.SetSelected(false);
+            node.SetDimmed(true);
+            for (int i = 0; i < parts.Length; i++)
+                Assert.AreNotEqual(colors[i], Read(parts[i]), node.StepId+"/"+parts[i].name);
+            node.SetDimmed(false);
+            CollectionAssert.AreEqual(colors, parts.Select(Read).ToArray());
+        }
+
+        // 정사영이라 각 표면에서 시점으로 향하는 선은 평행하다. 앞면의 양쪽과 가운데를 검사한다.
+        static void CheckLineView(EquipmentNode node, Renderer[] parts)
+        {
+            var direction = Quaternion.Euler(CameraController.Pitch, CameraController.Yaw, 0)*Vector3.back;
+            var tube = parts.SingleOrDefault(r => r.name == "cyf_line_wrap" && r.gameObject.activeInHierarchy);
+            int count = 0;
+            foreach (var cell in parts)
+            {
+                if (!cell.gameObject.activeInHierarchy || cell.name != "cyf_line_cell") continue;
+                count++;
+                int visible = 0;
+                float radius = cell.transform.lossyScale.x*.5f;
+                bool roll = cell.transform.parent == node.transform &&
+                    Mathf.Abs(Vector3.Dot(cell.transform.up, node.transform.forward)) > .9f;
+                // 누운 롤은 가운데 축과 앞 너트를 빼고 실제 감긴 띠의 면을 본다.
+                float side = roll ? .85f : .57f;
+                foreach (float u in new[] { -side, 0f, side })
+                {
+                    float front = roll ? cell.transform.lossyScale.y : radius*Mathf.Sqrt(1f-u*u);
+                    var point = cell.transform.position+node.transform.right*(radius*u)-node.transform.forward*front;
+                    var eye = point+direction*CameraController.Distance;
+                    var ray = new Ray(eye, -direction);
+                    // 같은 축의 튜브가 실제로 이 선을 덮으면 그 앞면까지의 가림을 검사한다.
+                    Renderer surface = cell;
+                    if (tube != null && Mathf.Abs(tube.transform.localPosition.x-cell.transform.localPosition.x) < .001f)
+                    {
+                        float fraction = SurfaceFraction(tube, eye, point, true);
+                        if (fraction < 1f)
+                        {
+                            point = Vector3.Lerp(eye, point, fraction);
+                            surface = tube;
+                        }
+                    }
+                    bool blocked = false;
+                    foreach (var r in parts)
+                    {
+                        if (r == cell || r == surface || !r.gameObject.activeInHierarchy || r.sharedMaterial == WorkpieceView.Glass) continue;
+                        if (r.bounds.IntersectRay(ray, out float hit) && hit < CameraController.Distance &&
+                            BlocksView(r, eye, point))
+                        {
+                            blocked = true;
+                            break;
+                        }
+                    }
+                    if (!blocked) visible++;
+                }
+                Assert.GreaterOrEqual(visible, 2, node.StepId+"/"+cell.transform.localPosition);
+            }
+            if (node.StepId != "cyl_prep") Assert.Greater(count, 0, node.StepId);
         }
     }
 }

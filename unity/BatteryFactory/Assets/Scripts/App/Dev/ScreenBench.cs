@@ -2,7 +2,7 @@
 //   BatteryFactory.exe -screen-fullscreen 0 -screen-width 1600 -screen-height 1000 -bench C:/tmp/out [-benchsec 30] [-benchshots]
 // 슬리팅 작동 과정 보기의 평균 fps를 bench.txt에 적고, -benchshots면 주요 화면을 모두 PNG로 남긴다.
 //   [-benchsize 4680]  원통형 규격으로 점검한다 (없으면 파우치)
-//   [-benchstep cyl_wind]  평균 fps를 측정할 공정 (없으면 슬리팅)
+//   [-benchstep cyl_wind]  평균 fps를 측정할 공정 (없으면 슬리팅, line이면 공장 전체 화면)
 //   [-benchplay]  [제작]을 눌러 공정 상세를 4배속으로 끝까지 재생하고 결과·비교 화면을 찍는다 (14_cylindrical.md ST-90·91)
 // 저장(이어하기)은 건드리지 않는다.
 using System;
@@ -105,8 +105,11 @@ namespace BatteryFactory.App
             }
             if (play) yield return PlayAll(f);
             string slit = step ?? ProcessCatalog.Keys().Find(k => DetailCatalog.KindOf(k) == "slit");
-            f.WatchStep(slit);
-            f.Director.Paused = false;
+            if (slit != "line")
+            {
+                f.WatchStep(slit);
+                f.Director.Paused = false;
+            }
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
             yield return new WaitForSecondsRealtime(3f);
@@ -120,6 +123,7 @@ namespace BatteryFactory.App
                 worst = Mathf.Max(worst, Time.unscaledDeltaTime);
             }
             float sec = Time.realtimeSinceStartup - t0;
+            if (slit == "line") yield return Shot("line");
             foreach (var mf in f.Workpiece.GetComponentsInChildren<MeshFilter>())
                 if (mf.sharedMesh != null)
                     for (int k = 0; k < mf.sharedMesh.subMeshCount; k++) tris += mf.sharedMesh.GetIndexCount(k) / 3;

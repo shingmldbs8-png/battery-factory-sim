@@ -935,23 +935,34 @@ namespace BatteryFactory.App
         /// <summary>설비가 가까이 있으면 이름표가 겹친다. 먼저 놓인 이름표 위로 올릴 높이를 돌려준다.</summary>
         float LiftOverTaken(VisualElement e, Vector2 p)
         {
-            float w = e.resolvedStyle.width, h = e.resolvedStyle.height, lift = 0f;
+            float w = e.resolvedStyle.width, h = e.resolvedStyle.height;
             if (float.IsNaN(w) || float.IsNaN(h)) return 0f;
             var r = new Rect(p.x - w * 0.5f, p.y - h, w, h);
+            float lift = LabelLift(r, takenLabels);
+            r.y -= lift;
+            takenLabels.Add(r);
+            return lift;
+        }
+
+        /// <summary>겹치면 위로 올린다. 이미 올라간 이름표의 아래쪽에 살짝(높이의 0.4배까지) 걸린 것이면
+        /// 한 칸 더 올리지 않고 조금 내린다 (윗줄 설비를 가리지 않게). 내린 값은 음수다.</summary>
+        public static float LabelLift(Rect label, List<Rect> taken)
+        {
+            var r = label;
             for (int guard = 0; guard < 4; guard++)
             {
                 bool hit = false;
-                foreach (var q in takenLabels)
+                foreach (var q in taken)
                 {
                     if (!q.Overlaps(r)) continue;
-                    lift += r.yMax - q.yMin + 2f;
-                    r.y = q.yMin - h - 2f;
+                    float under = q.yMax + 2f;
+                    bool slip = r.y <= label.y && under - label.y <= label.height * 0.4f;
+                    r.y = slip ? under : q.yMin - r.height - 2f;
                     hit = true;
                 }
                 if (!hit) break;
             }
-            takenLabels.Add(r);
-            return lift;
+            return label.y - r.y;
         }
 
         static void Place(VisualElement e, Vector2 p, bool visible, float dy)

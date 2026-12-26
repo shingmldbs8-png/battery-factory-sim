@@ -820,6 +820,158 @@ def preview_seal(kind, place):
     return (1.14,.64,0),-8,23,5.28
 
 
+# 라인 전용. 부품 치수와 간격은 모두 화면용 값이다. 바닥 중앙이 원점이다.
+# 큰 면의 모서리만 두 단으로 다듬고 작은 선은 평면으로 묶어 그린다.
+def line_box(key, pos, size, radius=0):
+    bm = mesh("line_"+key)
+    x, y, z = pos
+    w, h, d = (v/2 for v in size)
+    if not radius:
+        verts = bmesh.ops.create_cube(bm, size=1)["verts"]
+        for v in verts:
+            v.co = tuple(a+b*c for a, b, c in zip(xyz(pos), xyz(size), v.co))
+        return
+    r = min(w, h, radius)
+    outline = [(x+sx*(w-r)+r*math.cos(a), y+sy*(h-r)+r*math.sin(a))
+               for i, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1)))
+               for a in (math.pi*i/2, math.pi*(i+.5)/2, math.pi*(i+1)/2)]
+    rings = [[bm.verts.new((u, z+dz, v)) for u, v in outline] for dz in (-d, d)]
+    for ring in rings:
+        bm.faces.new(ring)
+    a, b = rings
+    for j in range(len(a)):
+        bm.faces.new((a[j-1], a[j], b[j], b[j-1]))
+
+
+def line_round(key, pos, r, length, axis=1, n=12):
+    turn("line_"+key, pos, [(-length/2, r), (length/2, r)], n, axis)
+
+
+# 외함 폭, 작업대 높이, 위판 높이, 깊이
+LINE_CASES = {"open": (2.08, .76, 2.42, 1.8), "test": (3, .84, 2.33, 1.8),
+              "dry": (2.1, .22, 2.22, 1.9), "age": (2.4, .28, 2.36, 2),
+              "charge": (2.2, .18, 2.60, 1.6)}
+
+
+def line_case(kind):
+    w, base, top, d = LINE_CASES[kind]
+    closed = kind in ("dry", "age", "charge")
+    side, front, mid = w/2-.055, -d/2, (base+top)/2
+    def block(c, *args):
+        line_box(kind+"_"+c, *args)
+
+    def disc(c, *args):
+        line_round(kind+"_"+c, *args)
+
+    # 아래쪽의 받침 발, 문 사이의 고무 줄, 손잡이와 공기 구멍
+    block("black", (0, base/2, 0), (w-.07, base-.09, d-.07), .025)
+    block("iron", (0, base-.035, 0), (w, .07, d), .016)
+    for s in (-1, 1):
+        for z in (front+.14, -front-.14):
+            disc("black", (s*(side-.10), .04, z), .08, .08, 1, 8)
+        block("white", (s*(w/4-.008), (base+.015)/2, 0), (w/2-.042, base-.15 if not closed else base-.11, d-.015), .022)
+        if not closed:
+            block("black", (s*.14, base-.195, front), (.17, .052, .04), .012)
+            for j in range(3):
+                block("panel", (s*(side-.24), .2+j*.057, front), (.26, .023, .018))
+        block("steel", (s*side, mid, 0), (.095, top-base, .10 if closed else .082))
+        for z in (front+.05, -front-.05):
+            block("steel", (s*side, mid, z), (.098, top-base, .095))
+        block("black", (s*side, mid, front), (.024, top-base-.08, .016))
+        block("steel", (s*side, top-.044, 0), (.105, .088, d))
+        block("glass", (s*side, mid, front/2), (.028, top-base-.12, -front-.08))
+        block("white" if closed else "glass", (s*side, mid, -front/2), (.055, top-base-.1, -front-.08))
+        for y in (base+.085, top-.093):
+            block("iron", (s*side, y, front-.012), (.103, .135, .032), .012)
+            bolt("line_"+kind+"_steel", s*side, y, front-.029, .023)
+        if closed:
+            block("cover", (s*(side-.045), mid, front-.036), (.15, top-base, .085), .019)
+            block("black", (s*(side-.034), mid, front-.098), (.052, .32, .062), .013)
+        else:
+            block("black", (s*side, mid, front+.29), (.13, .24, .045))
+    if closed:
+        block("glass", (0, mid, front-.04), (w-.28, top-base-.05, .026))
+        block("cover", (0, top-.06, 0), (w, .12, d), .023)
+        block("black", (0, top-.058, front-.015), (w-.35, .08, .038))
+    else:
+        block("white", (0, top-.06, -front-.27), (w, .12, .54), .025)
+    if closed:
+        for j in range(5):
+            block("iron", (0, top+.004, -.13-j*.092), (w*.60, .012, .038))
+        for s in (-1, 1):
+            block("iron", (s*(side-.13), top+.005, -.26), (.022, .013, .68))
+    # 뒤판의 세로 이음선과 두 개의 배선 홈
+    block("panel", (0, mid, -front-.06), (w-.14, top-base-.06, .115))
+    for s in (-1, 1):
+        block("iron", (s*w*.29, mid, -front-.123), (.04, top-base-.12, .024))
+    for y in (base+.12, top-.19):
+        block("steel", (0, y, -front-.138), (w-.14, .036, .046))
+    # 위쪽 공기 순환 장치와 보호 살
+    for s in (-1, 1):
+        x, z = s*w*.195, -front-.265
+        disc("iron", (x, top+.015, z), .213, .038, 1, 16)
+        disc("black", (x, top+.04, z), .179, .023, 1, 16)
+        for j in range(-2, 3):
+            block("steel", (x, top+.057, z+j*.062), (.365-.04*abs(j), .014, .018))
+        disc("iron", (x, top+.067, z), .052, .02, 1, 8)
+
+
+def line_models():
+    for kind in LINE_CASES:
+        line_case(kind)
+    # 신호등과 조작 화면은 설비마다 같은 부품을 옮겨 쓴다.
+    b, c = line_box, line_round
+    c("tower_black", (0, .029, 0), .10, .058)
+    c("tower_steel", (0, .094, 0), .038, .10)
+    c("tower_black", (0, .275, 0), .074, .326)
+    for i, color in enumerate(("green", "gold", "red")):
+        c("tower_"+color, (0, .174+i*.10, 0), .082, .086, 1, 16)
+    b("console_steel", (-.035, 0, .154), (.085, .09, .31))
+    b("console_black", (0, 0, 0), (.366, .302, .092), .028)
+    b("console_blue", (0, .027, -.049), (.301, .185, .012), .012)
+    for j in range(3):
+        b("console_steel", (-.067+j*.08, .025, -.058), (.038, .055+j*.033, .008))
+    for j in range(3):
+        b("console_steel", (-.122+j*.062, -.105, -.05), (.04, .025, .015))
+    c("console_red", (.114, -.104, -.06), .032, .042, 2, 10)
+
+    # 안내 축과 이송대. 고정 축은 뒤판에 붙이고 이송대만 위아래로 움직인다.
+    b("guide_black", (0, 1.56, .685), (.24, 1.52, .21), .028)
+    for s in (-1, 1):
+        c("guide_steel", (s*.073, 1.56, .545), .029, 1.48, 1, 8)
+    for y in (.87, 2.25):
+        b("guide_black", (0, y, .55), (.245, .106, .16), .014)
+    b("head_iron", (0, .208, .355), (.176, .119, .814), .014)
+    b("head_black", (0, .207, .72), (.273, .20, .145), .022)
+    b("head_black", (0, .206, 0), (.258, .17, .22), .022)
+    b("head_blue", (0, .232, -.113), (.112, .023, .011))
+    turn("line_head_steel", (0, 0, 0), [(0, .05), (.015, .062), (.065, .062),
+         (.065, .093), (.12, .093), (.126, .087)], 12, 1)
+
+    # 와인더의 지그재그 안내 롤과 받침. 유니티에서 돌아가는 롤 중심과 같은 자리다.
+    for x, y in ((-.70, 2.015), (-.73, 1.64), (-.73, 1.255), (-.10, .98), (.53, 1.62)):
+        c("web_iron", (x, y, .624), .18, .33, 2)
+        c("web_steel", (x, y, -.352), .056, .116, 2)
+        c("web_black", (x, y, -.423), .030, .03, 2, 6)
+    for s in (-1, 1):
+        for j in range(4):
+            x, y = -.392+j*.155, (2.10 if s > 0 else 1.25) - s*.164*(j%2)
+            c("web_steel", (x, y, .213), .043, 1.14, 2, 10)
+            c("web_black", (x, y, -.365), .024, .036, 2, 6)
+        path = [(-.70, 2.165) if s > 0 else (-.73, 1.105)]
+        for j in range(4):
+            x = -.392+j*.155
+            y = (2.10 if s > 0 else 1.25) - s*.164*(j%2)
+            path.append((x, y+s*(1 if j%2 == 0 else -1)*.046))
+        ribbon("line_web_film", [(x, y, 0) for x, y in path], .015, .67)
+    for v in mesh("line_web_film").verts:
+        v.co.y += .075
+    b("web_iron", (-.145, 1.735, .09), (.79, .052, .76))
+    # 노칭 뒤 띠의 가장자리 절단선
+    for j in range(9):
+        b("notch_black", (.018+.065*j, 1.337, -.455), (.019, .016, .137))
+
+
 def finish(only=None):
     for key in [only] if only else list(parts):
         bm = parts.pop(key)
@@ -832,7 +984,7 @@ def finish(only=None):
         me = bpy.data.meshes.new(name)
         bm.to_mesh(me)
         bm.free()
-        if not key.startswith(("web", "sample", "band")):
+        if not key.startswith(("web", "sample", "band", "line_sample_")):
             ob = bpy.data.objects.new(name, me)
             bpy.context.collection.objects.link(ob)
         models[key] = me
@@ -1208,15 +1360,270 @@ def preview(kind, released=False):
             del models[key]
 
 
+def line_preview():
+    """게임과 같은 정사영 30도에서 보는 조립과 활성화 설비. 치수는 라인 화면용 값이다."""
+    clear_scene()
+    scene = bpy.context.scene
+    palette = dict(colors, green=(.30, .90, .40), glass=(.79, .88, .93), cover=colors["white"],
+                   sleeve=(.20, .42, .62), cell=(.76, .78, .81), roll=(.93, .93, .95))
+    materials = {}
+    for key, rgb in palette.items():
+        m = bpy.data.materials.new("cyf_line_"+key)
+        shader = m.node_tree.nodes.get("Principled BSDF")
+        shader.inputs["Base Color"].default_value = tuple(c**2.2 for c in rgb)+(1,)
+        shader.inputs["Roughness"].default_value = .5
+        if key == "glass":
+            shader.inputs["Alpha"].default_value = .105
+        materials[key] = m
+
+    def place(group, at=(0, 0, 0)):
+        for key, me in models.items():
+            if key.rsplit("_", 1)[0] != group:
+                continue
+            ob = bpy.data.objects.new("cyf_"+key, me)
+            scene.collection.objects.link(ob)
+            ob.location = xyz(Vector(at)+offset)
+            me.materials.clear()
+            me.materials.append(materials[key.rsplit("_", 1)[1]])
+
+    def block(color, x, y, z, w, h, d):
+        line_box("sample_"+color, (x, y, z), (w, h, d))
+
+    def cyl(color, x, y, z, dia, length, axis=1):
+        line_round("sample_"+color, (x, y, z), dia/2, length, axis, 20)
+
+    def strip(color, a, b, depth=.67, z=.075):
+        angle = math.atan2(b[1]-a[1], b[0]-a[0])
+        ribbon("line_sample_"+color, [(*a, angle), (*b, angle)], .018, depth)
+        bm = parts["line_sample_"+color]
+        bm.verts.ensure_lookup_table()
+        for v in list(bm.verts)[-8:]:
+            v.co.y += z
+
+    def head(x, y):
+        place("line_guide", (x, 0, 0))
+        place("line_head", (x, y, -.18))
+
+    def station(kind):
+        frame = kind if kind in LINE_CASES else "open"
+        w, base, top, depth = LINE_CASES[frame]
+        place("line_"+frame)
+        place("line_tower", (.055-w/2, top, depth/2-.41))
+        place("line_console", (w/2-.02, 1.52 if frame not in ("open", "test") else 1.12, -depth/2-.235))
+        if kind in ("tab", "notch"):
+            metal = "copper" if kind == "notch" else "steel"
+            for x in (-.703, .703):
+                cyl("iron", x, 1.12, .38, .119, .82, 2)
+                cyl(metal, x, 1.12, -.133, .4, .73, 2)
+                cyl("black", x, 1.12, -.53, .14, .071, 2)
+            block("black", 0, 1.32, -.07, 1.41, .026, .63)
+            block(metal, 0, 1.32, -.455, 1.41, .021, .14)
+            block("panel", 0, 1.036, -.075, .9, .552, .55)
+            if kind == "tab":
+                head(-.19, 1.398)
+                head(.31, 1.66)
+                block("steel", -.19, 1.36, -.26, .16, .055, .38)
+                cyl("gold", .31, 1.66, -.31, .196, .32, 2)
+                block("steel", -.19, 1.342, -.38, .13, .018, .50)
+            else:
+                place("line_notch")
+                block("black", .13, .91, -.38, .78, .30, .33)
+                block("iron", 0, 1.94, .66, 1.52, .18, .27)
+                block("panel", .1, 1.94, .033, .24, .2, 1.06)
+                cyl("steel", .1, 1.76, -.455, .185, .2)
+                cyl("red", .1, 1.497, -.455, .032, .335)
+        elif kind in ("wind", "scan"):
+            place("line_web")
+            for i, (x, y, a, b, color) in enumerate(((-.70, 2.015, .073, 1.89, "roll"),
+                    (-.73, 1.64, -.73, 1.788, "steel"), (-.73, 1.255, .073, 1.456, "roll"),
+                    (-.10, .98, .001, .87, "copper"))):
+                cyl(color, x, y, .075, .30, .77, 2)
+                r = .25-.014*i
+                angle = math.atan2(1.62-b, .53-a)+math.asin(r/math.hypot(.53-a, 1.62-b))
+                strip(color, (a, b), (.53-r*math.sin(angle), 1.62+r*math.cos(angle)))
+            cyl("roll", .53, 1.62, .075, .50, .77, 2)
+            cyl("black", .53, 1.62, .17, .097, 1.23, 2)
+            head(.247, 1.972)
+            block("steel", .247, 1.935, .055, .047, .08, .68)
+            if kind == "scan":
+                block("iron", .49, .825, -.60, .78, .13, .47)
+                cyl("roll", .53, 1.105, -.61, .26, .43)
+                block("black", .145, .937, -.61, .097, .35, .14)
+                block("red", .145, 1.12, -.61, .185, .174, .20)
+                block("red", .315, 1.12, -.61, .23, .021, .021)
+                block("steel", .841, 1.22, -.61, .072, .91, .10)
+                block("panel", .657, 1.40, -.61, .425, .085, .143)
+        elif kind == "disc":
+            head(-.30, 1.98)
+            head(.18, 1.94)
+            head(.61, 1.88)
+            cyl("black", -.30, .83, -.18, .72, .14)
+            cyl("roll", -.30, 1.225, -.18, .60, .65)
+            for y in (.97, 1.48):
+                cyl("sleeve", -.30, y, -.18, .606, .085)
+            cyl("copper", -.30, 1.57, -.18, .58, .04)
+            cyl("iron", -.30, 1.94, -.18, .39, .08)
+            strip("red", (-.16, 1.59), (.18, 1.94), .023, -.18)
+            block("panel", .61, 1.845, -.18, .36, .08, .27)
+            cyl("iron", .61, .805, -.18, .48, .09)
+            cyl("roll", .61, 1.17, -.18, .37, .64)
+        elif kind == "insert":
+            head(-.56, 2.03)
+            head(.56, 1.79)
+            cyl("iron", 0, .81, -.18, 1.56, .1)
+            cyl("panel", 0, .935, -.18, .71, .15)
+            for i in range(6):
+                x, z = .56*math.cos(i*math.pi/3), -.18+.54*math.sin(i*math.pi/3)
+                cyl("cell", x, 1.135, z, .30, .55)
+                cyl("black", x, 1.412, z, .244, .009)
+            cyl("roll", -.56, 1.78, -.18, .239, .5)
+            cyl("copper", .56, 1.645, -.18, .074, .29)
+        elif kind in ("bead", "crimp"):
+            block("iron", 0, .814, .39, 1.82, .108, .40)
+            for i in range(4):
+                cyl("cell", -.68+i*.432, 1.158, .39, .30, .58)
+            cyl("black", -.35, .807, -.18, .56, .094)
+            cyl("cell", -.35, 1.229, -.18, .42, .75)
+            for z in (-.327, -.033):
+                cyl("panel", -.60, 1.095, z, .081, .67)
+                cyl("iron", -.60, 1.26, z, .158, .39)
+            cyl("black", -.35, 1.46, -.18, .43, .05)
+            block("panel", .76, 1.11, -.18, .21, .70, .34)
+            block("steel", .525, 1.46, -.18, .78, .089, .14)
+            block("black", .76, 1.46, -.18, .285, .31, .36)
+            block("panel", .31, 1.46, -.18, .19, .355, .26)
+            for y in (1.31, 1.61):
+                block("iron", .15, y, -.18, .38, .057, .14)
+            cyl("black", .015, 1.46, -.18, .075, .36)
+            cyl("steel", .015, 1.46, -.18, .32, .075)
+            h = 1.97 if kind == "crimp" else 1.704
+            head(-.35, h)
+            cyl("iron", -.35, h-.05, -.18, .47 if kind == "crimp" else .37, .10)
+            if kind == "crimp":
+                block("panel", -.66, 1.75, -.18, .37, .081, .183)
+                block("steel", -.83, 1.41, -.18, .079, 1.30, .082)
+        elif kind == "fill":
+            block("panel", -.10, .81, -.18, 1.64, .1, .52)
+            block("panel", -.10, 1.95, -.18, 1.6, .16, .27)
+            for x in (-.845, .645):
+                cyl("steel", x, 1.55, -.084, .062, 1.58)
+            for i in range(4):
+                x = -.7+i*.4
+                cyl("cell", x, 1.135, -.18, .28, .55)
+                cyl("steel", x, 1.64, -.18, .068, .46)
+                cyl("black", x, 1.798, -.18, .143, .16)
+                block("iron", x, 1.932, .086, .056, .069, .532)
+            block("iron", -.10, 1.932, .35, 1.4, .08, .11)
+            cyl("iron", .55, 1.535, .46, .49, 1.55)
+            block("green", -.10, 1.95, -.325, .26, .075, .038)
+            block("black", .835, 1.205, -.29, .16, .89, .19)
+            block("blue", .835, 1.09, -.396, .11, .56, .04)
+        elif kind in ("sleeve", "plug"):
+            block("iron", 0, .80, -.18, 1.57, .08, .55)
+            block("panel", -.84, .80, 0, .27, .08, 1.35)
+            cyl("cell", .49, 1.14, -.18, .34, .60)
+            skin = "cell" if kind == "plug" else "sleeve"
+            cyl(skin, -.38, 1.14, -.18, .34, .60)
+            cyl(skin, -.84, .99, -.50, .20, .30)
+            if kind == "plug":
+                head(.49, 1.88)
+                head(-.04, 1.95)
+                cyl("iron", .49, 1.785, -.18, .076, .19)
+                cyl("copper", .49, 1.465, -.18, .108, .05)
+                strip("red", (-.04, 1.95), (.49, 1.49), .02, -.18)
+            else:
+                head(.49, 1.84)
+                head(-.38, 1.84)
+                block("iron", .10, 1.41, -.18, .075, 1.3, .10)
+                block("black", .233, 1.66, -.18, .34, .077, .16)
+                cyl("iron", .49, 1.765, -.18, .44, .15)
+                cyl("sleeve", -.38, 1.665, -.18, .4, .35)
+                cyl("sleeve", -.68, 2.06, .45, .37, .68, 2)
+                cyl("iron", -.68, 2.06, .09, .11, .06, 2)
+        elif kind == "test":
+            block("black", 0, .87, 0, 2.94, .06, .54)
+            for z in (-.30, .30):
+                block("steel", 0, .92, z, 2.94, .04, .046)
+            cyl("cell", 0, 1.2, 0, .32, .6)
+            block("green", 0, 1.2, -.17, .16, .20, .02)
+            block("panel", .70, .953, -.78, .26, .226, .19)
+            block("steel", .70, 1.057, -.61, .11, .086, .58)
+            block("black", .70, 1.057, -.52, .27, .19, .28)
+            block("iron", -.7, 2.12, .096, .184, .15, 1.40)
+            block("black", -.7, 2.024, -.20, .31, .20, .32)
+            cyl("steel", -.7, 1.805, -.20, .23, .25)
+            for i in range(5):
+                block("green", -1.2+i*.28, .69, -.927, .2, .14, .067)
+        else:
+            if kind == "dry":
+                rows, cols, y, dy, dia, h, dx = 2, 4, .29, .85, .26, .55, .4
+                block("red", 0, 2.16, -.99, 1.2, .08, .04)
+            elif kind == "age":
+                rows, cols, y, dy, dia, h, dx = 3, 5, .35, .62, .22, .40, .36
+                block("green", -.12, .16, -1.05, 1.23, .10, .04)
+                for i in range(4):
+                    block("gold", -.60+.40*i, 2.30, -1.05, .2, .08, .043)
+            else:
+                rows, cols, y, dy, dia, h, dx = 3, 5, .25, .75, .24, .48, .36
+                block("green", -.995, 1.05, -1.02, .092, 1.46, .04)
+                block("iron", 0, .135, -1.1, 1.4, .09, .66)
+            for i in range(rows):
+                floor = y+i*dy
+                block("iron", 0, floor-.035, 0, min(2, w-.19), .07, 1.40)
+                for j in range(cols):
+                    cyl("cell", (j-(cols-1)/2)*dx, floor+h/2, -.52, dia, h)
+                if kind == "charge":
+                    for j in range(3):
+                        block("green" if i < 2 else "blue", (j-1)*.6, floor-.039, -.716, .40, .084, .05)
+                if kind == "dry":
+                    for j in range(3):
+                        block("red", 0, floor+.13+j*.176, .587, 1.68, .049, .036)
+        finish()
+        place("line_sample")
+        for key in list(models):
+            if key.startswith("line_sample_"):
+                del models[key]
+
+    kinds = ("tab", "scan", "insert", "bead", "sleeve",
+             "notch", "wind", "disc", "crimp", "plug",
+             "dry", "fill", "age", "charge", "test")
+    for j, kind in enumerate(kinds):
+        offset = Vector(((j%5-2)*3.36, (1-j//5)*4.33, 0))
+        station(kind)
+    scene.world = bpy.data.worlds.new("cyf_world")
+    scene.world.color = (.58, .62, .69)
+    light = bpy.data.lights.new("cyf_sun", "SUN")
+    light.energy = 3.1
+    light.angle = .28
+    sun = bpy.data.objects.new("cyf_sun", light)
+    scene.collection.objects.link(sun)
+    sun.rotation_euler = Vector((-.48, 1, -1.34)).to_track_quat("-Z", "Y").to_euler()
+    cam = bpy.data.cameras.new("cyf_camera")
+    scene.camera = ob = bpy.data.objects.new("cyf_camera", cam)
+    scene.collection.objects.link(ob)
+    ob.location = (0, -20*math.cos(math.pi/6), 11.44)
+    ob.rotation_euler = (math.pi/3, 0, 0)
+    cam.type, cam.ortho_scale = "ORTHO", 17.2
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 4
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x, scene.render.resolution_y = 2200, 1460
+    scene.render.resolution_percentage = 100
+    scene.render.filepath = str(PREVIEW / "line.png")
+    bpy.ops.render.render(write_still=True)
+
+
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     winder()
     beader()
     stations()
     seal_parts()
+    line_models()
     finish()
     export()
     PREVIEW.mkdir(parents=True, exist_ok=True)
+    line_preview()
     for stage in SEAL_STAGES:
         preview(stage)
     for stage in ("tab", "apply", "notch", "scan", "pick", "disc", "fold"):
