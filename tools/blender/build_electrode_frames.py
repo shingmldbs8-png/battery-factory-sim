@@ -550,6 +550,313 @@ def preview_parts(place):
             del base.models[k]
 
 
+# 공장 라인. 외함의 원점은 바닥 가운데, 움직이는 부분은 각 축 중심이다.
+# 치수와 모따기, 간격은 게임 시점에서 구별하기 위한 화면용 값이다.
+LINE = {"emix": (-1.20,1.20,.40,2.68,1.20,2),
+        "ecoat": (-3.56,4.02,.30,2.04,1.02,6),
+        "ers": (-2.65,2.82,.34,2.45,1.10,4)}
+
+
+def line_case(kind):
+    left,right,deck,top,d,count = LINE[kind]
+    w,x = right-left,(right+left)/2
+    h,y = top-deck,(top+deck)/2
+    white,iron,steel,black,panel,glass = [kind+"_"+c for c in ("white","iron","steel","black","panel","glass")]
+    b,r = base.line_box,base.line_round
+    b(black,(x,deck/2,0),(w-.075,deck-.09,2*d-.075))
+    b(iron,(x,deck-.023,0),(w,.046,2*d),.014)
+    b(steel,(x,top-.045,d-.124),(w,.09,.25),.014)
+    for i in range(count):
+        u = left+(i+.5)*w/count
+        b(white,(u,deck/2+.018,0),(w/count-.018,deck-.136,2*d-.03),.018)
+        b(black,(u,deck-.115,-d+.008),(.22,.035,.025))
+        for j in range(3):
+            b(iron,(u+w/count*.32,deck-.112-j*.028,-d+.01),(.13,.012,.022))
+        b(panel,(u,y,d-.04),(w/count-.012,h,.08))
+        for v in (deck+.13,top-.16):
+            r(steel,(u-w/count*.41,v,d-.086),.021,.018,2,6)
+        for z in (-d+.12,d-.12):
+            r(black,(u-w/count*.39,.044,z),.068,.088,1,8)
+    for u in (left+.105,right-.105):
+        b(white,(u,y,d-.176),(.21,h,.295),.024)
+        b(steel,(u,y,d-.335),(.133,h,.064))
+        b(black,(u,y,d-.37),(.022,h-.08,.012))
+        for v in (deck+.08,top-.11):
+            b(iron,(u,v,d-.373),(.16,.094,.029))
+            r(steel,(u,v,d-.395),.026,.023,2,6)
+    # 조작반 팔을 받치는 짧은 앞 기둥과 투명 옆문
+    b(iron,(right-.185,(deck+.69)/2,-d+.34),(.083,.77-deck,.115))
+    b(glass,(left+.025,(deck+1.5)/2,0),(.018,1.5-deck,2*d-.26))
+    b(steel,(left+.025,1.51,0),(.047,.045,2*d-.26))
+    b(steel,(left+.025,(deck+1.5)/2,-d+.13),(.046,1.5-deck,.046))
+
+
+def line_mixer():
+    # 대표 구성. 두 축 구동 머리와 계기, 투입구, 통의 앞쪽 세로 창
+    b,r = base.line_box,base.line_round
+    for s in (-1,1):
+        b("emix_steel",(s*.37,1.52,.91),(.092,2.24,.134))
+        b("emix_black",(s*.37,.55,.846),(.20,.28,.19),.02)
+        b("emix_iron",(s*.37,.47,.38),(.20,.14,1.04))
+    b("emix_white",(0,1.53,1.03),(.97,2.26,.21),.05)
+    b("emix_white",(0,2.51,.33),(.84,.35,1.55),.06)
+    b("emix_black",(0,2.397,-.455),(.71,.034,.035))
+    r("emix_iron",(0,2.76,.27),.31,.16,1,24)
+    r("emix_black",(0,2.85,.27),.28,.04,1,24)
+    for i in range(7):
+        b("emix_steel",(0,2.88,.27+.06*(i-3)),(.38,.03,.024))
+    r("emix_black",(0,2.30,0),.34,.13,1,24)
+    r("emix_steel",(0,.51,0),.83,.10,1,36)
+    for v in (.62,2.055):
+        turn("line_emix_iron",(0,v,0),[(-.03,.781),(-.03,.825),(.03,.825),(.03,.781)],36,1,False)
+    # 앞쪽 창을 비워 작업 중 겹치는 유리를 한 겹으로 제한한다.
+    for key,start,count in (("line_emix_glass",25,4),("line_evessel_steel",29,32)):
+        bm = mesh(key)
+        prev = None
+        for i in range(count+1):
+            a = math.tau*(start+i)/36
+            vs = [bm.verts.new((.801*math.cos(a),.801*math.sin(a),v)) for v in (.632,2.05)]
+            if prev:
+                bm.faces.new((prev[0],vs[0],vs[1],prev[1]))
+            prev = vs
+    r("elid_iron",(0,2.155,0),.84,.15,1,36)
+    turn("line_emix_steel",(.6,2.22,0),[(0,.11),(.23,.11),(.42,.24),(.59,.24),(.59,.205),(.44,.205),(.22,.078),(0,.078)],20,1,False)
+    r("emix_black",(.60,2.455,0),.145,.075)
+    r("emix_steel",(-.61,2.26,0),.057,.69)
+    r("emix_iron",(-.61,2.61,.50),.058,1.12,2)
+    for z in (.06,.84):
+        r("emix_black",(-.61,2.61,z),.086,.07,2)
+    r("emix_iron",(0,2.54,-.496),.151,.13,2,20)
+    r("emix_white",(0,2.54,-.565),.123,.018,2,20)
+    b("emix_black",(0,2.58,-.578),(.014,.09,.013))
+    r("emix_steel",(.985,.69,0),.065,.47,0)
+    r("emix_iron",(1.03,.69,0),.12,.135,0)
+    # 각 날개는 중심 축을 기준으로 반 바퀴 비튼 두 띠로 만든다.
+    r("epaddle_iron",(0,-.65,0),.033,1.39)
+    for s in (-1,1):
+        bm = mesh("line_epaddle_iron")
+        prev = None
+        for i in range(17):
+            t = i/16
+            a = t*math.pi
+            rad = s*min(.197,.018+1.38*min(t,1-t))
+            ring = [bm.verts.new(((rad+u)*math.cos(a)-v*math.sin(a),
+                                  (rad+u)*math.sin(a)+v*math.cos(a),-.18-1.15*t))
+                    for u,v in ((-.019,-.038),(.019,-.038),(.019,.038),(-.019,.038))]
+            if prev is None:
+                bm.faces.new(ring)
+            else:
+                for j in range(4):
+                    bm.faces.new((prev[j-1],prev[j],ring[j],ring[j-1]))
+            prev = ring
+        bm.faces.new(prev)
+    r("edisc_steel",(0,-.65,0),.027,1.35)
+    r("edisc_steel",(0,-1.31,0),.138,.036,1,20)
+    for i in range(10):
+        a = math.tau*i/10
+        b("edisc_steel",(.142*math.cos(a),-1.31+(-1)**i*.018,.142*math.sin(a)),(.038,.068,.038))
+
+
+def line_bearings(kind, points):
+    for x,y in points:
+        base.line_box(kind+"_black",(x,y,.901),(.30,.30,.314),.032)
+        base.line_round(kind+"_iron",(x,y,.736),.126,.056,2)
+        base.line_round(kind+"_steel",(x,y,.54),.063,.41,2)
+
+
+def line_coater():
+    b,r = base.line_box,base.line_round
+    line_bearings("ecoat",[(-3,.673),(-2.41,.903),(-1.75,.733),(3.52,.673)])
+    # 대표 구성. 다이 끝은 x=-1.75에 있고 레일은 폭 방향이다.
+    for key,pts in (("edie_steel",[(-.48,.20),(-.17,.03),(-.072,.012),(-.072,.09),(-.39,.37)]),
+                    ("edie_iron",[(-.38,.39),(.005,.053),(-.024,.23),(-.23,.475)])):
+        bm = mesh("line_"+key)
+        rings = [[bm.verts.new((x,z,y)) for x,y in pts] for z in (-.57,.57)]
+        for ring in rings:
+            bm.faces.new(ring)
+        for j in range(len(pts)):
+            bm.faces.new((rings[0][j-1],rings[0][j],rings[1][j],rings[1][j-1]))
+    b("edie_steel",(-.036,.019,0),(.072,.038,1.14))
+    for i in range(5):
+        r("edie_black",(-.263,.45,-.48+.24*i),.036,.085,1,6)
+    b("edie_black",(-.412,.36,0),(.16,.22,1.28),.02)
+    b("ecoat_steel",(-2.2,1.555,.10),(.09,.112,1.70))
+    b("ecoat_black",(-2.2,1.55,.82),(.30,.27,.26),.03)
+    r("ecoat_iron",(-2.67,1.50,.65),.20,.60,1,18)
+    for y in (1.22,1.79):
+        r("ecoat_steel",(-2.67,y,.65),.22,.05,1,18)
+    r("ecoat_black",(-2.67,1.50,.845),.12,.22,2)
+    r("ecoat_steel",(-2.67,1.845,.65),.046,.12)
+    r("ecoat_steel",(-2.35,1.90,.65),.044,.72,0)
+    r("ecoat_steel",(-2.01,1.69,.65),.043,.48)
+    r("ecoat_iron",(-2.01,1.49,.53),.07,.28,2)
+    # 건조로 안의 띠를 가리지 않도록 위판 앞쪽을 열어 둔다.
+    for i in range(3):
+        x = -.71+1.22*i
+        b("ehood_white",(x,1.93,.185),(1.207,.19,1.36),.025)
+        b("ecoat_white",(x,.454,0),(1.205,.31,1.70),.022)
+        b("ecoat_black",(x,.55,-.85),(.22,.036,.04))
+        b("ecoat_glass",(x,1.268,-.815),(1.145,1.31,.018))
+        b("ehood_white",(x,1.997,-.672),(1.205,.078,.355),.02)
+        b("ecoat_iron",(x,1.58,.125),(.97,.108,1.47))
+        b("ecoat_black",(x,2.025,-.654),(.72,.038,.215),.012)
+        for u in (-.30,.30):
+            b("ecoat_iron",(x+u,1.94,-.485),(.04,.175,.424))
+        for z in (-.31,.53):
+            b("ecoat_steel",(x,1.73,z),(.16,.24,.12))
+        r("ecoat_steel",(x,.916,0),.107,1.44,2)
+        r("ecoat_black",(x,.916,-.736),.046,.05,2,6)
+        r("ecoat_iron",(x,2.116,.288),.307,.188,1,20)
+        r("ecoat_black",(x,2.217,.288),.25,.026,1,20)
+        for j in range(-2,3):
+            b("ecoat_steel",(x,2.24,.288+j*.072),(.394,.026,.034))
+        r("ecoat_steel",(x,2.14,.60),.081,.36,2)
+    r("ecoat_iron",(.51,2.14,.74),.098,3.24,0)
+    for i in range(4):
+        x = -1.32+1.22*i
+        b("ehood_white",(x,1.22,-.81),(.077,1.54,.10),.017)
+        b("ecoat_steel",(x,1.22,.737),(.086,1.30,.14))
+    # 위아래 센서의 가이드와 뒷기둥
+    for y in (.717,1.59):
+        b("ecoat_steel",(2.72,y,0),(.125,.10,1.64))
+    for z in (-.788,.788):
+        b("ecoat_iron",(2.72,.97,z),(.12,1.34,.10),.02)
+
+
+def line_press():
+    b,r = base.line_box,base.line_round
+    line_bearings("ers",[(-2.20,1.26),(2.4,.80),(2.4,2.30)])
+    # 대표 구성. 앞과 뒤의 실린더가 각각 위쪽 베어링을 누른다.
+    for z in (-.855,.855):
+        for x in (-1.135,-.065):
+            b("ers_iron",(x,1.38,z),(.124,2.12,.144),.02)
+            b("ers_steel",(x,1.35,z-.075),(.045,1.95,.014))
+        b("ers_black",(-.6,2.42,z),(1.27,.17,.233),.026)
+        b("ers_iron",(-.6,.84,z),(1.13,.142,.18),.018)
+        b("ers_iron",(-.6,1.21,z),(.96,.22,.165),.034)
+        for x in (-.98,-.22):
+            r("ers_black",(x,1.21,z-.084),.038,.034,2,6)
+        r("ers_steel",(-.6,2.675,z),.158,.35,1,18)
+        for y in (2.535,2.842):
+            r("ers_black",(-.6,y,z),.18,.057,1,16)
+    for x in (-.85,-.35):
+        r("ers_iron",(x,2.62,0),.028,1.74,2,8)
+        for z in (-.855,.855):
+            r("ers_iron",((x-.60)/2,2.62,z),.03,.26,0,8)
+    for y in (1.37,1.75):
+        b("ers_black",(1.3,y,.925),(.42,.354,.29),.036)
+        r("ers_iron",(1.3,y,.785),.16,.135,2,16)
+        for j in range(4):
+            b("ers_steel",(1.495,y-.105+.07*j,.911),(.042,.026,.242))
+    b("ers_iron",(1.86,.375,0),(.40,.07,1.86))
+    for z in (-.906,.906):
+        b("ers_panel",(1.86,.55,z),(.40,.35,.045))
+    for x in (1.68,2.04):
+        b("ers_panel",(x,.55,0),(.04,.35,1.808))
+    # 칼과 축 끝의 나사를 같은 중심에 두고 함께 돌린다.
+    r("eknife_black",(0,0,0),.065,1.66,2,14)
+    for z in (-.45,0,.45):
+        turn("line_eknife_steel",(0,0,z),[(-.021,.145),(-.009,.19),(.009,.19),(.021,.145)],24)
+        for i in range(3):
+            a = math.tau*i/3
+            r("eknife_black",(.102*math.cos(a),.102*math.sin(a),z-.024),.018,.021,2,6)
+    r("eknife_steel",(0,0,-.85),.038,.05,2,6)
+
+
+def line_electrodes():
+    for kind in LINE:
+        line_case(kind)
+    line_mixer()
+    line_coater()
+    line_press()
+    base.line_round("ehub_iron",(0,0,-.029),.087,.062,2,16)
+    base.line_round("ehub_black",(0,0,-.075),.037,.035,2,6)
+    for i in range(3):
+        a = math.tau*i/3
+        base.line_round("ehub_black",(.063*math.cos(a),.063*math.sin(a),-.064),.013,.013,2,6)
+
+
+def preview_line(place,scene,cam):
+    # 라인 부품만 조립한다. 기존 조립 모델은 미리보기에서만 만들어 쓴다.
+    base.line_models()
+    for k in list(base.parts):
+        if k.startswith(("line_tower_", "line_console_")):
+            finish(k)
+        else:
+            base.parts.pop(k).free()
+    cam.data.type = "ORTHO"
+    scene.render.resolution_x,scene.render.resolution_y = 960,570
+    for kind,(left,right,deck,top,d,count) in LINE.items():
+        for ob in list(scene.objects):
+            if ob.type == "MESH":
+                bpy.data.objects.remove(ob,do_unlink=True)
+        place("line_"+kind)
+        place("line_tower",(left+.105,top,d-.19))
+        place("line_console",(right-.15,.69,-d+.085))
+        def roll(x,y,r,depth,c):
+            base.line_round("sample_"+c,(x,y,0),r,depth,2,28)
+            place("line_ehub",(x,y,-.94 if kind=="ers" and x==-.6 else -depth/2))
+        b,r = base.line_box,base.line_round
+        if kind=="emix":
+            place("line_elid")
+            place("line_evessel")
+            for x in (-.365,.365):
+                place("line_epaddle",(x,2.10,0),spin=22)
+            place("line_edisc",(0,2.10,-.385))
+            r("sample_wet",(0,1.09,0),.752,1.08,1,36)
+            b("sample_green",(0,2.49,-.59),(.088,.026,.012))
+        if kind=="ecoat":
+            place("line_edie",(-1.75,1.035,0))
+            place("line_ehood")
+            for args in ((-3,.673,.35,1.2,"foil"),(-2.41,.903,.12,1.26,"steel"),
+                         (-1.75,.733,.29,1.28,"steel"),(3.52,.673,.35,1.2,"dry")):
+                roll(*args)
+            b("sample_foil",(-2.375,1.029,0),(1.25,.012,1.2))
+            b("sample_dry",(.885,1.07,0),(5.27,.088,1.10))
+            b("sample_foil",(.885,1.029,-.575),(5.27,.012,.05))
+            for i in range(3):
+                x = -.71+i*1.22
+                b("sample_hot",(x,1.493,-.53),(.92,.081,.16))
+                b("sample_hot",(x,2.038,-.654),(.66,.036,.16))
+            for y in (.81,1.48):
+                b("sample_black",(2.72,y,-.36),(.245,.20,.24))
+        if kind=="ers":
+            for args in ((-2.2,1.26,.3,1.46,"dry"),(-.6,1.21,.35,1.54,"steel"),
+                         (-.6,1.96,.35,1.54,"steel"),(2.4,.8,.35,.96,"dry"),(2.4,2.3,.30,.96,"dry")):
+                roll(*args)
+            for z in (-.855,.855):
+                b("sample_iron",(-.6,1.96,z),(.96,.34,.165))
+                r("sample_steel",(-.60,2.27,z),.077,.30)
+            b("sample_dry",(-.45,1.59,0),(3.5,.06,1.4))
+            b("sample_foil",(-.45,1.566,-.715),(3.5,.012,.03))
+            for y in (1.37,1.75):
+                place("line_eknife",(1.3,y,.044 if y<1.5 else 0))
+            for z,dy in ((-.225,.42),(.225,-.46)):
+                base.ribbon("line_sample_dry",[(1.3,1.57,0),(2.4,1.57+dy,0)],.03,.42)
+                for v in list(mesh("line_sample_dry").verts)[-8:]:
+                    v.co.y += z
+            for z in (-.66,.66):
+                base.ribbon("line_sample_foil",[(1.3,1.566,0),(1.91,.65,0)],.012,.18)
+                for v in list(mesh("line_sample_foil").verts)[-8:]:
+                    v.co.y += z
+        for k in list(base.parts):
+            finish(k)
+        place("line_sample")
+        base.models = {k:m for k,m in base.models.items() if not k.startswith("line_sample_")}
+        center = Vector(((left+right)/2,0,1.43))
+        cam.location = center+Vector((0,-8.66025,5))
+        cam.rotation_euler = (center-cam.location).to_track_quat("-Z","Y").to_euler()
+        cam.data.ortho_scale = max(6.7,right-left+.4)
+        scene.render.filepath = str(base.PREVIEW/("line_"+kind+".png"))
+        bpy.ops.render.render(write_still=True)
+        if kind!="ers":
+            for ob in list(scene.objects):
+                if ob.name.startswith(("line_evessel","line_elid","line_ehood")):
+                    ob.hide_render = True
+            scene.render.filepath = str(base.PREVIEW/("line_"+kind+"_work.png"))
+            bpy.ops.render.render(write_still=True)
+
+
 def preview():
     base.clear_scene()
     base.stations()
@@ -611,6 +918,9 @@ def preview():
     scene.render.resolution_percentage = 100
     scene.render.film_transparent = True
     base.PREVIEW.mkdir(parents=True,exist_ok=True)
+    if "--line" in sys.argv:
+        preview_line(place,scene,cam)
+        return
     for name,x,y,yaw,pitch,dist in (("unwind",0,1.33,-10,15,8.55),("die",-1.73,1.47,-24,18,4.65),
                                     ("dry",.12,1.4,-12,13,4.90),("gauge",1.78,1.26,-13,19,4.5),
                                     ("rewind",1.5,1.19,-10,17,5.66),
@@ -649,6 +959,7 @@ if __name__ == "__main__":
     dial()
     mixer()
     press_frame()
+    line_electrodes()
     finish()
     base.OUT = OUT
     base.export()
