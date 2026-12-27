@@ -110,17 +110,17 @@ namespace BatteryFactory.App
         static readonly Color Steel = new Color(0.62f, 0.66f, 0.70f);
         static readonly Color DarkSteel = new Color(0.26f, 0.29f, 0.33f);
         static readonly Color Table = new Color(0.36f, 0.40f, 0.46f);
-        static readonly Color Alu = new Color(0.82f, 0.84f, 0.88f);
-        static readonly Color Copper = new Color(0.86f, 0.52f, 0.30f);
-        static readonly Color CathodeBlack = new Color(0.13f, 0.14f, 0.18f);
-        static readonly Color AnodeGray = new Color(0.25f, 0.25f, 0.27f);
+        internal static readonly Color Alu = new Color(0.82f, 0.84f, 0.88f);
+        internal static readonly Color Copper = new Color(0.86f, 0.52f, 0.30f);
+        internal static readonly Color CathodeBlack = new Color(0.13f, 0.14f, 0.18f);
+        internal static readonly Color AnodeGray = new Color(0.25f, 0.25f, 0.27f);
         static readonly Color CarbonBlack = new Color(0.03f, 0.03f, 0.04f);
         static readonly Color Binder = new Color(0.93f, 0.88f, 0.70f);
         static readonly Color Solvent = new Color(0.55f, 0.78f, 0.95f);
         static readonly Color Liquid = new Color(0.25f, 0.60f, 1.00f);
-        static readonly Color Separator = new Color(0.95f, 0.95f, 0.97f);
+        internal static readonly Color Separator = new Color(0.95f, 0.95f, 0.97f);
         static readonly Color Gold = new Color(0.90f, 0.68f, 0.22f);
-        static readonly Color PouchSilver = new Color(0.74f, 0.76f, 0.80f);
+        internal static readonly Color PouchSilver = new Color(0.74f, 0.76f, 0.80f);
         static readonly Color Warn = new Color(1f, 0.75f, 0.15f);
         static readonly Color GlassTint = new Color(0.75f, 0.88f, 1f, 0.16f);
         static readonly Color ToolBlue = new Color(0.20f, 0.50f, 0.85f);
@@ -145,6 +145,9 @@ namespace BatteryFactory.App
         // 비추기는 이 묶음만 읽는다. 완성품과 꺼진 무대는 제외한다.
         public Transform ActiveGroup => Visible && shownGroup != null &&
             shownGroup != "finished" && shownGroup != "cylFinished" ? groups[shownGroup] : null;
+
+        /// <summary>마지막에 그린 묶음. 창이 꺼져 있어도 읽을 수 있다 (쉬는 설비를 만들 때).</summary>
+        public Transform ShownGroup => shownGroup != null ? groups[shownGroup] : null;
 
         public Camera Cam => cam;
         public RenderTexture Target => target;

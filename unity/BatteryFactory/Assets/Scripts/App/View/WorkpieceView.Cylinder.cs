@@ -111,7 +111,7 @@ namespace BatteryFactory.App
         float cyLabelTurns = -1f;
         string cyTurnsLabel;
 
-        static readonly Color WindFilm = new Color(.74f, .76f, .79f);
+        internal static readonly Color WindFilm = new Color(.74f, .76f, .79f);
         static Color WindColor(int i) => i == 0 ? AnodeGray : i == 2 ? CathodeBlack : WindFilm;
         static Vector3 CyRadial(float a) => new Vector3(Mathf.Sin(a), 0, -Mathf.Cos(a));
         static float RollRadius(WorkpieceSpec w, in CanShape c) => Mathf.Min(w.RollMm * 0.5f, c.InnerR * 0.985f) * CanScale(w);

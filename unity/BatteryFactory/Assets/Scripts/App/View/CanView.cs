@@ -40,8 +40,8 @@ namespace BatteryFactory.App
         /// <summary>mm → 무대 단위 (원통형 장면).</summary>
         internal static float CanScale(WorkpieceSpec w) => CanStageHeight / Mathf.Max(1f, w.HeightMm);
 
-        static readonly Color CanSteel = new Color(0.74f, 0.76f, 0.79f);
-        static readonly Color SleeveColor = new Color(0.20f, 0.42f, 0.62f);
+        internal static readonly Color CanSteel = new Color(0.74f, 0.76f, 0.79f);
+        internal static readonly Color SleeveColor = new Color(0.20f, 0.42f, 0.62f);
         static readonly Color GasketColor = new Color(0.16f, 0.17f, 0.19f);
         static readonly Color GraphiteCut = new Color(0.33f, 0.32f, 0.33f);
 

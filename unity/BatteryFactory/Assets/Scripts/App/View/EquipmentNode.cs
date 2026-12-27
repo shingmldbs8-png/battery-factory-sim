@@ -18,51 +18,34 @@ namespace BatteryFactory.App
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         static readonly int ColorId = Shader.PropertyToID("_Color");
 
-        // 외함을 먼저 조립한다. 그 뒤에 붙이는 도구와 제품은 켜진 상태를 따로 보존한다.
-        int firstTool, firstChild;
-        readonly List<Renderer> hidden = new List<Renderer>();
-        readonly HashSet<Renderer> doors = new HashSet<Renderer>();
+        /// <summary>외함의 안쪽. 장면은 이 상자에 맞춰 넣는다.</summary>
         public Bounds Interior { get; private set; }
 
-        internal void BeginTools(float left, float right, float deck, float ceiling, float front, float back)
+        internal void SetInterior(float left, float right, float deck, float ceiling, float front, float back)
         {
             var box = new Bounds();
             box.SetMinMax(new Vector3(left,deck,front), new Vector3(right,ceiling,back));
             Interior = box;
-            firstTool = parts.Count;
-            firstChild = transform.childCount;
         }
 
-        internal void KeepDoor(Transform door) => doors.Add(door.GetComponent<Renderer>());
+        /// <summary>쉬는 동안 보이는 속. 자기 차례가 되면 숨기고 창의 장면을 비춘다.</summary>
+        public Transform Rest { get; private set; }
 
-        internal void ShowTools(bool show)
+        internal void SetRest(Transform rest)
         {
-            if (show)
+            if (Rest != null)
             {
-                foreach (var r in hidden) if (r != null) r.enabled = true;
-                hidden.Clear();
-                return;
+                var old = Rest;
+                parts.RemoveAll(p => p.r == null || p.r.transform.IsChildOf(old));
+                FactoryLine.Kill(old.gameObject);
             }
-            for (int i = firstTool; i < parts.Count; i++)
-            {
-                var r = parts[i].r;
-                if (r == null || !r.enabled || doors.Contains(r)) continue;
-                hidden.Add(r);
-                r.enabled = false;
-            }
+            Rest = rest;
+            if (rest != null) Repaint();
         }
 
-        // 화면용 값. 전극 도구의 기존 좌표와 축 관계는 그대로 두고 묶음 전체를 줄인다.
-        internal void FitTools(float left, float right, float floor, float top)
+        internal void ShowRest(bool show)
         {
-            var root = new GameObject("Tools").transform;
-            root.SetParent(transform,false);
-            while (transform.GetChild(firstChild) != root)
-                transform.GetChild(firstChild).SetParent(root,false);
-            float scale = Mathf.Min(1, Mathf.Min(Interior.size.x/(right-left),Interior.size.y/(top-floor)));
-            root.localScale = Vector3.one*scale;
-            root.localPosition = new Vector3(Interior.center.x-scale*(left+right)/2,
-                Interior.min.y-scale*floor, Interior.center.z);
+            if (Rest != null) Rest.gameObject.SetActive(show);
         }
 
         public bool Selected { get; private set; }
@@ -160,8 +143,10 @@ namespace BatteryFactory.App
 
         Color Shade(Color c)
         {
+            float alpha = c.a;   // 유리는 흐리게 해도 속이 보인다
             if (Selected && !Opened) c = Color.Lerp(c, new Color(1f, 0.85f, 0.3f), 0.55f);
             if (Dimmed) c = Color.Lerp(c, DimColor, 0.7f);
+            c.a = alpha;
             return c;
         }
 

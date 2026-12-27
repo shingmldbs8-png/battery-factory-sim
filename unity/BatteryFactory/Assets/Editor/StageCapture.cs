@@ -123,9 +123,9 @@ public static class StageCapture
                 }
             shot?.Close();
             UnityEngine.Object.DestroyImmediate(go);
-            if (Want("line")) { Line(method, Path.Combine(dir, size + "_99_line.png")); count++; }
-            if (Want("machine")) count += Machines(method, dir, size, false);
-            if (only.Length > 0 && Want("electrode")) count += Machines(method, dir, size, true);
+            if (Want("line")) { Line(spec, Path.Combine(dir, size + "_99_line.png")); count++; }
+            if (Want("machine")) count += Machines(spec, dir, size, false);
+            if (only.Length > 0 && Want("electrode")) count += Machines(spec, dir, size, true);
         }
         Debug.Log($"원통형 촬영 완료: {count}장 → {dir}");
     }
@@ -141,7 +141,6 @@ public static class StageCapture
         {
             line = new GameObject("line").AddComponent<FactoryLine>();
             line.Build(method);
-            line.ApplyVisuals(id => VisualParams.Current(id));
             cam = new GameObject("cam").AddComponent<Camera>();
             cam.orthographic = true;
             cam.clearFlags = CameraClearFlags.SolidColor;
@@ -196,13 +195,22 @@ public static class StageCapture
         UnityEngine.Object.DestroyImmediate(tex);
     }
 
-    /// <summary>공장 라인 전체를 게임 시점(아이소메트릭)으로 찍는다.</summary>
-    static void Line(string method, string path)
+    /// <summary>설비마다 쉬는 모습까지 채운 라인.</summary>
+    static FactoryLine Resting(WorkpieceSpec spec, WorkpieceView view)
     {
-        var go = new GameObject("line");
-        var line = go.AddComponent<FactoryLine>();
-        line.Build(method);
-        line.ApplyVisuals(id => VisualParams.Current(id));
+        var line = new GameObject("line").AddComponent<FactoryLine>();
+        line.Build(spec.Method);
+        line.SetProduct("촬영", spec);
+        while (!line.Resting.Ready) line.PrepareRest(view, id => VisualParams.Current(id));
+        return line;
+    }
+
+    /// <summary>공장 라인 전체를 게임 시점(아이소메트릭)으로 찍는다.</summary>
+    static void Line(WorkpieceSpec spec, string path)
+    {
+        var view = new GameObject("stage").AddComponent<WorkpieceView>();
+        var line = Resting(spec, view);
+        var go = line.gameObject;
         var cg = new GameObject("cam");
         var cam = cg.AddComponent<Camera>();
         cam.orthographic = true;
@@ -219,17 +227,20 @@ public static class StageCapture
         Write(rt, path);
         cam.targetTexture = null;
         UnityEngine.Object.DestroyImmediate(cg);
+        UnityEngine.Object.DestroyImmediate(view.gameObject);
         UnityEngine.Object.DestroyImmediate(go);
         rt.Release();
     }
 
-    /// <summary>라인 설비를 공정 확대 시점으로 한 대씩 찍는다: 평소 모습과 작업 중(덮개가 투명해진 모습).</summary>
-    static int Machines(string method, string dir, string size, bool electrode)
+    /// <summary>라인 설비를 공정 확대 시점으로 한 대씩 찍는다: 쉬는 모습과 첫 공정의 첫 순간을 비춘 모습(둘이 같아야 한다).</summary>
+    static int Machines(WorkpieceSpec spec, string dir, string size, bool electrode)
     {
-        var go = new GameObject("line");
-        var line = go.AddComponent<FactoryLine>();
-        line.Build(method);
-        line.ApplyVisuals(id => VisualParams.Current(id));
+        var view = new GameObject("stage").AddComponent<WorkpieceView>();
+        var line = Resting(spec, view);
+        var go = line.gameObject;
+        view.Resize(320, 200);
+        view.Visible = true;
+        var chain = ProcessCatalog.Keys(spec.Method);
         var cg = new GameObject("cam");
         var cam = cg.AddComponent<Camera>();
         cam.orthographic = true;
@@ -249,9 +260,13 @@ public static class StageCapture
             cam.transform.position = n.transform.TransformPoint(box.center) - cam.transform.forward * 60f;
             foreach (bool open in new[] { false, true })
             {
-                line.SetPassing(open ? n.StepId : null, open ? 0.6f : 0f);
-                var animator = line.AnimatorOf(n.StepId);
-                if (open && animator != null) animator.Advance(0.5f);
+                int at = chain.FindIndex(k => ProcessCatalog.Find(k).NodeId == n.StepId);
+                if (open)
+                {
+                    view.Show(WorkpieceTimeline.At(chain, at, 0, 0), spec, chain[at], DetailCatalog.For(chain[at])[0].Tag, 0, VisualParams.Current(ProcessCatalog.Find(chain[at]).EngineId), 0);
+                    line.MirrorWorkpiece(view, spec, chain[at]);
+                }
+                else line.StopMirror();
                 cam.Render();
                 cam.Render();
                 Write(rt, Path.Combine(dir, $"{size}_98_{i:00}_{n.StepId}_{(open ? "work" : "idle")}.png"));
@@ -260,6 +275,7 @@ public static class StageCapture
         }
         cam.targetTexture = null;
         UnityEngine.Object.DestroyImmediate(cg);
+        UnityEngine.Object.DestroyImmediate(view.gameObject);
         UnityEngine.Object.DestroyImmediate(go);
         rt.Release();
         return count;

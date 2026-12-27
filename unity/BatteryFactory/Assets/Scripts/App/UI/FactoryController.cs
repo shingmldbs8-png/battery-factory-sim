@@ -208,7 +208,7 @@ namespace BatteryFactory.App
             cam.FitHeight = FactoryLine.LineDepth * Mathf.Sin(CameraController.Pitch * Mathf.Deg2Rad) + 4f;
             cam.ResetView();
             RebuildNodeLabels();
-            ApplyVisuals();
+            RefreshLineProduct();
             RefreshNodeWarnings();
             selected = null;
             if (selectedKey == null) return;
@@ -596,7 +596,7 @@ namespace BatteryFactory.App
             if (node != null)
             {
                 var a = node.GetComponent<EquipmentAnimator>();
-                if (a != null) { a.Speed = EquipmentAnimator.WorkSpeed; a.ActiveStage = FactoryLine.PartStage(seg.Stage?.Tag); }
+                if (a != null) a.Speed = EquipmentAnimator.WorkSpeed;
             }
             AimScene(seg, 0.7f);
             if (selectedKey != proc.Key) SelectProcess(proc.Key, false);
@@ -887,8 +887,10 @@ namespace BatteryFactory.App
                 visualsTimer = 0.25f;
                 if (trial) RefreshWatchSpec();
                 else if (!Producing && activeTab == "condition") condition.Change.Refresh(condition.Process);
-                ApplyVisuals();
+                RefreshLineProduct();
             }
+            // 쉬는 설비의 속은 창이 꺼져 있을 때 한 프레임에 한 대씩 채운다
+            if (!Producing) line.PrepareRest(workpiece, VisualFor);
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 if (Producing) director.Skip();
@@ -936,10 +938,19 @@ namespace BatteryFactory.App
             return VisualParams.Current(stepId, sr);
         }
 
-        void ApplyVisuals()
+        string productKey;
+
+        /// <summary>형식·적층 방식·캔 규격이 바뀌면 쉬는 설비와 벨트 위 제품을 그 규격으로 바꾼다.</summary>
+        async void RefreshLineProduct()
         {
-            if (line == null) return;
-            line.ApplyVisuals(VisualFor);
+            string key = GameSession.Request.StackingMethod + "|" + GameSession.CanSize;
+            if (line == null || key == productKey) return;
+            productKey = key;
+            var req = GameSession.Clone(GameSession.Request);
+            WorkpieceSpec product;
+            try { product = WorkpieceSpec.From(await GameSession.Backend.Simulate(req), req); }
+            catch (SimError) { product = new WorkpieceSpec { Method = req.StackingMethod }; }   // 계산할 수 없는 조건이면 대표 크기로
+            if (line != null && productKey == key) line.SetProduct(key, product);
         }
 
         Vector2 WorldToPanel(IPanel panel, Vector3 world, out bool visible)

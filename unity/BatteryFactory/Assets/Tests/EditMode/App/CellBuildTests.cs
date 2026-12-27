@@ -245,9 +245,9 @@ namespace BatteryFactory.App.Tests
         static string Snapshot(GameObject go) => string.Join(";", go.GetComponentsInChildren<Renderer>()
             .Select(r => $"{r.transform.position:F3}{r.transform.lossyScale:F3}{r.bounds.size:F3}"));
 
-        // ── R-39 덮개 반투명 + 소재 통과 ──
+        // ── R-39 덮개 반투명. 속의 움직임은 LineMirrorTests가 본다 ──
         [Test]
-        public void IT20_EquipmentOpensAndPassesMaterial()
+        public void IT20_EquipmentOpensAndCloses()
         {
             Assert.IsNotNull(WorkpieceView.Glass, "Resources/Materials/WorkGlass 없음 (메뉴 BatteryFactory/작업물 재질 만들기)");
             var go = new GameObject("line");
@@ -256,24 +256,17 @@ namespace BatteryFactory.App.Tests
                 var line = go.AddComponent<FactoryLine>();
                 foreach (var method in Methods)
                 {
-                    var chain = Chain(method);
                     line.Build(method);
-                    foreach (var key in chain)
+                    foreach (var node in line.Nodes)
                     {
-                        string id = ProcessCatalog.Find(key).NodeId;
-                        var (from, to) = FactoryLine.PassRange(key);
-                        Assert.Less(from, to, key);
-                        var node = line.Find(id);
-                        line.SetPassing(id, Mathf.Lerp(from, to, 0.15f));
-                        Assert.IsTrue(node.Opened, id);
-                        var a = Snapshot(node.gameObject) + Colors(node.gameObject);
-                        line.SetPassing(id, Mathf.Lerp(from, to, 0.6f));
-                        Assert.AreNotEqual(a, Snapshot(node.gameObject) + Colors(node.gameObject), key + ": 소재가 움직이지 않음");
+                        string closed = Colors(node.gameObject);
+                        node.SetOpened(true);
+                        if (node.CoverCount > 0) Assert.AreNotEqual(closed, Colors(node.gameObject), node.StepId + " 덮개가 그대로");
+                        node.SetOpened(false);
+                        Assert.AreEqual(closed, Colors(node.gameObject), node.StepId);
                     }
-                    foreach (var id in new[] { "cathode.mixing", "cathode.coating", "nd", "vacuum_seal", "formation", "aging_degassing" })
+                    foreach (var id in new[] { "vacuum_seal", "formation", "aging_degassing" })
                         Assert.Greater(line.Find(id).CoverCount, 0, id + " 덮개 없음");
-                    line.SetPassing(null, 0f);
-                    Assert.IsTrue(line.Nodes.All(n => !n.Opened), "끝나면 모두 닫힘");
                 }
             }
             finally { Object.DestroyImmediate(go); }

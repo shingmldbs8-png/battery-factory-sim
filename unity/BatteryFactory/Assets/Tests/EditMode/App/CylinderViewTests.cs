@@ -246,7 +246,7 @@ namespace BatteryFactory.App.Tests
         }
 
         [Test]
-        public void Line_NodesStagesAndPasses()
+        public void Line_NodesAndMaterials()
         {
             var go = new GameObject("line");
             try
@@ -261,21 +261,7 @@ namespace BatteryFactory.App.Tests
                     foreach (var r in go.GetComponentsInChildren<Renderer>(true))
                         Assert.IsTrue(r.sharedMaterial == WorkpieceView.Solid || r.sharedMaterial == WorkpieceView.Glass, r.name);
                     foreach (var key in chain)
-                    {
-                        var p = ProcessCatalog.Find(key);
-                        Assert.IsNotNull(VisualParams.Current(ProcessCatalog.EngineOfNode(p.NodeId)), p.NodeId);
-                        var tags = line.AnimatorOf(p.NodeId).Motions.Select(m => m.Stage).ToList();
-                        if (p.Def.Zone != "electrode")
-                            foreach (var d in DetailCatalog.For(key)) CollectionAssert.Contains(tags, FactoryLine.PartStage(d.Tag), $"{key}/{d.Tag} 에 움직이는 부품 없음");
-                        var (from, to) = FactoryLine.PassRange(key);
-                        var node = line.Find(p.NodeId);
-                        line.SetPassing(p.NodeId, Mathf.Lerp(from, to, 0.15f));
-                        var a = Snapshot(node.gameObject);
-                        line.SetPassing(p.NodeId, Mathf.Lerp(from, to, 0.6f));
-                        Assert.AreNotEqual(a, Snapshot(node.gameObject), key + ": 소재가 움직이지 않음");
-                    }
-                    line.ApplyVisuals(id => VisualParams.Current(id));
-                    line.SetPassing(null, 0f);
+                        Assert.IsNotNull(VisualParams.Current(ProcessCatalog.Find(key).EngineId), key);
                 }
             }
             finally { Object.DestroyImmediate(go); }

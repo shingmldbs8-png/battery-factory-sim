@@ -1,4 +1,4 @@
-// 경로를 따라 전극 시트·셀이 반복해서 흘러가는 애니메이션.
+// 벨트를 따라 그 구간의 제품이 반복해서 흘러가는 애니메이션.
 using UnityEngine;
 
 namespace BatteryFactory.App
@@ -7,38 +7,38 @@ namespace BatteryFactory.App
     {
         Vector3[] path;
         float[] cumulative;
-        float length, speed;
+        float length, speed, phase;
         Transform[] items;
-        float phase, lift = 0.2f;
 
         /// <summary>흐름 속도 배율 (평소 0.35, 제작 중 1 이상).</summary>
         public float SpeedScale = EquipmentAnimator.IdleSpeed * 2f;
+        public LineGoods.Kind Kind { get; private set; }
 
-        /// <summary>플레이 중엔 Destroy, 에디터(테스트)에선 DestroyImmediate.</summary>
-        static void Kill(Object o) => FactoryLine.Kill(o);
-
-        public void Init(Vector3[] localPath, Color color, int count, float speed, bool sheet, bool round = false)
+        internal void Init(Vector3[] localPath, LineGoods.Kind kind, int count, float speed)
         {
             path = localPath;
-            if (round) lift = 0.36f;   // 세워서 옮기므로 가운데가 더 높다
+            Kind = kind;
             this.speed = speed;
             cumulative = new float[path.Length];
             for (int i = 1; i < path.Length; i++) cumulative[i] = cumulative[i - 1] + Vector3.Distance(path[i - 1], path[i]);
             length = Mathf.Max(0.01f, cumulative[path.Length - 1]);
             items = new Transform[count];
-            var mpb = new MaterialPropertyBlock();
-            mpb.SetColor("_BaseColor", color);
-            mpb.SetColor("_Color", color);
             for (int i = 0; i < count; i++)
             {
-                var go = FactoryLine.Primitive(round ? PrimitiveType.Cylinder : PrimitiveType.Cube);
-                go.name = sheet ? "전극 시트" : "셀";
-                Kill(go.GetComponent<Collider>());
-                go.transform.SetParent(transform, false);
-                go.transform.localScale = round ? new Vector3(0.24f, 0.22f, 0.24f) : sheet ? new Vector3(0.5f, 0.04f, 0.6f) : new Vector3(0.45f, 0.12f, 0.6f);
-                go.GetComponent<Renderer>().SetPropertyBlock(mpb);
-                items[i] = go.transform;
+                items[i] = new GameObject(kind.ToString()).transform;
+                items[i].SetParent(transform, false);
             }
+        }
+
+        /// <summary>제품 모양을 바꿔 끼운다. 메시는 같은 제품끼리 함께 쓴다.</summary>
+        internal void Fill(LineGoods goods)
+        {
+            foreach (var item in items)
+            {
+                for (int i = item.childCount - 1; i >= 0; i--) FactoryLine.Kill(item.GetChild(i).gameObject);
+                goods.Put(Kind, item);
+            }
+            Place();
         }
 
         Vector3 At(float d)
@@ -55,16 +55,18 @@ namespace BatteryFactory.App
             return path[path.Length - 1];
         }
 
+        void Place()
+        {
+            float t = phase * speed;
+            for (int i = 0; i < items.Length; i++)
+                items[i].localPosition = At(Mathf.Repeat(t + i * length / items.Length, length)) + Vector3.up * FactoryLine.BeltTop;
+        }
+
         void Update()
         {
             if (items == null) return;
             phase += Time.deltaTime * SpeedScale;
-            float t = phase * speed;
-            for (int i = 0; i < items.Length; i++)
-            {
-                float d = Mathf.Repeat(t + i * length / items.Length, length);
-                items[i].localPosition = At(d) + Vector3.up * lift;
-            }
+            Place();
         }
     }
 }

@@ -86,37 +86,32 @@ namespace BatteryFactory.App.Tests
 
         // ── UT-20 부품 동작 ──
         [Test]
-        public void UT20_MotionMath_DeterministicAndPeriodic()
+        public void UT20_Beacon_BlinksAndStopsAtSpeedZero()
         {
-            Assert.AreEqual(MotionMath.Stroke01(0.3f, 1f), MotionMath.Stroke01(1.3f, 1f), 1e-4);
-            Assert.AreEqual(0f, MotionMath.Stroke01(0f, 1f), 1e-5);
-            Assert.AreEqual(1f, MotionMath.Stroke01(0.5f, 1f), 1e-5);
-            Assert.AreEqual(90f, MotionMath.SpinAngle(0.5f, 180f), 1e-3);
             Assert.AreEqual(1f, MotionMath.Blink01(0.1f, 1f));
             Assert.AreEqual(0f, MotionMath.Blink01(0.6f, 1f));
-            Assert.AreEqual(0.5f, MotionMath.Slide(2.5f, 1f, 2f), 1e-4);
-        }
-
-        [Test]
-        public void UT20_Animator_SpeedZeroStops_StageBoost()
-        {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Assert.AreEqual(1f, MotionMath.Blink01(1.1f, 1f));
+            var go = new GameObject("line");
             try
             {
-                var a = go.AddComponent<EquipmentAnimator>();
-                var m = a.Add(go.transform, MotionKind.Stroke, Vector3.up, 1f, 1f, "press");
+                var line = go.AddComponent<FactoryLine>();
+                line.Build("lami_stack");
+                var a = line.AnimatorOf("nd");
+                Color Lamp()
+                {
+                    var block = new MaterialPropertyBlock();
+                    a.Lamp.GetPropertyBlock(block);
+                    return block.GetColor("_BaseColor");
+                }
+                var on = Lamp();
                 a.Speed = 0f;
-                a.Advance(0.25f);
-                Assert.AreEqual(0f, go.transform.localPosition.y, 1e-5, "속도 0이면 정지");
+                a.Advance(0.6f);
+                Assert.AreEqual(on, Lamp(), "속도 0이면 그대로");
                 a.Speed = 1f;
-                a.Advance(0.25f);
-                float y1 = go.transform.localPosition.y;
-                a.Advance(1f);                   // 한 주기 뒤 같은 자세
-                Assert.AreEqual(y1, go.transform.localPosition.y, 1e-4);
-                Assert.Greater(EquipmentAnimator.StageBoost("press", "press"), 1f);
-                Assert.Less(EquipmentAnimator.StageBoost("press", "slit"), 1f);
-                Assert.AreEqual(1f, EquipmentAnimator.StageBoost(null, "press"));
-                Assert.AreEqual(1.25f, m.Phase, 1e-4);
+                a.Advance(0.6f);
+                Assert.AreNotEqual(on, Lamp());
+                a.Advance(0.5f);
+                Assert.AreEqual(on, Lamp());
             }
             finally { Object.DestroyImmediate(go); }
         }
@@ -317,25 +312,6 @@ namespace BatteryFactory.App.Tests
             Up("stack_fold", "n_layers", v => v.Layers);
             Assert.IsFalse(With("nd", "notching_method", "die").Laser);
             Assert.IsTrue(With("nd", "notching_method", "laser").Laser);
-
-            // 설비에 반영: 적층 수만큼 전극이 보이고, 모든 설비 갱신이 오류 없이 돈다
-            var go = new GameObject("line");
-            try
-            {
-                var line = go.AddComponent<FactoryLine>();
-                line.Build("lami_stack");
-                var spec = VisualParams.SpecsOf("lami_stack")["n_layers"];
-                foreach (var n in new[] { spec.Min.Value, spec.Max.Value })
-                {
-                    var vp = With("lami_stack", "n_layers", n);
-                    line.ApplyVisuals(id => id == "lami_stack" ? vp : VisualParams.Current(id));
-                    var node = line.Find("lami_stack");
-                    int sheets = node.GetComponentsInChildren<Transform>(true)
-                        .Count(t => t.gameObject.activeSelf && t.name.StartsWith("layer"));
-                    Assert.AreEqual(vp.Layers, sheets, $"적층 {n}장");
-                }
-            }
-            finally { Object.DestroyImmediate(go); }
         }
 
         // ── IT-19 결함 표시는 리스크 보통 이상일 때만 ──

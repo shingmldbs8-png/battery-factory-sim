@@ -5,6 +5,7 @@
 //   [-benchmethod azs]  파우치 적층 방식으로 점검한다 (lami_stack, stack_fold, azs)
 //   [-benchstep cyl_wind]  평균 fps를 측정할 공정 (없으면 슬리팅, line이면 공장 전체 화면)
 //   [-benchplay]  [제작]을 눌러 공정 상세를 4배속으로 끝까지 재생하고 결과·비교 화면을 찍는다 (14_cylindrical.md ST-90·91)
+//   [-benchview overview]  제작 보기 방식 (overview, follow, detail. 없으면 detail)
 // 저장(이어하기)은 건드리지 않는다.
 using System;
 using System.Collections;
@@ -22,7 +23,7 @@ namespace BatteryFactory.App
         string dir;
         float seconds = 30f;
         bool shots, play;
-        string size, step, method;
+        string size, step, method, view;
         int errors;
         readonly StringBuilder report = new StringBuilder();
 
@@ -46,6 +47,7 @@ namespace BatteryFactory.App
             b.size = After("-benchsize");
             b.step = After("-benchstep");
             b.method = After("-benchmethod");
+            b.view = After("-benchview");
             GameSession.Persist = false;
             if (After("-benchsec") is string sec) float.TryParse(sec, NumberStyles.Float, CultureInfo.InvariantCulture, out b.seconds);
         }
@@ -154,7 +156,7 @@ namespace BatteryFactory.App
         /// <summary>제작을 처음부터 끝까지 재생한다. 끝나면 완성품, 결과, 파우치와의 비교 화면을 찍는다.</summary>
         IEnumerator PlayAll(FactoryController f)
         {
-            GameSession.ViewMode = ViewMode.Detail;
+            GameSession.ViewMode = Enum.TryParse(view, true, out ViewMode mode) ? mode : ViewMode.Detail;
             f.Build();
             float limit = Time.realtimeSinceStartup + 10f;
             while (!f.Producing && Time.realtimeSinceStartup < limit) yield return null;

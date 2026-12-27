@@ -105,48 +105,6 @@ namespace BatteryFactory.App.Tests
             Assert.AreEqual(0f, MachineCycle.Tool01("없는 공정", 0.5f));
         }
 
-        // ── 애니메이터 Cycle 동작: 부품 자세와 제품 함수가 같은 위상을 받는다 ──
-        [Test]
-        public void UT75b_AnimatorCycleSharesPhase()
-        {
-            var go = new GameObject("t");
-            try
-            {
-                var a = go.AddComponent<EquipmentAnimator>();
-                a.Speed = 1f;
-                float seen = -1f;
-                a.AddCycle(go.transform, "notching", Vector3.down, 1f, 1f, "notch", 0, (ph, idx) => seen = ph);
-                a.Advance(1.55f);
-                Assert.AreEqual(0.55f, seen, 1e-4);
-                Assert.AreEqual(-MachineCycle.Tool01("notching", 0.55f), go.transform.localPosition.y, 1e-4);
-            }
-            finally { Object.DestroyImmediate(go); }
-        }
-
-        // ── IT-70 쉬는 라인 노칭기는 자르지 않는다. 자르는 모습은 창과 비춘 장면에만 있다 (설계 20) ──
-        [Test]
-        public void IT70_IdleLineNotcherDoesNotCut()
-        {
-            var go = new GameObject("line");
-            try
-            {
-                var line = go.AddComponent<FactoryLine>();
-                line.Build("lami_stack");
-                var nd = line.Find("nd");
-                var a = nd.GetComponent<EquipmentAnimator>();
-                a.Speed = 1f;
-                a.ActiveStage = null;
-                var pool = nd.GetComponentInChildren<ScrapPool>();
-                Assert.IsNotNull(pool);
-                for (int i = 0; i < 40; i++)
-                {
-                    a.Advance(FactoryLine.NotchPeriod * 0.25f);
-                    Assert.AreEqual(0, pool.Active, "쉬는 동안에는 자투리가 없음");
-                }
-            }
-            finally { Object.DestroyImmediate(go); }
-        }
-
         // ── IT-71 상세 보기 단계 진행률 → 사이클 위상 ──
         [Test]
         public void IT71_StagePhaseMapsIntoCycle()

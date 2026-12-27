@@ -5,6 +5,7 @@ using UnityEngine;
 
 namespace BatteryFactory.App
 {
+    [ExecuteAlways]   // 편집기 테스트에서도 만든 메시를 지운다
     public sealed class FoilLook : MonoBehaviour
     {
         public const float UmToUnit = .0011f, SlitCoatScale = .6f;

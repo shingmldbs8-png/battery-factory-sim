@@ -15,10 +15,11 @@ namespace BatteryFactory.App
             (t.parent.name == "roundBase" || t.parent.name == "cellBase");
         const float FloorWidth = 10f;
 
+        internal static bool IsBackgroundPart(Transform t) => Frame(t.name) || (FloorBar(t) && t.localScale.x > FloorWidth);
+
         public static bool IsBackground(Transform t)
         {
-            for (; t != null; t = t.parent)
-                if (Frame(t.name) || (FloorBar(t) && t.localScale.x > FloorWidth)) return true;
+            for (; t != null; t = t.parent) if (IsBackgroundPart(t)) return true;
             return false;
         }
 
@@ -250,7 +251,7 @@ namespace BatteryFactory.App
                 Hide();
                 machine = node;
                 machine.SetOpened(true);
-                machine.ShowTools(false);
+                machine.ShowRest(false);
                 Root.SetParent(node.transform,false);
             }
             if (!Root.localPosition.Equals(fit.Position) || !Root.localRotation.Equals(fit.Rotation))
@@ -279,7 +280,7 @@ namespace BatteryFactory.App
             if (machine == null) return;
             Root.gameObject.SetActive(false);
             Root.SetParent(home,false);
-            machine.ShowTools(true);
+            machine.ShowRest(true);
             machine.SetOpened(false);
             machine = null;
         }
