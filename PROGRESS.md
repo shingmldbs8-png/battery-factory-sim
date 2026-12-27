@@ -248,7 +248,7 @@
 
 ## 다음 할 일
 - **파우치 확대 장면 그래픽**: 설계 `docs/design/18_pouch_zoom_realism.md`, 1·2묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/53~54`)과 바탕화면 게임을 보고 AT-25를 판단
-- **원통형 활성화 확대 장면** (함침~품질검사, 7개 공정 9장면): 설계안 `docs/design/19_cylinder_finish_realism.md` **승인 (2026-12-27)**. 지금 모습 `docs/screenshots/55_cylinder_finish_before.png` (빈 배경 평균 48%). 지시서 `prompts/15_codex_cylinder_finish_realism.md`로 코덱스가 한 묶음으로 제작 중
+- **원통형 활성화 확대 장면** (함침~품질검사, 7개 공정 9장면): 설계안 `docs/design/19_cylinder_finish_realism.md` **승인 (2026-12-27)**. 지금 모습 `docs/screenshots/55_cylinder_finish_before.png` (빈 배경 평균 48%). 지시서 `prompts/15_codex_cylinder_finish_realism.md`로 코덱스가 제작, Claude가 검사·수정. 결과 `docs/screenshots/56_cylinder_finish.png`, EditMode 245/245 통과, 빈 배경 평균 1.1%. 실행 파일 점검과 바탕화면 게임 갱신이 남음
 - **파우치 설비 9대 그래픽**: 설계 `docs/design/17_pouch_line_realism.md`, 1·2묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/50~51`)과 실행 파일을 보고 AT-24를 판단.
 - **전극 공정 그래픽 + 얇은 호일**: 설계 `docs/design/16_electrode_realism.md` 승인(2026-12-26). 지시서 `prompts/12_codex_electrode_realism.md`. 1~3묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/42~44`)과 실행 파일을 보고 AT-23(전극 설비와 조립 설비가 한 공장처럼 보이는지)을 판단
 - **원통형 그래픽 개선**: 1~4묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/37~40`)과 실행 파일을 보고 AT-20·21을 판단. 고칠 점이 있으면 장면별로 수정

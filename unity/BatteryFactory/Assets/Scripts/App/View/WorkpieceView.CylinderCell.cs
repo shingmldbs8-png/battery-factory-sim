@@ -7,25 +7,41 @@ namespace BatteryFactory.App
     public sealed partial class WorkpieceView
     {
         CanView cyCell, cyFinished;
-        P[] cyNeighbors, cyNeighborCaps, cyPins, cyLamps;
-        P cyTray, cyContact, cyChamber, cyShelf;
+        P[] cyNeighbors, cyNeighborCaps;
+        MachineRig cyStorageRig, cyLoaderRig, cyPowerRig, cyExitRig;
+        RoundStorage cyStorage;
+        RoundLoader cyLoader;
+        RoundCharger cyPower;
+        RoundExit cyExit;
+        Transform cyBaseIron, cyBaseBlack;
+        P cyDeck;
+        // 받침 다섯 개와 자석 고리, 스티커. 규격이 바뀔 때만 단면을 다시 만든다.
+        LatheMesh[] cyRings;
+        const int MagnetRing = 5, GradeBand = 6;
 
         void BuildCylinderCell(Transform g)
         {
-            Box(g, Table).Put(new Vector3(0.2f, -0.1f, 0), new Vector3(6.4f, 0.2f, 4.6f));
+            var stage = new MachineRig(g,"roundBase");
+            var shell = stage.Mount("pzbase",Vector3.zero);
+            cyBaseIron = shell.Find("cyf_pzbase_iron");
+            cyBaseBlack = shell.Find("cyf_pzbase_black");
+            if (!cyBaseBlack.gameObject.activeSelf) cyBaseBlack = null;
+            cyDeck = Bar(stage);
             cyCell = new CanView(g, "원통형 셀");
-            cyNeighbors = Many(4, () => Cyl(g, CanSteel, 0.6f, 0.4f));
-            cyNeighborCaps = Many(4, () => Cyl(g, SteelBright, 0.75f, 0.6f));
-            cyTray = Box(g, DarkSteel);
-            cyContact = Cyl(g, Gold, 0.7f, 0.5f);
-            cyPins = Many(2, () => Cyl(g, Gold, 0.7f, 0.5f));
-            cyLamps = Many(6, () => Box(g, DarkSteel, 0.5f));
-            cyChamber = GlassBox(g, GlassTint, 12);
-            cyShelf = Box(g, Steel);
+            cyNeighbors = Many(4, () => Cyl(g, CanSteel, .6f, .4f));
+            cyNeighborCaps = Many(4, () => Cyl(g, SteelBright, .75f, .6f));
+            cyRings = new LatheMesh[7];
+            for (int i=0;i<5;i++) cyRings[i] = new LatheMesh(g,"nest"+i,StageSteel,2,36);
+            cyRings[MagnetRing] = new LatheMesh(g,"magnetRing",StageSteel,2);
+            cyRings[GradeBand] = new LatheMesh(g,"roundLabel",StagePaint,2,16);
+            cyStorage = new RoundStorage(cyStorageRig = new MachineRig(g,"roundStorage"));
+            cyLoader = new RoundLoader(cyLoaderRig = new MachineRig(g,"roundLoader"));
+            cyPower = new RoundCharger(cyPowerRig = new MachineRig(g,"roundPower"));
+            cyExit = new RoundExit(cyExitRig = new MachineRig(g,"roundExit"));
         }
 
-        /// <summary>함께 놓인 셀 자리: 가운데(주인공)를 뺀 양옆 네 개.</summary>
-        static float NeighborX(int i) => i < 2 ? i - 2 : i - 1;
+        // 화면용 값. 가운데 셀과 이웃 셀에 같은 자리를 쓴다.
+        static int RoundSlot(int i) => i==0 ? 0 : i%2==0 ? i/2 : -(i+1)/2;
 
         void DrawCylinderCell(WorkpieceState s, WorkpieceSpec w, string kind, string tag, float t, VisualParams v)
         {
@@ -33,126 +49,146 @@ namespace BatteryFactory.App
             if (microRoot.parent != here) microRoot.SetParent(here, false);
             if (extrasRoot.parent != here) extrasRoot.SetParent(here, false);
 
-            float k = CanScale(w), D = w.DiaMm * k, R = D * 0.5f, H = CanStageHeight;
-            bool micro = tag == "charge" || tag == "discharge" || tag == "recharge";
-            bool wetting = kind == "wetting", tray = kind == "formation" || kind == "cycling", room = tag == "hot" || tag == "age";
-            float lift = tray ? 0.9f * (1f - Ease(s[Ce.Tray])) : 0f, floor = tray ? 0.07f : room ? 0.04f : 0f;
-            float x = micro ? -1.55f : 0f, size = micro ? 0.8f : 1f;
+            bool wet = tag=="wet", load = tag=="load", room = tag=="hot" || tag=="age";
+            bool curve = kind=="cycling", micro = tag=="charge" || curve;
+            bool qc = tag=="check", exit = qc || tag=="grade";
+            cyStorageRig.Show(wet || room);
+            cyLoaderRig.Show(load);
+            cyPowerRig.Show(micro);
+            cyExitRig.Show(exit);
+            // 파우치와 같이 두 화면 뒤에서 보이지 않는 발과 뒤판 이면을 뺀다.
+            if (cyBaseIron.gameObject.activeSelf==micro) cyBaseIron.gameObject.SetActive(!micro);
+            if (cyBaseBlack!=null && cyBaseBlack.gameObject.activeSelf==micro) cyBaseBlack.gameObject.SetActive(!micro);
+            cyDeck.Put(new Vector3(0,-.92f,-.25f),If(micro,new Vector3(10.56f,.14f,7.08f)));
 
-            var look = CanLook.Of(s, w);
-            look.Cut = wetting ? 130f : 0f;
-            look.DryCore = w.Defect("aging_degassing") == "poor_wetting" || w.Defect("filling") != null;
-            if (!wetting) look.Liquid = look.Wet = 0f;
-            cyCell.Draw(w, look, k);
-            cyCell.T.localPosition = new Vector3(x, floor + lift, 0);
-            cyCell.T.localScale = Vector3.one * size;
-
-            // 같은 트레이(방)에 함께 들어간 셀들
-            bool others = (tray && !micro) || room;
-            float pitch = Mathf.Max(D * 1.35f, 0.62f);
-            bool wideCell = D > 0.55f;   // 46시리즈는 굵어서 세 개만 놓는다
-            float span = pitch * (wideCell ? 3f : 5f);
-            var skin = w.Tabless ? CanSteel : SleeveColor;
-            for (int i = 0; i < cyNeighbors.Length; i++)
+            float k=CanScale(w), size=micro ? .8f:1f;
+            float r=w.DiaMm*k*.5f, pitch=wet ? r+.50f : Mathf.Max(2.70f*r,.64f);
+            int count=wet ? 2 : load || room ? (w.Tabless ? 3:5) : 1;
+            float half=wet ? 1.29f : pitch*(count-1)*.5f+r+.12f;
+            float z=load ? -1.04f*(1-Ease(Phase(s[Ce.Tray],0,.5f))) : 0;
+            float floor=load ? .38f : micro ? .205f : exit ? 0 : .04f;
+            float spin=qc ? 360*Phase(s[Ce.Check],.05f,.95f) : 0;
+            var at=new Vector3(micro ? -1.55f:0,floor,z);
+            var look=CanLook.Of(s,w);
+            look.Cut=wet ? 130:0;
+            look.DryCore=w.Defect("aging_degassing")=="poor_wetting" || w.Defect("filling")!=null;
+            if (!wet)
             {
-                var at = new Vector3(NeighborX(i) * pitch, floor + H * 0.5f, 0);
-                bool show = others && !(wideCell && (i == 0 || i == 3));
-                cyNeighbors[i].Put(at, If(show, new Vector3(D, H * 0.5f, D))).Paint(skin, 0.62f, w.Tabless ? 0.85f : 0f);
-                cyNeighborCaps[i].Put(at + Vector3.up * (H * 0.5f), If(show, new Vector3(D * 0.62f, 0.02f, D * 0.62f)));
+                look.Liquid=look.Wet=0;
+                look.Roll=false;
+            }
+            cyCell.Draw(w,look,k);
+            cyCell.T.localPosition=at;
+            cyCell.T.localScale=Vector3.one*size;
+            cyCell.T.localRotation=Quaternion.Euler(0,spin,0);
+
+            for (int i=0;i<5;i++)
+            {
+                bool on=i<count;
+                var pos=at+new Vector3(RoundSlot(i)*pitch,0,wet && i>0 ? .58f:0);
+                if (i>0)
+                {
+                    cyNeighbors[i-1].Put(pos+Vector3.up*.75f,If(on,new Vector3(2*r,.75f,2*r)))
+                        .Paint(w.Tabless ? CanSteel:SleeveColor,.62f,w.Tabless ? .85f:0);
+                    cyNeighborCaps[i-1].Put(pos+Vector3.up*(CanStageHeight+.01f),If(on,new Vector3(r*1.24f,.01f,r*1.24f)));
+                }
+                // 앞을 열어 아래 핀이 구멍으로 들어오는 자리를 보인다.
+                if (on && !micro)
+                    RingSection(cyRings[i],pos,r+.047f,r*.56f,exit ? -.105f:-.065f,0,load || wet ? 108 : exit ? 76:0,ShaftSteel);
+                else cyRings[i].On=false;
             }
 
-            DrawCylinderTray(s, w, tag, tray, micro, x, size, floor + lift, D, H, span);
-            DrawMicro(s, tray && micro, v);
-            DrawCylinderRoom(s, w, tag, t, room, D, H, span, v);
-            DrawCylinderChecks(s, w, kind, D, R, H);
+            var contact=new RoundContact(cyCell.Shape,k*size,floor,w.Tabless);
+            if (load)
+            {
+                float gap=1-Ease(Phase(s[Ce.Tray],.55f,1));
+                cyLoader.Fit(contact,r,pitch,count,half,z,gap);
+                Labels.Add((w.Tabless ? "－ 접촉 (캡·캔)" : "＋ 접촉 (캡)",new Vector3(.69f,contact.Top+.12f+.27f*gap,-.12f)));
+                Labels.Add((w.Tabless ? "＋ 접촉 (바닥 단자)" : "－ 접촉 (캔 바닥)",new Vector3(.83f,contact.Bottom-.24f-.18f*gap,-r)));
+            }
+            if (micro) cyPower.Fit(contact,at.x,r*size,curve,tag=="discharge",s[Ce.Charge]);
+            DrawMicro(s,micro,v);
+            if (room || wet)
+            {
+                float warm=tag=="hot" && w.HotDays>0 ? Phase(t,0,.3f):0;
+                cyStorage.Fit(tag,half,r,pitch,t,warm,FactoryLine.HeatColor(v.HotHeat),w.Tabless);
+                if (tag=="hot") Labels.Add(("따뜻한 방",new Vector3(-half-.18f,1.88f,-.73f)));
+            }
+            DrawCylinderChecks(s,w,contact,r,spin,exit,qc);
 
-            if (kind == "cycling")
+            if (curve)
             {
                 DrawCurve(true, new Vector3(1.15f, 2.45f, 0.25f), 2.8f, 1.05f, w.Discharge.Count > 0 ? s[Ce.Measure] : 0f, u => SampleCurve(w.Discharge, u), Warn);
                 Labels.Add(("방전 전압 곡선 (0.2C)", new Vector3(1.15f, 3.05f, 0.25f)));
             }
             else if (tag == "age")
             {
-                DrawCurve(true, new Vector3(0, 2.45f, 0.9f), 2.6f, 0.8f, s[Ce.Days],
+                DrawCurve(true, new Vector3(0, 2.72f, 0.9f), 2.6f, 0.8f, s[Ce.Days],
                     u => 0.45f + 0.45f * Mathf.Exp(-4f * u) + 0.10f * Mathf.Exp(-3f * u) * Mathf.Sin(u * 30f), PassGreen);
-                Labels.Add(("전압이 안정되는 모습 (그림)", new Vector3(0, 2.95f, 0.9f)));
+                Labels.Add(("전압이 안정되는 모습 (그림)", new Vector3(0, 3.22f, 0.9f)));
             }
             else DrawCurve(false, Vector3.zero, 1f, 1f, 0f, u => 0f, Warn);
 
-            if (wetting)
+            if (wet)
             {
-                float wet = s[Ce.Wet];
-                if (wet > 0.15f) Labels.Add(("위아래 끝부터 젖어요", new Vector3(R * 0.5f, H * 0.80f, -R * 0.5f)));
-                if (wet < 0.85f) Labels.Add(("아직 마른 가운데", new Vector3(R * 0.5f, H * 0.45f, -R * 0.5f)));
-                else if (look.DryCore) Labels.Add(("덜 젖은 곳", new Vector3(R * 0.5f, H * 0.45f, -R * 0.5f)));
+                float reach=s[Ce.Wet];
+                if (reach>.15f) Labels.Add(("위아래 끝부터 젖어요",new Vector3(r+.16f,1.24f,-r*.5f)));
+                if (reach<.85f) Labels.Add(("아직 마른 가운데",new Vector3(r+.16f,.72f,-r*.5f)));
+                else if (look.DryCore) Labels.Add(("덜 젖은 곳",new Vector3(r+.16f,.72f,-r*.5f)));
             }
         }
 
-        void DrawCylinderTray(WorkpieceState s, WorkpieceSpec w, string tag, bool on, bool micro, float x, float size, float y, float D, float H, float span)
-        {
-            float wide = micro ? D * size + 0.5f : span;
-            cyTray.Put(new Vector3(x, 0.03f, 0), If(on, new Vector3(wide, 0.06f, D + 0.5f)));
-            cyContact.Put(new Vector3(x, 0.065f, 0), If(on, new Vector3(D * 0.5f, 0.01f, D * 0.5f)));
-            // 위에서 내려오는 접촉 핀: 가운데는 캡, 옆은 캔 어깨에 닿는다
-            float down = Ease(Phase(s[Ce.Tray], 0.55f, 1f)), top = y + H * size;
-            for (int i = 0; i < 2; i++)
-                cyPins[i].Put(new Vector3(x + (i == 0 ? 0f : D * 0.45f * size), top + 0.22f + 0.3f * (1f - down), 0), If(on, new Vector3(0.06f, 0.21f, 0.06f)));
-            var c = tag == "discharge" ? new Color(0.35f, 0.65f, 1f) : new Color(0.3f, 0.9f, 0.4f);
-            for (int i = 0; i < cyLamps.Length; i++)
-            {
-                bool lit = micro && s[Ce.Charge] * cyLamps.Length > i;
-                cyLamps[i].Put(new Vector3(x + (i - 2.5f) * 0.15f, 0.08f, -(D * 0.5f + 0.18f)), If(on, new Vector3(0.11f, 0.05f, 0.08f))).Paint(lit ? c : DarkSteel, 0.5f);
-            }
-            if (tag != "load") return;
-            Labels.Add((w.Tabless ? "－ 접촉 (캡·캔)" : "＋ 접촉 (캡)", new Vector3(x, top + 0.45f + 0.3f * (1f - down), 0)));
-            Labels.Add((w.Tabless ? "＋ 접촉 (바닥 단자)" : "－ 접촉 (캔 바닥)", new Vector3(x, 0.1f, -(D * 0.5f + 0.1f))));
-        }
-
-        void DrawCylinderRoom(WorkpieceState s, WorkpieceSpec w, string tag, float t, bool on, float D, float H, float span, VisualParams v)
-        {
-            float open = on ? 1f - Phase(t, 0.94f, 1f) : 0f, wide = span + 0.2f, deep = D + 1.0f;
-            cyShelf.Put(new Vector3(0, 0.02f, 0), If(on, new Vector3(wide, 0.04f, deep)));
-            cyChamber.Put(new Vector3(0, (H + 0.4f) * 0.5f * open, 0), If(on, new Vector3(wide, (H + 0.4f) * open, deep)));
-            float warm = tag == "hot" && w.HotDays > 0f ? Phase(t, 0f, 0.3f) : 0f;
-            cyChamber.Paint(Color.Lerp(WithAlpha(new Color(0.7f, 0.85f, 1f), 0.09f), WithAlpha(FactoryLine.HeatColor(v.HotHeat), 0.26f), warm), 0.8f);
-            if (tag == "hot") Labels.Add(("따뜻한 방", new Vector3(-wide * 0.35f, (H + 0.4f) * open, -deep * 0.4f)));
-        }
-
-        void DrawCylinderChecks(WorkpieceState s, WorkpieceSpec w, string kind, float D, float R, float H)
+        void DrawCylinderChecks(WorkpieceState s,WorkpieceSpec w,RoundContact contact,float r,float spin,bool exit,bool qc)
         {
             foreach (var b in vacBubbles) b.Hide();
-            float g = s[Ce.Grade], check = s[Ce.Check];
-            bool post = kind == "grading" || kind == "inspection", qc = kind == "inspection";
-            float near = Ease(Phase(g, 0.1f, 0.6f));
-            var stick = new Vector3(0, H * 0.45f, -(R + 0.02f) - 0.9f * (1f - near));
-            sticker.Put(stick, If(post && g > 0.02f, new Vector3(D * 0.5f, H * 0.2f, 0.02f)))
-                .Paint(w.Grade >= 3 ? PassGreen : w.Grade == 2 ? Warn : new Color(0.95f, 0.5f, 0.3f), 0.3f);
-            if (post && g > 0.5f) Labels.Add(("등급 " + w.GradeName, stick + new Vector3(0, H * 0.13f, 0)));
-            scanner.Put(new Vector3(0, H * Mathf.PingPong(check * 5f, 1f), 0), If(qc && check > 0.01f && check < 0.99f, new Vector3(D + 0.4f, 0.03f, D + 0.4f)));
-            int count = WorkpieceSpec.CheckedCount(check);
-            for (int i = 0; i < qcLamps.Length; i++)
+            sticker.Hide();
+            scanner.Hide();
+            float g=s[Ce.Grade], check=s[Ce.Check];
+            var band=cyRings[GradeBand];
+            var magnet=cyRings[MagnetRing];
+            if (!exit || qc) magnet.On=false;
+            if (!exit || g<=.02f) band.On=false;
+            if (exit)
             {
-                var p = new Vector3(R + 0.7f, H * (0.95f - i * 0.21f), 0);
-                bool done = i < count;
-                qcLamps[i].Put(p, If(qc, new Vector3(0.16f, 0.16f, 0.12f))).Paint(!done ? DarkSteel : w.Qc[i] ? PassGreen : Warn, 0.5f);
-                if (qc) Labels.Add((done ? $"{WorkpieceSpec.QcNames[i]} {(w.Qc[i] ? "통과" : "주의")}" : WorkpieceSpec.QcNames[i], p + new Vector3(0.25f, 0.05f, 0)));
+                float travel=.9f*(1-Ease(Phase(g,.1f,.6f)));
+                float surface=r+(w.Tabless ? 0 : .12f*CanScale(w)+.022f*r);
+                float height=cyExit.Fit(contact,r,surface,g,travel,qc,check,spin);
+                if (!qc)
+                    RingSection(magnet,new Vector3(0,height,0),r*.965f,r*.82f,0,.094f,0,ShaftSteel);
+                if (g>.02f)
+                {
+                    var color=w.Grade>=3 ? PassGreen : w.Grade==2 ? Warn : new Color(.95f,.5f,.3f);
+                    RingSection(band,new Vector3(0,.675f,-travel),surface+.006f,surface+.001f,-.15f,.15f,300,color);
+                    band.T.localRotation=Quaternion.Euler(0,180+spin,0);
+                    band.Paint(color,.3f,0);
+                }
+                if (g>.5f) Labels.Add(("등급 "+w.GradeName,new Vector3(0,.89f,-surface-travel)));
             }
-            if (qc && check > 0.98f) Labels.Add(("완성된 셀", new Vector3(0, H + 0.1f, 0)));
+            int count=WorkpieceSpec.CheckedCount(check);
+            for (int i=0;i<qcLamps.Length;i++)
+            {
+                var p=new Vector3(r+.7f,CanStageHeight*(.95f-i*.21f),0);
+                bool done=i<count;
+                qcLamps[i].Put(p,If(qc,new Vector3(.16f,.16f,.12f))).Paint(!done ? DarkSteel : w.Qc[i] ? PassGreen : Warn,.5f);
+                if (qc) Labels.Add((done ? $"{WorkpieceSpec.QcNames[i]} {(w.Qc[i] ? "통과" : "주의")}" : WorkpieceSpec.QcNames[i],p+new Vector3(.4f,.03f,0)));
+            }
+            if (qc && check>.98f) Labels.Add(("완성된 셀",new Vector3(.82f,1.63f,0)));
         }
 
+        // 화면용 값. 위아래 접촉과 두 화면은 좁은 창에서 가로 폭도 확보한다.
         static Pose CylinderCellPose(string kind, string tag)
         {
-            switch (kind + "/" + tag)
+            switch (tag)
             {
-                case "wetting/wet": return new Pose(0, 0.72f, 0, -10, 18, 4.6f);
-                case "formation/load": return new Pose(0, 1.15f, 0, -20, 20, 8.0f);
-                case "formation/charge": return new Pose(0.3f, 0.75f, 0, -10, 20, 8.6f);
-                case "cycling/discharge":
-                case "cycling/recharge": return new Pose(0.3f, 1.75f, 0, -10, 16, 11.4f);
-                case "hot_aging/hot": return new Pose(0, 0.85f, 0, -24, 18, 7.8f);
-                case "rt_aging/age": return new Pose(0, 1.45f, 0, -12, 14, 9.4f);
-                case "inspection/check": return new Pose(0.45f, 0.75f, 0, -12, 14, 5.6f);
-                default: return new Pose(0, 0.75f, 0, -14, 14, 4.8f);
+                case "wet": return new Pose(-.012f,.79f,0,-8,12,4.35f,1.12f);
+                case "load": return new Pose(.18f,1.10f,-.24f,-8,4,6.35f,1.54f);
+                case "charge": return new Pose(.23f,1,0,-6,8,6.8f,1.46f);
+                case "discharge":
+                case "recharge": return new Pose(.27f,1.42f,0,-5,8,7.55f,1.36f);
+                case "hot": return new Pose(0,.97f,0,-12,12,6.46f,1.38f);
+                case "age": return new Pose(-.48f,1.6f,0,-7,10,7.57f,1.38f);
+                case "check": return new Pose(.2f,.78f,0,-7,8,4.87f,1.38f);
+                default: return new Pose(-.15f,.79f,0,18,11,4.56f,1.08f);
             }
         }
 
@@ -212,6 +248,7 @@ namespace BatteryFactory.App
         {
             cyCell?.Dispose();
             cyFinished?.Dispose();
+            if (cyRings!=null) foreach (var ring in cyRings) ring?.Dispose();
         }
     }
 }
