@@ -6,6 +6,7 @@
 //   [-benchstep cyl_wind]  평균 fps를 측정할 공정 (없으면 슬리팅, line이면 공장 전체 화면)
 //   [-benchplay]  [제작]을 눌러 공정 상세를 4배속으로 끝까지 재생하고 결과·비교 화면을 찍는다 (14_cylindrical.md ST-90·91)
 //   [-benchview overview]  제작 보기 방식 (overview, follow, detail. 없으면 detail)
+//   [-benchmobile]  Windows에서 태블릿처럼 실행한다 (휴대용 화질, 큰 글자·버튼, 터치 안내 문구)
 // 저장(이어하기)은 건드리지 않는다.
 using System;
 using System.Collections;
@@ -27,10 +28,20 @@ namespace BatteryFactory.App
         int errors;
         readonly StringBuilder report = new StringBuilder();
 
+        static bool WantMobile => !Application.isEditor && Array.IndexOf(Environment.GetCommandLineArgs(), "-benchmobile") >= 0;
+
+        /// <summary>첫 화면이 글자 크기를 정하기 전에 켜야 한다.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void ActAsTablet()
+        {
+            if (WantMobile) DeviceProfile.IsTouch = true;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
         {
             var args = Environment.GetCommandLineArgs();
+            if (WantMobile) QualitySettings.SetQualityLevel(QualityChoice.Mobile, true);
             int i = Array.IndexOf(args, "-bench");
             if (i < 0 || i + 1 >= args.Length || Application.isEditor) return;
             var go = new GameObject("화면 점검");
