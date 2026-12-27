@@ -13,6 +13,9 @@ namespace BatteryFactory.App
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class UiKit
     {
+        /// <summary>완성품 화면과 휴대 기기 공장 화면의 밝은 배경. Common.uss의 --page와 어울리는 색.</summary>
+        public static readonly Color Backdrop = new Color(0.86f, 0.89f, 0.91f);
+
         public static Label Label(string text, params string[] classes)
         {
             var l = new Label(text);

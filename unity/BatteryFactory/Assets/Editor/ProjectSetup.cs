@@ -241,7 +241,7 @@ public static class ProjectSetup
         var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
         var cam = camGo.AddComponent<Camera>();
         cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.backgroundColor = new Color(0.09f, 0.11f, 0.14f);
+        cam.backgroundColor = new Color(0.93f, 0.94f, 0.95f);
         var ui = UiObject("UI", panel, "MainMenu");
         ui.AddComponent<MainMenuController>();
         EditorSceneManager.SaveScene(scene, $"{ScenesDir}/{MainMenuController.SceneName}.unity");

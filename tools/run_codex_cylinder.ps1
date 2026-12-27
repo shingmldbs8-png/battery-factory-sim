@@ -2,12 +2,13 @@
 #   powershell -File tools/run_codex_cylinder.ps1 -Batch 1
 #   powershell -File tools/run_codex_cylinder.ps1 -Batch 1 -Fix "고칠 점"
 #   -Job electrode를 붙이면 전극 작업(16_electrode_realism.md, 12_codex_electrode_realism.md)을 맡긴다.
+#   -Job pouch를 붙이면 파우치 라인 설비(17_pouch_line_realism.md, 13_codex_pouch_line_realism.md)를 맡긴다.
 #   -Resume <세션 id>를 붙이면 지시서 없이 -Fix 내용만 같은 세션에 이어서 넘긴다.
 #   -DryRun을 붙이면 실행하지 않고 넘길 내용만 확인한다.
 # 지시서와 코드는 OpenAI로 전송된다. 쓰기 권한은 이 프로젝트 폴더로 제한한다.
 param(
     [Parameter(Mandatory = $true)][ValidateRange(1, 4)][int]$Batch,
-    [ValidateSet("cylinder", "electrode")][string]$Job = "cylinder",
+    [ValidateSet("cylinder", "electrode", "pouch")][string]$Job = "cylinder",
     [string]$Fix = "",
     [string]$Resume = "",
     [switch]$DryRun
@@ -17,6 +18,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $files = @{
     cylinder  = @("docs/design/15_cylinder_realism.md", "prompts/11_codex_cylinder_realism.md", "docs/screenshots/36_cylinder_before.png", "")
     electrode = @("docs/design/16_electrode_realism.md", "prompts/12_codex_electrode_realism.md", "docs/screenshots/41_electrode_before.png", "electrode_")
+    pouch     = @("docs/design/17_pouch_line_realism.md", "prompts/13_codex_pouch_line_realism.md", "docs/screenshots/46_pouch_line_before.png", "pouch_")
 }[$Job]
 $design = Get-Content -Raw -Encoding UTF8 (Join-Path $root $files[0])
 $approved = -not ($design -match "상태: \*\*승인 대기\*\*")

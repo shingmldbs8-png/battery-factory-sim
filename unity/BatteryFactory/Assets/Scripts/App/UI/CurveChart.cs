@@ -156,7 +156,7 @@ namespace BatteryFactory.App
             var g = ctx.painter2D;
             // 격자
             g.lineWidth = 1f;
-            g.strokeColor = new Color(1f, 1f, 1f, 0.10f);
+            g.strokeColor = new Color(0.15f, 0.22f, 0.30f, 0.12f);
             for (int i = 0; i <= 4; i++)
             {
                 float y = p.y + p.height * i / 4f;
@@ -164,7 +164,7 @@ namespace BatteryFactory.App
                 float x = p.x + p.width * i / 4f;
                 g.BeginPath(); g.MoveTo(new Vector2(x, p.y)); g.LineTo(new Vector2(x, p.yMax)); g.Stroke();
             }
-            g.strokeColor = new Color(1f, 1f, 1f, 0.45f);
+            g.strokeColor = new Color(0.15f, 0.22f, 0.30f, 0.55f);
             g.BeginPath(); g.MoveTo(new Vector2(p.x, p.y)); g.LineTo(new Vector2(p.x, p.yMax)); g.LineTo(new Vector2(p.xMax, p.yMax)); g.Stroke();
 
             foreach (var s in series)

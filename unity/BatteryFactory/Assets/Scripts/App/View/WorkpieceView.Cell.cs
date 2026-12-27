@@ -601,6 +601,7 @@ namespace BatteryFactory.App
         public void ShowFinished(WorkpieceSpec w, float explode, float yaw, float pitch, float zoom)
         {
             Ensure();
+            cam.backgroundColor = UiKit.Backdrop;
             Switch(w.IsCylinder ? "cylFinished" : "finished");
             lastStep = null;
             Labels.Clear();

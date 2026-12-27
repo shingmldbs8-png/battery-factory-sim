@@ -169,6 +169,9 @@ namespace BatteryFactory.App
             return g;
         }
 
+        /// <summary>확대 장면의 배경. 빈 배경을 재는 도구와 장면 조명이 이 색에 맞춰져 있다.</summary>
+        static readonly Color StageBackdrop = new Color(0.17f, 0.20f, 0.25f);
+
         public void Ensure()
         {
             if (built) return;
@@ -180,7 +183,7 @@ namespace BatteryFactory.App
             camGo.transform.SetParent(transform, false);
             cam = camGo.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.17f, 0.20f, 0.25f);
+            cam.backgroundColor = StageBackdrop;
             cam.fieldOfView = 30f;
             cam.nearClipPlane = 0.1f;
             cam.farClipPlane = 60f;
@@ -292,6 +295,7 @@ namespace BatteryFactory.App
         {
             LabelsOnRight = false;
             Ensure();
+            cam.backgroundColor = StageBackdrop;
             State = s;
             Clock += dt;
             Labels.Clear();

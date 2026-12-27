@@ -108,7 +108,8 @@ namespace BatteryFactory.App
                 camComp = go.AddComponent<Camera>();
             }
             camComp.clearFlags = CameraClearFlags.SolidColor;
-            camComp.backgroundColor = new Color(0.16f, 0.18f, 0.21f);
+            // PC 품질은 후처리(톤매핑)가 배경색을 어둡게 눌러서 그만큼 밝게 넣는다
+            camComp.backgroundColor = QualitySettings.GetQualityLevel() == 0 ? new Color(1.00f, 1.02f, 1.04f) : UiKit.Backdrop;
             // 후처리는 PC 품질에서만 (URP_Mobile은 끔, 05_platform 5.6)
             var camData = camComp.GetComponent<UniversalAdditionalCameraData>();
             if (camData != null) camData.renderPostProcessing = QualitySettings.GetQualityLevel() == 0;

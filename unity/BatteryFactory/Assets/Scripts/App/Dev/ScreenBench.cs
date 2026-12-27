@@ -62,7 +62,7 @@ namespace BatteryFactory.App
         {
             Directory.CreateDirectory(dir);
             yield return new WaitForSecondsRealtime(1.5f);
-            if (shots) yield return Shot("00_menu");
+            if (shots) yield return Menu();
             if (GameSession.HasSave)
             {
                 // 저장된 조건이 새 버전에서도 열리고 계산되는지 (읽기만 한다)
@@ -204,6 +204,26 @@ namespace BatteryFactory.App
             RenderTexture.active = old;
             File.WriteAllBytes(Path.Combine(dir, name + ".png"), tex.EncodeToPNG());
             Destroy(tex);
+        }
+
+        /// <summary>시작 화면에서 난이도와 셀 형식을 차례로 골라 보고, 버튼 자리가 움직이는지 잰다.</summary>
+        IEnumerator Menu()
+        {
+            yield return Shot("00_menu");
+            var root = FindAnyObjectByType<UnityEngine.UIElements.UIDocument>().rootVisualElement;
+            var buttons = UnityEngine.UIElements.UQueryExtensions.Query<UnityEngine.UIElements.Button>(root, className: "seg-btn").ToList();
+            var home = buttons.ConvertAll(b => b.worldBound);
+            float moved = 0f;
+            foreach (var b in buttons)
+            {
+                if (!b.enabledSelf) continue;
+                using (var e = UnityEngine.UIElements.NavigationSubmitEvent.GetPooled()) { e.target = b; b.SendEvent(e); }
+                yield return new WaitForSecondsRealtime(0.3f);
+                for (int i = 0; i < buttons.Count; i++)
+                    moved = Mathf.Max(moved, Mathf.Abs(buttons[i].worldBound.x - home[i].x), Mathf.Abs(buttons[i].worldBound.width - home[i].width));
+                yield return Shot("00_menu_" + b.userData);
+            }
+            report.AppendLine($"시작 화면: 고를 때 버튼이 움직인 거리 최대 {moved:F2}px");
         }
 
         IEnumerator Shot(string name)
