@@ -331,7 +331,7 @@ namespace BatteryFactory.App.Tests
                     line.ApplyVisuals(id => id == "lami_stack" ? vp : VisualParams.Current(id));
                     var node = line.Find("lami_stack");
                     int sheets = node.GetComponentsInChildren<Transform>(true)
-                        .Count(t => t.gameObject.activeSelf && Mathf.Approximately(t.localScale.y, 0.04f) && Mathf.Approximately(t.localScale.x, 1.2f));
+                        .Count(t => t.gameObject.activeSelf && t.name.StartsWith("layer"));
                     Assert.AreEqual(vp.Layers, sheets, $"적층 {n}장");
                 }
             }

@@ -216,9 +216,15 @@
   - 공장 라인과 완성품 화면의 배경도 밝게. **공정 확대 장면의 배경은 어두운 색 그대로** (장면 조명과 빈 배경 측정이 그 색에 맞춰져 있음)
   - 흐리던 구역 글씨(양극 라인, 조립 등)를 진하게 해 읽히게 함
   - EditMode 183개 통과, 파우치·21700 완주 오류 0. `Builds/Windows`와 바탕화면 게임 폴더를 새로 만듦
+- 2026-12-27 **파우치 라인 설비 1묶음**: 윗줄 4대 (코덱스 제작, Claude 검사, 전후 그림 `docs/screenshots/50_pouch_line_batch1.png`)
+  - 노칭기·진공건조, 적층기(라미·스택, 라미·폴딩, Z폴딩), 탭 용접기, 성형·실링기를 전극·원통형 설비와 같은 흰 외함, 신호등, 조작 화면으로 바꿈. 도구는 모두 축과 실린더로 기계에 이어짐
+  - 새 파일 `FactoryLine.Pouch.cs`, `FactoryLine.PouchRigs.cs`, `PouchLineTests.cs`, `tools/blender/build_pouch_line.py`, `pouch_line.fbx`(0.19 MB)
+  - Claude가 고친 것: 새 테스트의 색 비교에 소수점 오차 허용(0.001). 기존 IT-18은 적층 수를 옛 상자 크기로 세고 있어 이름(`layer`)으로 세게 바꿈 (적층 수가 같아야 한다는 기준은 그대로)
+  - EditMode 202개 통과. 파우치 공장 라인 30초 평균 149 fps, 라미·스택 완주 오류 0. 라미·폴딩·Z폴딩·원통형 완주(ST-122)는 2묶음 뒤에 확인
+  - **배포용 `Builds/Windows`와 바탕화면 폴더에는 아직 넣지 않음** (아랫줄 5대가 예전 모습이라 2묶음 뒤에)
 
 ## 다음 할 일
-- **파우치 설비 9대 그래픽**: 설계 `docs/design/17_pouch_line_realism.md` **승인(2026-12-27)**. 지시서 `prompts/13_codex_pouch_line_realism.md`. 1묶음(윗줄 4대: `powershell -File tools/run_codex_cylinder.ps1 -Job pouch -Batch 1`) → Claude 검사 → 사용자 확인 → 2묶음(아랫줄 5대). 끝나면 `Builds/Windows`와 바탕화면 `배터리 공장 게임` 폴더를 새로 만들기
+- **파우치 설비 9대 그래픽**: 설계 `docs/design/17_pouch_line_realism.md` 승인(2026-12-27). 1묶음(윗줄 4대) 제작·검사 끝, **사용자 확인 대기**(AT-24, 그림 50번). 좋으면 `prompts/13_codex_pouch_line_realism.md`에 2묶음(아랫줄 5대) 요구를 더해 진행. 끝나면 `Builds/Windows`와 바탕화면 `배터리 공장 게임` 폴더를 새로 만들기
 - **전극 공정 그래픽 + 얇은 호일**: 설계 `docs/design/16_electrode_realism.md` 승인(2026-12-26). 지시서 `prompts/12_codex_electrode_realism.md`. 1~3묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/42~44`)과 실행 파일을 보고 AT-23(전극 설비와 조립 설비가 한 공장처럼 보이는지)을 판단
 - **원통형 그래픽 개선**: 1~4묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/37~40`)과 실행 파일을 보고 AT-20·21을 판단. 고칠 점이 있으면 장면별로 수정
 - **원통형 사용자 확인** (AT-18·19): 아래 "PC에서 확인할 것" 참고. 고칠 점이 있으면 장면별로 수정
@@ -275,7 +281,7 @@
 - 6번 clone 주소: https://github.com/shingmldbs8-png/battery-factory-sim.git
 
 ## 다음 세션 시작 명령
-- 파우치 설비 그래픽: "17_pouch_line_realism 1묶음 이어서 해줘"
+- 파우치 설비 그래픽: "17_pouch_line_realism 2묶음 진행해줘"
 - 전극 그래픽: "16_electrode_realism 이어서 해줘"
 - 원통형 그래픽: "15_cylinder_realism 사용자 확인 결과 반영해줘"
 - 클라우드: "prompts/03_content.md 진행해줘"
