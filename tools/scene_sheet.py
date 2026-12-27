@@ -3,6 +3,7 @@
     uv run --no-project --with pillow python tools/scene_sheet.py <촬영 폴더> <결과.png> [규격] [열 수]
 
 빈 배경 = 무대 배경색(BACK)과 거의 같은 점의 비율. 모서리에 설비가 올 수 있어 모서리 색을 쓰지 않는다. 조립 장면(cyl_*)만 잰다.
+규격 대신 pouch를 적으면 파우치 장면을 잰다. 적층 방식마다 같은 공정은 라미·스택 것만 쓴다 (18_pouch_zoom_realism.md).
 """
 import sys
 from pathlib import Path
@@ -20,11 +21,27 @@ def empty_share(im):
     return same / (len(small) // 3) * 100
 
 
+def pouch_scenes(folder):
+    """세 적층 방식의 그림에서 서로 다른 장면만 공정 순서대로 고른다."""
+    own = {"lami_stack": None, "stack_fold": ("_fold_",), "azs": ("_zfold_", "_hotpress_")}
+    files = []
+    for method, steps in own.items():
+        for f in folder.glob(f"{method}_*.png"):
+            step = f.stem[len(method) + 1:]
+            if step[:2] in ("90", "98", "99") or steps and not any(s in "_" + step for s in steps):
+                continue
+            files.append((step, f))
+    return [f for _, f in sorted(files)]
+
+
 def main():
     folder, out = Path(sys.argv[1]), sys.argv[2]
     size = sys.argv[3] if len(sys.argv) > 3 else ""
     cols = int(sys.argv[4]) if len(sys.argv) > 4 else 4
-    files = [f for f in sorted(folder.glob(f"{size}*.png")) if "_cyl_" in f.name]
+    if size == "pouch":
+        files = pouch_scenes(folder)
+    else:
+        files = [f for f in sorted(folder.glob(f"{size}*.png")) if "_cyl_" in f.name]
     if not files:
         sys.exit(f"조립 장면 그림이 없음: {folder}")
     sheet = Image.new("RGB", (W * cols, (H + BAR) * -(-len(files) // cols)))

@@ -230,6 +230,7 @@
   - `Builds/Windows`와 바탕화면 `배터리 공장 게임` 폴더를 이 버전으로 새로 만듦 (양극 슬러리 두께 변경도 함께 들어감)
 
 ## 다음 할 일
+- **파우치 확대 장면 그래픽**: 설계 `docs/design/18_pouch_zoom_realism.md` (2026-12-27 사용자 요청 "최종까지 쭉 진행"으로 승인), 지시서 `prompts/14_codex_pouch_zoom_realism.md`. **1묶음(노칭~탭 용접) 진행 중**: `powershell -File tools/run_codex_cylinder.ps1 -Job zoom -Batch 1`. 이어서 2묶음(성형~검사), 다섯 규격 완주, 배포 폴더 갱신
 - **파우치 설비 9대 그래픽**: 설계 `docs/design/17_pouch_line_realism.md`, 1·2묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/50~51`)과 실행 파일을 보고 AT-24를 판단. **파우치 확대 장면**(노칭부터 검사까지)은 예전 모습이라 다음 후보 (새 설계와 승인 필요)
 - **전극 공정 그래픽 + 얇은 호일**: 설계 `docs/design/16_electrode_realism.md` 승인(2026-12-26). 지시서 `prompts/12_codex_electrode_realism.md`. 1~3묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/42~44`)과 실행 파일을 보고 AT-23(전극 설비와 조립 설비가 한 공장처럼 보이는지)을 판단
 - **원통형 그래픽 개선**: 1~4묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/37~40`)과 실행 파일을 보고 AT-20·21을 판단. 고칠 점이 있으면 장면별로 수정
@@ -288,6 +289,7 @@
 - 6번 clone 주소: https://github.com/shingmldbs8-png/battery-factory-sim.git
 
 ## 다음 세션 시작 명령
+- 파우치 확대 장면: "18_pouch_zoom_realism 이어서 해줘"
 - 파우치 설비 그래픽: "17_pouch_line_realism 사용자 확인 결과 반영해줘"
 - 전극 그래픽: "16_electrode_realism 이어서 해줘"
 - 원통형 그래픽: "15_cylinder_realism 사용자 확인 결과 반영해줘"
