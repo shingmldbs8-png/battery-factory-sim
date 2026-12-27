@@ -142,6 +142,10 @@ namespace BatteryFactory.App
         /// <summary>작업물 시계 (일시정지하면 멈추고 배속을 따른다). 소용돌이·김처럼 반복되는 움직임에 쓴다.</summary>
         public float Clock { get; private set; }
 
+        // 비추기는 이 묶음만 읽는다. 완성품과 꺼진 무대는 제외한다.
+        public Transform ActiveGroup => Visible && shownGroup != null &&
+            shownGroup != "finished" && shownGroup != "cylFinished" ? groups[shownGroup] : null;
+
         public Camera Cam => cam;
         public RenderTexture Target => target;
         public WorkpieceState State { get; private set; }

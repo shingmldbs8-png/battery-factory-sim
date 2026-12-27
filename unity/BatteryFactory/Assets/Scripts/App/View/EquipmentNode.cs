@@ -18,6 +18,53 @@ namespace BatteryFactory.App
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         static readonly int ColorId = Shader.PropertyToID("_Color");
 
+        // 외함을 먼저 조립한다. 그 뒤에 붙이는 도구와 제품은 켜진 상태를 따로 보존한다.
+        int firstTool, firstChild;
+        readonly List<Renderer> hidden = new List<Renderer>();
+        readonly HashSet<Renderer> doors = new HashSet<Renderer>();
+        public Bounds Interior { get; private set; }
+
+        internal void BeginTools(float left, float right, float deck, float ceiling, float front, float back)
+        {
+            var box = new Bounds();
+            box.SetMinMax(new Vector3(left,deck,front), new Vector3(right,ceiling,back));
+            Interior = box;
+            firstTool = parts.Count;
+            firstChild = transform.childCount;
+        }
+
+        internal void KeepDoor(Transform door) => doors.Add(door.GetComponent<Renderer>());
+
+        internal void ShowTools(bool show)
+        {
+            if (show)
+            {
+                foreach (var r in hidden) if (r != null) r.enabled = true;
+                hidden.Clear();
+                return;
+            }
+            for (int i = firstTool; i < parts.Count; i++)
+            {
+                var r = parts[i].r;
+                if (r == null || !r.enabled || doors.Contains(r)) continue;
+                hidden.Add(r);
+                r.enabled = false;
+            }
+        }
+
+        // 화면용 값. 전극 도구의 기존 좌표와 축 관계는 그대로 두고 묶음 전체를 줄인다.
+        internal void FitTools(float left, float right, float floor, float top)
+        {
+            var root = new GameObject("Tools").transform;
+            root.SetParent(transform,false);
+            while (transform.GetChild(firstChild) != root)
+                transform.GetChild(firstChild).SetParent(root,false);
+            float scale = Mathf.Min(1, Mathf.Min(Interior.size.x/(right-left),Interior.size.y/(top-floor)));
+            root.localScale = Vector3.one*scale;
+            root.localPosition = new Vector3(Interior.center.x-scale*(left+right)/2,
+                Interior.min.y-scale*floor, Interior.center.z);
+        }
+
         public bool Selected { get; private set; }
         public Vector3 LabelAnchor => transform.position + Vector3.up * LabelHeight;
 

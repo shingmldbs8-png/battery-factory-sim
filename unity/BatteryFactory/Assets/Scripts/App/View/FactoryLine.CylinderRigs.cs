@@ -113,6 +113,8 @@ namespace BatteryFactory.App
                 LineBox(n, arm.x, arm.y, arm.z, .36f, .30f, .10f, Gunmetal);
                 LineBox(n, arm.x, arm.y, arm.z-.055f, .29f, .18f, .014f, Blue).name = LinePrefix+"console_blue";
             }
+            // 화면용 값. 앞 기둥, 뒤판과 윗판 안쪽이다.
+            n.BeginTools(-side+.05f,side-.05f,deck,roof-.10f,front,-front-.12f);
         }
 
         // 끝에서 뒤쪽 안내 축까지 한 몸으로 이동한다. 축은 뒤판에 고정한다.

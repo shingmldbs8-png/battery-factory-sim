@@ -39,7 +39,9 @@ namespace BatteryFactory.App
             b.Add(1.04f,1.695f,.09f,1.19f,.072f,1.10f);
             foreach (float x in new[] {.48f,1.60f})
                 b.Add(x,1.105f,-.448f,.05f,1.14f,.05f);
-            n.AddCover(b.Finish("pstoreDoor_white",Enamel));
+            var door = b.Finish("pstoreDoor_white",Enamel);
+            n.AddCover(door);
+            n.KeepDoor(door);
 
             b.Add(-.38f,1.31f,-.78f,1.54f,1.53f,.018f);
             b.Add(1.05f,1.10f,-.449f,1.15f,1.12f,.016f);
@@ -49,7 +51,7 @@ namespace BatteryFactory.App
                 b.Add(x,1.48f,.09f,.016f,.44f,1.08f);
             }
             b.Add(1.05f,1.10f,.62f,1.15f,1.12f,.016f);
-            b.Finish("pstoreDoor_glass",ClearPane);
+            n.KeepDoor(b.Finish("pstoreDoor_glass",ClearPane));
 
             // 천장 가열기와 앞의 바람 구멍, 손잡이, 받침과 자투리 통.
             b.Add(-.38f,2.14f,.06f,1.48f,.20f,1.48f);

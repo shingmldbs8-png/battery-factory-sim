@@ -389,7 +389,7 @@ namespace BatteryFactory.App
                         jaws[i].Put(dir*(r+.029f)+Vector3.up*1.605f,new Vector3(.095f,.26f,.066f)).Rot(0,a,0);
                         hooks[i].Put(dir*(r*.5f)+Vector3.up*1.728f,new Vector3(.115f,.092f,r+.109f)).Rot(0,a,0);
                     }
-                    camera.localPosition=new Vector3(-1.15f,CanStageHeight*Mathf.PingPong(progress*5,1),0);
+                    camera.localPosition=new Vector3(-1.15f,CanStageHeight*Mathf.Clamp01(progress),0);
                     scan.Fit(camera.localPosition+Vector3.up*.08f,2.04f,.071f);
                     float x=radius+.70f;
                     lampBox.Put(new Vector3(x,.40f,.117f),new Vector3(.279f,2.5f,.118f));

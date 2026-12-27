@@ -731,7 +731,7 @@ namespace BatteryFactory.App
                 Along(rail,left,y,-z,z+.31f,.127f,.12f);
                 Post(pillars[0],left,-z,y+.1f,.13f);
                 Post(pillars[1],left,z,y+.1f,.13f);
-                var at=new Vector3(-w*.16f,y,Mathf.Lerp(-l*.5f,l*.5f,Mathf.PingPong(scan*5f,1)));
+                var at=new Vector3(-w*.16f,y,Mathf.Lerp(-l*.5f,l*.5f,scan));
                 slide.localPosition=at+Vector3.right*(left+.09f);
                 arm.Span(left+.13f,at.x+.065f,y-.054f,.108f,at.z,.135f);
                 camera.localPosition=at-Vector3.up*.37f;

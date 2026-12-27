@@ -79,10 +79,12 @@ namespace BatteryFactory.App
                 b.Add(0,1.655f,z,1.65f,.075f,.06f);
                 foreach (float x in new[] {-.83f,.83f}) b.Add(x,1.28f,z,.095f,.72f,.09f);
             }
-            n.AddCover(b.Finish("pvacLid_white",Enamel));
+            var door = b.Finish("pvacLid_white",Enamel);
+            n.AddCover(door);
+            n.KeepDoor(door);
             b.Add(0,1.65f,0,1.59f,.017f,1.47f);
             foreach (float z in new[] {-.75f,.75f}) b.Add(0,1.27f,z,1.6f,.71f,.017f);
-            b.Finish("pvacLid_glass",ClearPane);
+            n.KeepDoor(b.Finish("pvacLid_glass",ClearPane));
             b.Add(-.68f,1.89f,.32f,.065f,.50f,.065f);
             b.Add(-.68f,2.11f,.465f,.065f,.065f,.32f);
             b.Add(-.56f,1.75f,.32f,.26f,.055f,.055f);

@@ -555,11 +555,10 @@ namespace BatteryFactory.App
             var state = WorkpieceTimeline.At(ProcessCatalog.Keys(), seg.StepIndex, stage, t);
             float dt = director.Paused ? 0f : Time.deltaTime * director.Speed;
             workpiece.Show(state, spec, seg.StepId, tag, t, vp, dt);
+            line.MirrorWorkpiece(workpiece, spec, seg.StepId);
             workPanel.Tick(workpiece, WorkpieceTimeline.NameOf(seg.StepId, tag), WorkpieceTimeline.Readout(state, spec, seg.StepId, tag), hudHeight + 20f);
             string nodeId = ProcessCatalog.Steps()[seg.StepIndex].NodeId;
-            var range = FactoryLine.PassRange(seg.StepId);
-            line.SetPassing(nodeId, Mathf.Lerp(range.from, range.to, (stage + t) / stages.Length));
-            // 설비 움직임도 배속을 따라간다 (천천히 보면 설비도 천천히, 일시정지면 멈춤)
+            // 표시등은 기존 배속을 따른다.
             var anim = line.AnimatorOf(nodeId);
             if (anim != null) anim.Speed = director.Paused ? 0f : EquipmentAnimator.WorkSpeed * Mathf.Min(2f, director.Speed);
         }
@@ -573,7 +572,7 @@ namespace BatteryFactory.App
             playZone = null;
             watchResult = null;
             forcedDetail = null;
-            line.SetPassing(null, 0f);
+            line.StopMirror();
             workPanel.Show(false, true);
             workpiece.Visible = false;
             hud.Hide();
@@ -628,9 +627,28 @@ namespace BatteryFactory.App
             {
                 if (playZone != null) AimZone(duration, playZone); else cam.ShowAll(duration);
             }
-            else if (seg.Stage != null)
-                cam.FocusOn(node.transform.TransformPoint(seg.Stage.Focus), seg.Stage.Size * 1.5f / Mathf.Max(0.3f, 1f - cam.BottomInsetFraction), duration);
-            else FocusCamera(node, duration);
+            else
+            {
+                // 창과 아래 막대를 뺀 칸에서 작업 장면을 가운데에 놓는다.
+                var center = LineMirror.Fit(node,seg.StepId,spec).Focus;
+                float width = Mathf.Max(.1f,camComp.aspect*(1-cam.RightInsetFraction));
+                float height = Mathf.Max(.1f,1-cam.BottomInsetFraction);
+                cam.FocusOn(node.transform.TransformPoint(center),MachineSize(node,center,width,height),duration);
+            }
+        }
+
+        /// <summary>설비 전체와 이름표가 들어가는 화면 넓이. 앞에서 내려다본 설비의 네 끝에 여유를 둔다.</summary>
+        public static float MachineSize(EquipmentNode node, Vector3 center, float width, float height)
+        {
+            // 화면용 값
+            const float margin = 1.10f, labelSpace = .32f;
+            var box = node.LocalBox;
+            float pitch = CameraController.Pitch*Mathf.Deg2Rad;
+            float Project(Vector3 p) => p.y*Mathf.Cos(pitch)+p.z*Mathf.Sin(pitch);
+            float x = box.extents.x+Mathf.Abs(center.x-box.center.x);
+            float y = Mathf.Max(Project(box.max-center),Project(center-box.min));
+            y = Mathf.Max(y,Project(Vector3.up*node.LabelHeight-center)+labelSpace);
+            return margin*Mathf.Max(x/width,y/height);
         }
 
         StepResult ResultOf(string stepId) => GameSession.LastResult?.Steps.FirstOrDefault(x => x.StepId == stepId);

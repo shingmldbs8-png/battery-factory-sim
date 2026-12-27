@@ -96,6 +96,7 @@ public static class StageCapture
             v.Ensure();
             v.Resize(view[0], view[1]);
             v.Visible = true;
+            var shot = Array.IndexOf(args, "-shotMirror") >= 0 ? new MirrorShot(method, view[0], view[1]) : null;
             for (int i = 0; i < chain.Count; i++)
             {
                 // 전극 공정은 이름을 직접 적었을 때만 찍는다
@@ -107,7 +108,9 @@ public static class StageCapture
                     {
                         var state = WorkpieceTimeline.At(chain, i, k, t);
                         for (int f = 0; f < 40; f++) v.Show(state, spec, chain[i], stages[k].Tag, t, vp, 0.05f);
-                        Save(v, Path.Combine(dir, $"{size}_{i:00}_{chain[i]}_{k}{stages[k].Tag}_{t:0.00}"));
+                        string file = Path.Combine(dir, $"{size}_{i:00}_{chain[i]}_{k}{stages[k].Tag}_{t:0.00}");
+                        Save(v, file);
+                        shot?.Save(v, spec, chain[i], file + "_line.png");
                         count++;
                     }
             }
@@ -118,12 +121,56 @@ public static class StageCapture
                     Save(v, Path.Combine(dir, $"{size}_90_finished_{e:0.0}"));
                     count++;
                 }
+            shot?.Close();
             UnityEngine.Object.DestroyImmediate(go);
             if (Want("line")) { Line(method, Path.Combine(dir, size + "_99_line.png")); count++; }
             if (Want("machine")) count += Machines(method, dir, size, false);
             if (only.Length > 0 && Want("electrode")) count += Machines(method, dir, size, true);
         }
         Debug.Log($"원통형 촬영 완료: {count}장 → {dir}");
+    }
+
+    /// <summary>창과 같은 순간의 라인 설비를 게임의 공정 상세 시점으로 찍는다 (-shotMirror, 설계 20).</summary>
+    sealed class MirrorShot
+    {
+        readonly FactoryLine line;
+        readonly Camera cam;
+        readonly RenderTexture rt;
+
+        public MirrorShot(string method, int w, int h)
+        {
+            line = new GameObject("line").AddComponent<FactoryLine>();
+            line.Build(method);
+            line.ApplyVisuals(id => VisualParams.Current(id));
+            cam = new GameObject("cam").AddComponent<Camera>();
+            cam.orthographic = true;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.17f, 0.20f, 0.25f);
+            cam.farClipPlane = 200f;
+            cam.transform.rotation = Quaternion.Euler(CameraController.Pitch, CameraController.Yaw, 0);
+            rt = new RenderTexture(w, h, 24) { antiAliasing = 4 };
+            cam.targetTexture = rt;
+        }
+
+        public void Save(WorkpieceView v, WorkpieceSpec spec, string id, string path)
+        {
+            line.MirrorWorkpiece(v, spec, id);
+            var n = line.Find(ProcessCatalog.Find(id).NodeId);
+            var focus = LineMirror.Fit(n, id, spec).Focus;
+            cam.orthographicSize = FactoryController.MachineSize(n, focus, (float)rt.width / rt.height, 1f);
+            cam.transform.position = n.transform.TransformPoint(focus) - cam.transform.forward * 60f;
+            cam.Render();
+            cam.Render();
+            Write(rt, path);
+        }
+
+        public void Close()
+        {
+            cam.targetTexture = null;
+            UnityEngine.Object.DestroyImmediate(cam.gameObject);
+            UnityEngine.Object.DestroyImmediate(line.gameObject);
+            rt.Release();
+        }
     }
 
     static void Save(WorkpieceView v, string path)

@@ -557,8 +557,14 @@ LINE = {"emix": (-1.20,1.20,.40,2.68,1.20,2),
         "ers": (-2.65,2.82,.34,2.45,1.10,4)}
 
 
+# 화면용 값. 새 외함과 쉬는 도구를 따로 내보낸다.
+HOLLOW = {"mc": (-1.47,1.47,.40,2.90,1.20,2),
+          "cc": (-2.24,2.24,.30,2.32,1.02,4),
+          "rc": (-2.08,2.08,.34,2.53,1.10,3)}
+
+
 def line_case(kind):
-    left,right,deck,top,d,count = LINE[kind]
+    left,right,deck,top,d,count = (HOLLOW if kind in HOLLOW else LINE)[kind]
     w,x = right-left,(right+left)/2
     h,y = top-deck,(top+deck)/2
     white,iron,steel,black,panel,glass = [kind+"_"+c for c in ("white","iron","steel","black","panel","glass")]
@@ -766,9 +772,21 @@ def line_press():
 def line_electrodes():
     for kind in LINE:
         line_case(kind)
+    # 기존 모델은 그대로 두고 외함 뒤에 더한 꼭짓점만 별도 묶음으로 꺼낸다.
+    counts = {k: len(bm.verts) for k,bm in base.parts.items() if k.startswith("line_")}
     line_mixer()
     line_coater()
     line_press()
+    for old,new in (("emix","mc"),("ecoat","cc"),("ers","rc")):
+        line_case(new)
+        for color in ("white","iron","steel","black","panel","glass"):
+            key = "line_"+old+"_"+color
+            bm = base.parts[key]
+            if len(bm.verts) == counts[key]:
+                continue
+            tools = bm.copy()
+            bmesh.ops.delete(tools, geom=list(tools.verts)[:counts[key]], context="VERTS")
+            base.parts["line_"+new+"_tool_"+color] = tools
     base.line_round("ehub_iron",(0,0,-.029),.087,.062,2,16)
     base.line_round("ehub_black",(0,0,-.075),.037,.035,2,6)
     for i in range(3):

@@ -66,17 +66,79 @@ namespace BatteryFactory.App
                 b.Add(x,deck/2,0,w,deck,depth*2);
                 foreach (float u in new[] { left+.105f,right-.105f })
                     b.Add(u,mid,depth-.18f,.21f,h,.30f);
-                if (key=="emix") b.Add(0,2.51f,.33f,.84f,.35f,1.55f);
                 b.Finish(key+"_white",Enamel);
                 b.Add(x,mid,depth-.04f,w,h,.08f);
                 b.Finish(key+"_panel",Backplate);
                 b.Add(left+.025f,(deck+1.5f)/2,0,.018f,1.5f-deck,depth*1.8f);
-                if (key=="ecoat") b.Add(.51f,1.26f,-.81f,3.66f,1.31f,.018f);
                 b.Finish(key+"_glass",ClearPane);
                 b.Add(x,top-.045f,depth-.125f,w,.09f,.25f);
                 b.Add(right-.185f,(deck+.69f)/2,-depth+.34f,.083f,.77f-deck,.115f);
+                b.Finish(key+"_iron",Steel);
+                b.Close();
+            }
+
+            var tower = new Vector3(left+.105f,top,depth-.19f);
+            var arm = new Vector3(right-.15f,.69f,-depth+.085f);
+            if (LineMesh(n,"tower_black",Gunmetal,tower) != null)
+            {
+                LineMesh(n,"tower_steel",Alloy,tower);
+                LineMesh(n,"tower_green",Green,tower);
+                LineMesh(n,"tower_gold",Amber,tower);
+                LineMesh(n,"tower_red",Red,tower);
+            }
+            else
+            {
+                Round(n,tower+Vector3.up*.07f,.085f,.14f,Gunmetal).name = LinePrefix+"tower_black";
+                Round(n,tower+Vector3.up*.18f,.16f,.1f,Green).name = LinePrefix+"tower_green";
+                Round(n,tower+Vector3.up*.28f,.16f,.1f,Amber).name = LinePrefix+"tower_gold";
+                Round(n,tower+Vector3.up*.38f,.16f,.1f,Red).name = LinePrefix+"tower_red";
+            }
+            if (LineMesh(n,"console_black",Gunmetal,arm) != null)
+            {
+                LineMesh(n,"console_steel",Alloy,arm);
+                LineMesh(n,"console_blue",Blue,arm);
+                LineMesh(n,"console_red",Red,arm);
+            }
+            else
+            {
+                LineBox(n,arm.x-.035f,arm.y,arm.z+.154f,.085f,.09f,.31f,Steel);
+                LineBox(n,arm.x,arm.y,arm.z,.36f,.30f,.10f,Gunmetal);
+                LineBox(n,arm.x,arm.y,arm.z-.055f,.29f,.18f,.014f,Blue).name = LinePrefix+"console_blue";
+            }
+            OpenBench(n,left,right,deck,top,depth);
+            if (key=="mc" || key=="cc" || key=="rc") ElectrodeTools(n,key);
+        }
+
+        // 화면용 값. 열린 앞쪽과 뒤 기둥 사이의 작업대.
+        static void OpenBench(EquipmentNode n,float left,float right,float deck,float top,float depth) =>
+            n.BeginTools(left+.21f,right-.21f,deck,top-.10f,-depth,depth-.09f);
+
+        void ElectrodeTools(EquipmentNode n,string key)
+        {
+            string prefix = key+"_tool_";
+            if (LineMesh(n,prefix+"iron",Steel) != null)
+            {
+                LineMesh(n,prefix+"white",Enamel);
+                LineMesh(n,prefix+"black",Gunmetal);
+                LineMesh(n,prefix+"steel",Alloy);
+                LineMesh(n,prefix+"glass",ClearPane);
+                LineMesh(n,prefix+"panel",Backplate);
+            }
+            else
+            {
+                var b = new FrameBoxes(n);
+                if (key=="mc")
+                {
+                    b.Add(0,2.51f,.33f,.84f,.35f,1.55f);
+                    b.Finish(prefix+"white",Enamel);
+                }
+                if (key=="cc")
+                {
+                    b.Add(.51f,1.26f,-.81f,3.66f,1.31f,.018f);
+                    b.Finish(prefix+"glass",ClearPane);
+                }
                 void Bearing(float u,float y) => b.Add(u,y,.74f,.18f,.18f,.58f);
-                if (key=="emix")
+                if (key=="mc")
                 {
                     b.Add(0,2.25f,0,.48f,.26f,.48f);
                     b.Add(.60f,2.50f,0,.29f,.56f,.29f);
@@ -90,7 +152,7 @@ namespace BatteryFactory.App
                         b.Add(s*.37f,.47f,.38f,.20f,.14f,1.04f);
                     }
                 }
-                else if (key=="ecoat")
+                else if (key=="cc")
                 {
                     Bearing(-3,.673f); Bearing(-2.41f,.903f); Bearing(-1.75f,.733f); Bearing(3.52f,.673f);
                     b.Add(-2.20f,1.555f,.10f,.09f,.112f,1.70f);
@@ -121,37 +183,8 @@ namespace BatteryFactory.App
                     }
                     b.Add(1.86f,.53f,0,.40f,.38f,1.83f);
                 }
-                b.Finish(key+"_iron",Steel);
+                b.Finish(prefix+"iron",Steel);
                 b.Close();
-            }
-
-            var tower = new Vector3(left+.105f,top,depth-.19f);
-            var arm = new Vector3(right-.15f,.69f,-depth+.085f);
-            if (LineMesh(n,"tower_black",Gunmetal,tower) != null)
-            {
-                LineMesh(n,"tower_steel",Alloy,tower);
-                LineMesh(n,"tower_green",Green,tower);
-                LineMesh(n,"tower_gold",Amber,tower);
-                LineMesh(n,"tower_red",Red,tower);
-            }
-            else
-            {
-                Round(n,tower+Vector3.up*.07f,.085f,.14f,Gunmetal);
-                Round(n,tower+Vector3.up*.18f,.16f,.1f,Green).name = LinePrefix+"tower_green";
-                Round(n,tower+Vector3.up*.28f,.16f,.1f,Amber).name = LinePrefix+"tower_gold";
-                Round(n,tower+Vector3.up*.38f,.16f,.1f,Red).name = LinePrefix+"tower_red";
-            }
-            if (LineMesh(n,"console_black",Gunmetal,arm) != null)
-            {
-                LineMesh(n,"console_steel",Alloy,arm);
-                LineMesh(n,"console_blue",Blue,arm);
-                LineMesh(n,"console_red",Red,arm);
-            }
-            else
-            {
-                LineBox(n,arm.x-.035f,arm.y,arm.z+.154f,.085f,.09f,.31f,Steel);
-                LineBox(n,arm.x,arm.y,arm.z,.36f,.30f,.10f,Gunmetal);
-                LineBox(n,arm.x,arm.y,arm.z-.055f,.29f,.18f,.014f,Blue).name = LinePrefix+"console_blue";
             }
         }
 
@@ -176,7 +209,7 @@ namespace BatteryFactory.App
 
         void CoaterFrame(EquipmentNode n)
         {
-            ElectrodeCase(n,"ecoat",-3.56f,4.02f,.30f,2.04f,1.02f);
+            ElectrodeCase(n,"cc",-CoaterHalf,CoaterHalf,.30f,2.32f,1.02f);
             var cover = LineMesh(n,"ehood_white",Enamel);
             if (cover == null)
             {

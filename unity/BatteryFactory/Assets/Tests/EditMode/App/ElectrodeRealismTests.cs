@@ -688,6 +688,8 @@ namespace BatteryFactory.App.Tests
         static void LineSurface(EquipmentNode n, Renderer[] parts, string name, Func<Vector3,bool> region = null)
         {
             Vector3 dir = Quaternion.Euler(CameraController.Pitch,CameraController.Yaw,0)*Vector3.back;
+            // 살펴볼 자리는 줄이기 전 도구 좌표로 적는다.
+            var frame = n.transform.Find("Tools") ?? n.transform;
             const int cells = 5;
             int looked = 0;
             var blockers = new System.Collections.Generic.HashSet<string>();
@@ -708,7 +710,7 @@ namespace BatteryFactory.App.Tests
                     for (int u=0;u<cells;u++) for (int w=0;u+w<cells;w++)
                     {
                         var point = a+(b-a)*((u+1/3f)/cells)+(c-a)*((w+1/3f)/cells);
-                        if (region!=null && !region(n.transform.InverseTransformPoint(point))) continue;
+                        if (region!=null && !region(frame.InverseTransformPoint(point))) continue;
                         looked++;
                         var eye = point+dir*CameraController.Distance;
                         bool covered = false;
@@ -755,8 +757,7 @@ namespace BatteryFactory.App.Tests
                     var motions = animator.Motions.Where(m => m.T!=null && m.Stage==stage.Tag).ToArray();
                     Assert.IsNotEmpty(motions,n.StepId+"/"+stage.Tag);
                     Assert.IsTrue(motions.Any(m => m.Kind==MotionKind.Blink ? m.Off!=m.On : m.Amount!=0),stage.Tag);
-                    Assert.IsTrue(motions.Any(m => Vector3.Distance(n.transform.InverseTransformPoint(m.T.position),
-                        stage.Focus)<=.8f),n.StepId+"/"+stage.Tag);
+                    // 카메라는 비춘 장면의 가운데를 본다. 그 자리는 LineMirrorTests가 확인한다.
                 }
             }
         }
@@ -796,11 +797,16 @@ namespace BatteryFactory.App.Tests
                         Assert.IsFalse(fallback);
                         Assert.AreSame(mesh,WorkModels.Find(mesh.name));
                         Assert.Less((part.transform.localScale-Vector3.one).magnitude,.0001f,mesh.name);
-                        Assert.Less((part.transform.lossyScale-Vector3.one).magnitude,.0001f,mesh.name);
+                        // 외함은 제 크기 그대로, 쉬는 도구는 한 배율로만 줄인다.
+                        var scale = part.transform.lossyScale;
+                        Assert.Less((scale-Vector3.one*scale.x).magnitude,.0001f,mesh.name);
+                        bool tool = part.transform.parent!=n.transform;
+                        if (tool) Assert.LessOrEqual(scale.x,1.0001f,mesh.name);
+                        else Assert.AreEqual(1,scale.x,.0001f,mesh.name);
                         used.Add(mesh);
                     }
                     Assert.LessOrEqual(triangles,9000,id);
-                    Assert.IsTrue(parts.Any(r => r.name.StartsWith("cyf_line_e") && r.name.EndsWith("_white")),id);
+                    Assert.IsTrue(parts.Any(r => r.name=="cyf_line_"+(kind=="mixing" ? "mc" : kind=="coating" ? "cc" : "rc")+"_white"),id);
                     Assert.IsTrue(parts.Any(r => r.name.EndsWith("_glass") && r.sharedMaterial==WorkpieceView.Glass),id);
                     foreach (string key in new[] {"tower_red","tower_green","tower_gold","console_blue"})
                         Assert.IsTrue(parts.Any(r => r.name=="cyf_line_"+key),id+"/"+key);
@@ -863,7 +869,9 @@ namespace BatteryFactory.App.Tests
                     CollectionAssert.AreEqual(materials,parts.Select(r => r.sharedMaterial).ToArray());
                 }
                 var models = Resources.LoadAll<Mesh>("Models/electrode_frames")
-                    .Where(m => m.name.StartsWith("cyf_line_e")).ToArray();
+                    .Where(m => new[] { "e","mc_","cc_","rc_" }.Any(p => m.name.StartsWith("cyf_line_"+p)))
+                    // 옛 외함은 더 쓰지 않는다. 파일에는 남겨 둔다.
+                    .Where(m => !new[] { "emix_","ecoat_","ers_" }.Any(p => m.name.StartsWith("cyf_line_"+p))).ToArray();
                 Assert.IsNotEmpty(models);
                 foreach (var m in models) Assert.AreEqual(!fallback,used.Contains(m),m.name);
             }

@@ -52,6 +52,7 @@ namespace BatteryFactory.App
             LineBox(n,right-.185f,.69f,-depth+.239f,.085f,.09f,.31f,Steel).name = LinePrefix+"console_steel";
             LineBox(n,right-.15f,.69f,-depth+.085f,.36f,.30f,.1f,Gunmetal).name = LinePrefix+"console_black";
             LineBox(n,right-.15f,.69f,-depth+.03f,.29f,.18f,.014f,Blue).name = LinePrefix+"console_blue";
+            OpenBench(n,left,right,deck,top,depth);
         }
 
         // 받침과 네 안내 기둥, 위판. 실린더가 들어갈 뒤쪽까지 위판을 잇는다.

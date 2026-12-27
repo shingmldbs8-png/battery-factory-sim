@@ -58,13 +58,51 @@ namespace BatteryFactory.App
             if (Application.isPlaying) Destroy(o); else DestroyImmediate(o);
         }
 
-        public EquipmentNode Find(string stepId) => Nodes.Find(n => n.StepId == stepId);
+        // 화면용 값. 새 외함의 양 끝에서 벨트를 잇는다.
+        const float MixerHalf = 1.47f, CoaterHalf = 2.24f, PressHalf = 2.08f;
+        const float MixerX = -15f, CoaterX = -8.5f, PressX = -1.5f;
+
+        public EquipmentNode Find(string stepId)
+        {
+            foreach (var node in Nodes) if (node.StepId == stepId) return node;
+            return null;
+        }
+
+        public LineMirror Mirror { get; private set; }
+
+        /// <summary>창을 그린 직후 같은 공정과 규격으로 한 번 부른다.</summary>
+        public void MirrorWorkpiece(WorkpieceView view, WorkpieceSpec spec, string stepId)
+        {
+            var group = view != null ? view.ActiveGroup : null;
+            if (group != null && spec != null)
+            {
+                var steps = ProcessCatalog.Steps(spec.Method);
+                for (int i=0;i<steps.Count;i++)
+                {
+                    if (steps[i].Key != stepId) continue;
+                    var node = Find(steps[i].NodeId);
+                    if (node == null) break;
+                    if (passing != null) SetPassing(null,0);
+                    if (Mirror == null) Mirror = new LineMirror(transform);
+                    Mirror.Show(group,node,LineMirror.Fit(node,stepId,spec));
+                    return;
+                }
+            }
+            StopMirror();
+        }
+
+        public void StopMirror() => Mirror?.Hide();
 
         /// <summary>적층 방식이 바뀌면 다시 짓는다.</summary>
         public void Build(string stackingMethod)
         {
             if (root != null && builtStacking == stackingMethod) return;
-            if (root != null) Kill(root.gameObject);
+            StopMirror();
+            if (root != null)
+            {
+                root.gameObject.SetActive(false);
+                Kill(root.gameObject);
+            }
             Nodes.Clear();
             ZoneLabels.Clear();
             hooks.Clear();
@@ -94,18 +132,29 @@ namespace BatteryFactory.App
             foreach (var (pol, z, foil) in new[] { ("cathode", CathodeZ, CathodeFoil), ("anode", AnodeZ, AnodeFoil) })
             {
                 string kor = pol == "cathode" ? "양극" : "음극";
-                Mixer(pol + ".mixing", kor + " 믹서", new Vector3(-15f, 0, z));
-                Coater(pol + ".coating", kor + " 코터·건조로", new Vector3(-8.5f, 0, z), foil);
-                RollPress(pol + ".rs", kor + " 롤프레스·슬리터", new Vector3(-1.5f, 0, z), foil);
-                Conveyor(new[] { new Vector3(-13.6f, 0, z), new Vector3(-12f, 0, z) }, foil, 2, 0.6f, false);
-                Conveyor(new[] { new Vector3(-4.5f, 0, z), new Vector3(-3f, 0, z) }, foil, 2, 0.8f, true);
-                Conveyor(new[] { new Vector3(1.2f, 0, z), new Vector3(3.5f, 0, z), new Vector3(3.5f, 0, z * 0.25f) },
+                Mixer(pol + ".mixing", kor + " 믹서", new Vector3(MixerX, 0, z));
+                Coater(pol + ".coating", kor + " 코터·건조로", new Vector3(CoaterX, 0, z), foil);
+                RollPress(pol + ".rs", kor + " 롤프레스·슬리터", new Vector3(PressX, 0, z), foil);
+                Conveyor(new[] { new Vector3(MixerX+MixerHalf, 0, z), new Vector3(CoaterX-CoaterHalf, 0, z) }, foil, 2, 0.6f, false);
+                Conveyor(new[] { new Vector3(CoaterX+CoaterHalf, 0, z), new Vector3(PressX-PressHalf, 0, z) }, foil, 2, 0.8f, true);
+                Conveyor(new[] { new Vector3(PressX+PressHalf, 0, z), new Vector3(3.5f, 0, z), new Vector3(3.5f, 0, z * 0.25f) },
                     foil, 4, 1.2f, true);
             }
 
             if (ProcessCatalog.IsCylinder(stackingMethod)) BuildCylinderLine(stackingMethod);
             else BuildPouchLine(stackingMethod);
-            foreach (var n in Nodes) n.BuildCollider();
+            foreach (var n in Nodes)
+            {
+                // 화면용 값. 기존 도구를 작업대 위에 같은 비율로 넣는다.
+                switch (DetailCatalog.KindOf(n.StepId))
+                {
+                    case "mixing": n.FitTools(-1.23f,1.23f,.40f,2.90f); break;
+                    case "coating": n.FitTools(-3.36f,3.88f,.30f,2.26f); break;
+                    case "rs": n.FitTools(-2.51f,2.76f,.30f,2.88f); break;
+                }
+                Anim(n).HoldTools = true;
+                n.BuildCollider();
+            }
         }
 
         void BuildPouchLine(string stackingMethod)

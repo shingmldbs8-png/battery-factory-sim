@@ -9,7 +9,7 @@ namespace BatteryFactory.App
         {
             var n = Node(id,title,p);
             var a = Anim(n);
-            ElectrodeCase(n,"emix",-1.20f,1.20f,.40f,2.68f,1.20f);
+            ElectrodeCase(n,"mc",-MixerHalf,MixerHalf,.40f,2.90f,1.20f);
             var vessel = LineMesh(n,"evessel_steel",new Color(.56f,.57f,.58f));
             if (vessel == null)
             {
@@ -171,7 +171,7 @@ namespace BatteryFactory.App
         {
             var n = Node(id,title,p);
             var a = Anim(n);
-            ElectrodeCase(n,"ers",-2.65f,2.82f,.34f,2.45f,1.10f);
+            ElectrodeCase(n,"rc",-PressHalf,PressHalf,.34f,2.53f,1.10f);
             var dry = FoilLook.Dry(foil==CathodeFoil);
             SpinRoll(n,ElectrodeDrum(n,-2.20f,1.26f,0,.60f,1.46f,foil),-120,"feed");
             SpinRoll(n,Drum(n,-.60f,1.21f,0,.70f,1.55f,Alloy),-200,"press",.94f);

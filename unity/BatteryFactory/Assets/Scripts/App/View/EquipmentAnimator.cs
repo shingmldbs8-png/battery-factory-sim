@@ -110,10 +110,14 @@ namespace BatteryFactory.App
             return activeStage == motionStage ? 1.8f : 0.3f;
         }
 
+        // 라인의 도구는 처음 자세로 두고, 표시등의 시계만 돌린다.
+        internal bool HoldTools;
+
         public void Advance(float dt)
         {
             foreach (var m in Motions)
             {
+                if (HoldTools && m.Kind != MotionKind.Blink) continue;
                 if (m.T == null && m.Kind != MotionKind.Cycle) continue;
                 m.Phase += dt * Speed * Rate * StageBoost(ActiveStage, m.Stage);
                 Apply(m);

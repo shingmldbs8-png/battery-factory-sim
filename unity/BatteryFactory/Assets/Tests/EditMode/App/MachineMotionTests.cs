@@ -123,9 +123,9 @@ namespace BatteryFactory.App.Tests
             finally { Object.DestroyImmediate(go); }
         }
 
-        // ── IT-70 라인 노칭기: 금형이 바닥일 때 낱장이 분리돼 있고 자투리가 생겼다 사라짐 ──
+        // ── IT-70 쉬는 라인 노칭기는 자르지 않는다. 자르는 모습은 창과 비춘 장면에만 있다 (설계 20) ──
         [Test]
-        public void IT70_LineNotcherCutsWhenPunchDown()
+        public void IT70_IdleLineNotcherDoesNotCut()
         {
             var go = new GameObject("line");
             try
@@ -138,14 +138,11 @@ namespace BatteryFactory.App.Tests
                 a.ActiveStage = null;
                 var pool = nd.GetComponentInChildren<ScrapPool>();
                 Assert.IsNotNull(pool);
-                // 0.59 사이클: 금형 바닥 · 낱장 잘림
-                a.Advance(FactoryLine.NotchPeriod * 0.59f);
-                Assert.Greater(pool.Active, 0, "잘리는 순간 자투리가 생김");
-                pool.Advance(ScrapPool.Life + 0.01f);
-                Assert.AreEqual(0, pool.Active, "자투리는 떨어져 사라짐");
-                // 여러 사이클 돌아도 화면 조각 수는 제한 (R-76)
-                for (int i = 0; i < 40; i++) a.Advance(FactoryLine.NotchPeriod * 0.25f);
-                Assert.LessOrEqual(pool.Active, ScrapPool.MaxPieces);
+                for (int i = 0; i < 40; i++)
+                {
+                    a.Advance(FactoryLine.NotchPeriod * 0.25f);
+                    Assert.AreEqual(0, pool.Active, "쉬는 동안에는 자투리가 없음");
+                }
             }
             finally { Object.DestroyImmediate(go); }
         }
