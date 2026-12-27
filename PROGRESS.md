@@ -247,6 +247,7 @@
   - 남은 점: 디개싱·트리밍의 양극 탭이 조금 밝다. 충방전기 누르는 방향, 디개싱 방 배치, 등급 접촉 머리, 눕혀서 주액하는 자세는 대표 구성이라 확인 필요
 
 ## 다음 할 일
+- **공장 라인과 "지금 만드는 것" 창 통일** (전체 공정): 사용자가 라인과 확대 영상이 다르고 장비가 여러 번 오르내린다고 알려 줌. 설계안 `docs/design/20_line_zoom_unify.md` **승인 대기 (2026-12-27)**. 창의 장면을 뒤쪽 설비 안에 그대로 비추는 방법, 시험 그림 `docs/screenshots/57_line_zoom_unify_trial.png`. 게임 코드는 아직 바꾸지 않음
 - **파우치 확대 장면 그래픽**: 설계 `docs/design/18_pouch_zoom_realism.md`, 1·2묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/53~54`)과 바탕화면 게임을 보고 AT-25를 판단
 - **원통형 활성화 확대 장면** (함침~품질검사, 7개 공정 9장면): 설계안 `docs/design/19_cylinder_finish_realism.md` **승인 (2026-12-27)**. 지금 모습 `docs/screenshots/55_cylinder_finish_before.png` (빈 배경 평균 48%). 지시서 `prompts/15_codex_cylinder_finish_realism.md`로 코덱스가 제작, Claude가 검사·수정. 결과 `docs/screenshots/56_cylinder_finish.png`, EditMode 245/245 통과, 빈 배경 평균 1.1%. 실행 파일 103~105 fps, 다섯 규격 완주, 바탕화면 게임 갱신 끝. **AT-26 사용자 확인만 남음**
 - **파우치 설비 9대 그래픽**: 설계 `docs/design/17_pouch_line_realism.md`, 1·2묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/50~51`)과 실행 파일을 보고 AT-24를 판단.
@@ -309,6 +310,7 @@
 - 6번 clone 주소: https://github.com/shingmldbs8-png/battery-factory-sim.git
 
 ## 다음 세션 시작 명령
+- 라인·창 통일: "20_line_zoom_unify 승인, 1묶음 시작해줘"
 - 파우치 확대 장면: "18_pouch_zoom_realism 사용자 확인 결과 반영해줘"
 - 파우치 설비 그래픽: "17_pouch_line_realism 사용자 확인 결과 반영해줘"
 - 전극 그래픽: "16_electrode_realism 이어서 해줘"
