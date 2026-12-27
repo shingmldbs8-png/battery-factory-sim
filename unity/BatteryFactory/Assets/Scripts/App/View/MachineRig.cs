@@ -69,6 +69,73 @@ namespace BatteryFactory.App
                 switch (name)
                 {
                     // 전극 설비. 위치와 크기는 화면용 값이다.
+                    case "pzbase":
+                        Unit("panel",0,1.67f,3.31f,10.5f,5.1f,.12f);
+                        Unit("iron",0,-.92f,-.25f,10.56f,.14f,7.08f);
+                        Unit("white",0,-1.29f,-.22f,10.48f,.66f,6.94f);
+                        Detail("black"); Detail("steel");
+                        if (WorkModels.Find("cyf_pzbase_steel")==null)
+                            for (int i=-1;i<=1;i+=2)
+                            {
+                                Slide(HousingPaint,new Vector3(i*5.19f,1.67f,0),new Vector3(.128f,5.1f,6.74f));
+                                Slide(ShaftSteel,new Vector3(i*2.94f,1.67f,3.15f),new Vector3(.164f,5.1f,.21f));
+                                Slide(Enamel,new Vector3(i*2.57f,1.67f,3.106f),new Vector3(.39f,5,.31f));
+                            }
+                        break;
+                    case "pzreel":
+                        Shaft("steel",-.014f,.17f,.053f);
+                        Shaft("black",-.04f,.065f,.034f);
+                        Detail("iron");
+                        Unit("white",.285f,0,-.006f,.082f,.014f,.008f); break;
+                    case "pzfoot":
+                        Unit("iron",0,.032f,0,.251f,.064f,.236f);
+                        Unit("black",0,.113f,0,.168f,.133f,.168f);
+                        Unit("steel",0,.179f,0,.182f,.034f,.182f); break;
+                    case "pzhandle":
+                        Unit("black",0,0,.106f,.082f,.479f,.082f);
+                        Shaft("steel",0,.036f,.22f); break;
+                    case "pzjoint":
+                        Unit("black",0,0,0,.179f,.243f,.148f);
+                        Unit("iron",0,0,-.085f,.208f,.154f,.041f);
+                        Detail("steel"); break;
+                    case "pzram":
+                        Unit("black",0,0,0,.293f,.094f,.276f);
+                        Unit("steel",0,.255f,0,.234f,.426f,.234f);
+                        Unit("iron",0,-.054f,0,.174f,.043f,.174f);
+                        Detail("blue");
+                        if (WorkModels.Find("cyf_pzram_black")==null)
+                            Slide(Ink,Vector3.up*.508f,new Vector3(.293f,.094f,.276f));
+                        break;
+                    case "pzslide":
+                        Unit("black",0,0,0,.373f,.326f,.216f);
+                        Unit("iron",0,.115f,-.087f,.387f,.065f,.084f);
+                        Detail("steel"); Detail("blue"); break;
+                    case "pzcap":
+                        Unit("iron",0,0,0,.236f,.236f,.113f);
+                        Shaft("steel",-.009f,.055f,.242f);
+                        Shaft("black",-.13f,.026f,.022f); break;
+                    case "pzmotor":
+                        Unit("black",0,0,.185f,.32f,.326f,.38f);
+                        Unit("steel",0,0,.012f,.349f,.35f,.054f);
+                        Detail("iron"); break;
+                    case "pzpad":
+                        Unit("black",0,.069f,0,.26f,.067f,.303f);
+                        Unit("steel",0,.115f,0,.164f,.056f,.164f);
+                        Unit("iron",0,.024f,0,.22f,.048f,.25f); break;
+                    case "pzlaser":
+                        Unit("black",0,.292f,0,.224f,.261f,.216f);
+                        Unit("iron",0,.413f,0,.29f,.066f,.24f);
+                        Unit("steel",0,.082f,0,.125f,.164f,.125f);
+                        Unit("blue",0,.002f,0,.044f,.015f,.044f); break;
+                    case "pzpin":
+                        Unit("black",0,.031f,0,.121f,.063f,.14f);
+                        Unit("steel",0,.157f,0,.058f,.26f,.058f);
+                        Detail("iron"); break;
+                    case "pzsonic":
+                        Unit("steel",0,.12f,0,.156f,.24f,.156f);
+                        Unit("black",0,.379f,0,.254f,.302f,.254f);
+                        Unit("iron",0,.53f,0,.274f,.029f,.274f);
+                        Detail("blue"); break;
                     case "rsgate":
                         Detail("steel"); Detail("black"); Detail("iron");
                         if (WorkModels.Find("cyf_rsgate_steel")==null)

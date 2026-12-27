@@ -228,9 +228,16 @@
   - Claude가 고친 것: 카메라 조명 모델의 배율이 1이 아니던 것(테스트 3개 실패의 원인), 에이징실 셀이 선반과 같은 색이라 한 덩어리로 보이던 것
   - EditMode 214개 통과. 파우치 공장 라인 30초 평균 137 fps(최종본, 가장 느린 프레임 11 ms). 라미·스택, 라미·폴딩, Z폴딩, 21700, 4680 완주, 오류 0. 라미·스택 완주는 59.9 fps, 나머지 네 규격은 두 개씩 동시에 돌려 50~52 fps라 속도 판단에는 쓰지 않음
   - `Builds/Windows`와 바탕화면 `배터리 공장 게임` 폴더를 이 버전으로 새로 만듦 (양극 슬러리 두께 변경도 함께 들어감)
+- 2026-12-27 **파우치 확대 장면 1묶음**: 노칭, 진공건조, 라미, 적층, 폴딩, Z폴딩, 열 프레스, 탭 용접 (전후 그림 `docs/screenshots/53_pouch_zoom_batch1.png`)
+  - 코덱스가 사용 한도에 걸려 마지막 점검과 보고서 없이 멈춤. 남은 검사와 수정은 Claude가 함
+  - 새 파일 `WorkpieceView.PouchRigs.cs`, `PouchSceneTests.cs`, `tools/blender/build_pouch_frames.py`, `pouch_frames.fbx`(0.47 MB)
+  - Claude가 고친 것: 열 프레스의 가열 판이 위판과 떨어져 셀 위에 남던 것, Z폴딩에서 전극이 분리막을 뚫던 것(롤 머리가 좌우로 오가고 전극은 반대쪽에서 들어옴), 적층 그리퍼가 순간 이동하던 것(좌우 두 개로), 라미 칼이 닿는 순간보다 덜 내려오던 것
+  - 적층의 분리막은 이제 왼쪽 매거진에서, 두 전극은 오른쪽에서 온다 (화면용 배치)
+  - EditMode 224개 통과. 빈 배경 평균 0.8%, 최대 1.8% (13장). 작은 셀·큰 셀·금형 방식도 촬영해 확인. 실행 파일 속도와 완주는 2묶음 뒤에
+  - 촬영 도구에 조건을 바꾸는 `-shotSet nd/sheet_size/L` 추가
 
 ## 다음 할 일
-- **파우치 확대 장면 그래픽**: 설계 `docs/design/18_pouch_zoom_realism.md` (2026-12-27 사용자 요청 "최종까지 쭉 진행"으로 승인), 지시서 `prompts/14_codex_pouch_zoom_realism.md`. **1묶음(노칭~탭 용접) 진행 중**: `powershell -File tools/run_codex_cylinder.ps1 -Job zoom -Batch 1`. 이어서 2묶음(성형~검사), 다섯 규격 완주, 배포 폴더 갱신
+- **파우치 확대 장면 그래픽**: 설계 `docs/design/18_pouch_zoom_realism.md` (2026-12-27 사용자 요청 "최종까지 쭉 진행"으로 승인), 지시서 `prompts/14_codex_pouch_zoom_realism.md`. 1묶음 끝. **2묶음(성형~검사)**: 코덱스 사용 한도가 풀리는 2026-12-27 17:39 뒤에 `powershell -File tools/run_codex_cylinder.ps1 -Job zoom -Batch 2`. 이어서 다섯 규격 완주, 배포 폴더 갱신
 - **파우치 설비 9대 그래픽**: 설계 `docs/design/17_pouch_line_realism.md`, 1·2묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/50~51`)과 실행 파일을 보고 AT-24를 판단. **파우치 확대 장면**(노칭부터 검사까지)은 예전 모습이라 다음 후보 (새 설계와 승인 필요)
 - **전극 공정 그래픽 + 얇은 호일**: 설계 `docs/design/16_electrode_realism.md` 승인(2026-12-26). 지시서 `prompts/12_codex_electrode_realism.md`. 1~3묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/42~44`)과 실행 파일을 보고 AT-23(전극 설비와 조립 설비가 한 공장처럼 보이는지)을 판단
 - **원통형 그래픽 개선**: 1~4묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/37~40`)과 실행 파일을 보고 AT-20·21을 판단. 고칠 점이 있으면 장면별로 수정

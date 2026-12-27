@@ -99,33 +99,45 @@ namespace BatteryFactory.App
 
         const int MaxLayers = 4 * 9 + 1;
         P[] stLayer, stFoil, stTab, stFold, stLead;
-        P stArm, stArmPad, stRollA, stRollB, stSepRoll, stSepWeb, stPress, stMark, stKnife, stSepTail;
+        P stRollA, stRollB, stSepRoll, stSepWeb, stPress, stMark, stKnife, stSepTail;
+        readonly List<CellLayers.Kind>[] stackOrders = new List<CellLayers.Kind>[10];
+        Transform stackShell;
 
         void BuildStack(Transform g)
         {
-            Box(g, Table).Put(new Vector3(0, -0.1f, 0), new Vector3(5.4f, 0.2f, 4.6f));
-            Box(g, DarkSteel).Put(new Vector3(0, 0.03f, 0), new Vector3(1.5f, 0.06f, 3.0f));
-            stLayer = Many(MaxLayers, () => Box(g, Separator));
-            stFoil = Many(MaxLayers, () => Box(g, Copper, 0.7f, 0.3f));
-            stTab = Many(MaxLayers, () => Box(g, Copper, 0.7f, 0.3f));
-            stFold = Many(MaxLayers, () => Box(g, Separator));
-            stLead = Many(2, () => Box(g, Alu, 0.7f, 0.4f));
-            stArm = Box(g, ToolBlue, 0.5f);
-            stArmPad = Box(g, DarkSteel);
-            stRollA = Cyl(g, Warn, 0.6f);
-            stRollB = Cyl(g, Warn, 0.6f);
-            stSepRoll = Cyl(g, Separator);
-            stSepWeb = Box(g, Separator);
-            stPress = Box(g, Warn, 0.5f);
-            stMark = Box(g, Warn);
-            stKnife = Box(g, Steel, 0.8f);
-            stSepTail = Box(g, Separator);
-            BuildWeld(g);
+            stackShell = new MachineRig(g,"stackBase").Mount("pzbase",Vector3.zero);
+            BuildLamFrame(g);
+            BuildStackFrame(g);
+            BuildHot(g);
+            BuildWeldFrame(g);
+            for (int i=1;i<stackOrders.Length;i++) stackOrders[i] = CellLayers.Order(i);
+            stLayer = Many(MaxLayers, () => Box(g,PzFilm));
+            stFoil = Many(MaxLayers, () => FoilPlate(g));
+            stTab = Many(MaxLayers, () => FoilPlate(g));
+            stFold = Many(MaxLayers, () => Box(g,PzFilm));
+            stLead = Many(2, () => FoilPlate(weldFrame.Root));
+            for (int i=0;i<MaxLayers;i++)
+            {
+                stLayer[i].T.name = "layer";
+                stTab[i].T.name = "tab";
+            }
+            stRollA = Stock(lamFrame.Root,"upperRoll",SteelBright,false,true);
+            stRollB = Stock(lamFrame.Root,"lowerRoll",SteelBright,false,true);
+            stSepRoll = Cyl(zigFrame.Root,PzFilm);
+            stSepWeb = Box(zigFrame.Root,PzFilm);
+            stSepWeb.T.name = "foldWeb";
+            stPress = Stock(hotFrame.Root,"upperHeat",SteelBright);
+            stMark = Box(g,Warn);
+            stMark.T.name = "offsetMark";
+            stKnife = Stock(lamFrame.Root,"blade",SteelBright);
+            stSepTail = Box(lamFrame.Root,PzFilm);
+            stSepTail.T.name = "sepTail";
+            BuildWeld(weldFrame.Root);
         }
 
         void DrawStack(WorkpieceState s, WorkpieceSpec w, bool azs, string tag, float t, VisualParams v)
         {
-            var order = CellLayers.Order(w.ShownCathodes);
+            var order = stackOrders[w.ShownCathodes];
             int n = order.Count;
             float lami = s[Ce.Lami], stack = s[Ce.Stack], comp = s[Ce.Compress], tabs = s[Ce.Tabs];
             float sw = w.SheetW * SheetScale, sh = SheetLen(w), oh = Mathf.Max(0.02f, w.OverhangMm * 0.03f);
@@ -135,7 +147,7 @@ namespace BatteryFactory.App
             int pre = azs ? 0 : Mathf.Min(4, n);
             float placed = azs ? stack * n : pre + stack * (n - pre);
             string bad = w.Defect(w.Method);
-            float y = baseY, topY = baseY;
+            float y = baseY, topY = baseY, surface = baseY;
             float midY = baseY + 0.5f * squeeze * (order.Count * 0.004f + 0.5f * (n - 1) * ph + 0.5f * (n + 1) * eh);
             int falling = -1;
             Vector3 fallPos = Vector3.zero;
@@ -160,54 +172,75 @@ namespace BatteryFactory.App
                 }
                 else if (p < 1f)
                 {
-                    float q = Ease(p);
-                    var from = new Vector3(cat ? -1.9f : 1.9f, cy + 0.9f, 0);
-                    if (sep) from = new Vector3(azs ? 0 : 1.9f, cy + 0.9f, 0);
-                    pos = Vector3.Lerp(from, pos, q) + Vector3.up * (0.35f * Bell(q));
+                    if (azs && sep) pos.y += 0.22f * (1f - Ease(p));
+                    else
+                    {
+                        // 매거진에서 집어 올려 옆으로 옮기고 내려놓는다
+                        float rest = StockTop + h * 0.5f, high = Mathf.Max(cy, rest) + 0.4f;
+                        pos.x = Mathf.Lerp(StockSide(azs, kind) * StockX, off, Ease(Phase(p, 0.15f, 0.7f)));
+                        pos.y = Mathf.Lerp(Mathf.Lerp(rest, high, Ease(Phase(p, 0f, 0.3f))), cy, Ease(Phase(p, 0.65f, 1f)));
+                    }
                     falling = i;
                     fallPos = pos;
                 }
                 float lw = sw + (cat ? 0f : oh * 2f) + (sep ? oh * 2f : 0f), ll = sh + (cat ? 0f : oh * 2f) + (sep ? oh * 2f : 0f);
-                stLayer[i].Put(pos, new Vector3(lw, h, ll)).Paint(LayerColor(kind), sep ? 0.1f : 0.4f);
-                stFoil[i].Put(pos, If(!sep, new Vector3(lw + 0.005f, FoilLook.Stack(h), ll + 0.005f))).Paint(FoilOf(cat), 0.7f, 0.3f);
+                surface = pos.y+h*.5f;
+                float wide = lw;
+                if (azs && sep && p < 1f)
+                {
+                    // 접기 롤이 지나간 데까지만 분리막이 깔린다
+                    float back = -FoldSide(i) * lw * 0.5f, lead = Mathf.Clamp(HeadSide(i, p) * FoldReach(lw), -lw * 0.5f, lw * 0.5f);
+                    wide = Mathf.Max(0.002f, Mathf.Abs(lead - back));
+                    pos.x = (lead + back) * 0.5f;
+                }
+                stLayer[i].Put(pos, new Vector3(wide, h, ll)).Paint(sep ? PzFilm : FoilLook.Dry(cat), sep ? 0.1f : 0.4f);
+                stFoil[i].Put(pos, If(!sep, new Vector3(lw + 0.005f, FoilLook.Stack(h), ll + 0.005f))).Paint(FoilLook.Metal(cat),.82f,1);
                 // 탭: 정렬 전에는 들쭉날쭉
                 float jitter = (1f - tabs) * (Hash(i + 80) - 0.5f) * 0.12f;
                 // 탭 모으기: 바깥 끝이 가운데 높이로 모인다
                 float bend = tabs > 0f ? Mathf.Atan2(midY - cy, 0.30f) * Mathf.Rad2Deg * Ease(tabs) : 0f, ts = TabSide(cat);
                 var tip = new Vector3(0, Mathf.Sin(bend * Mathf.Deg2Rad), Mathf.Cos(bend * Mathf.Deg2Rad) * ts);
-                stTab[i].Put(pos + new Vector3(jitter, 0, ts * ll * 0.5f) + tip * 0.15f, If(!sep, new Vector3(sw * TabWidth, FoilLook.Stack(h), 0.32f))).Rot(-bend * ts, 0, 0).Paint(FoilOf(cat), 0.7f, 0.3f);
+                stTab[i].Put(pos + new Vector3(jitter, 0, ts * ll * 0.5f) + tip * 0.15f, If(!sep, new Vector3(sw * TabWidth, FoilLook.Stack(h), 0.32f))).Rot(-bend * ts, 0, 0).Paint(FoilLook.Metal(cat),.82f,1);
                 // AZS: 분리막이 좌우로 번갈아 꺾여 Z자로 이어진다
                 bool fold = azs && sep && p >= 1f && i + 2 < n && placed > i + 1.5f;
-                float side = (i / 2) % 2 == 0 ? 1f : -1f;
+                float side = FoldSide(i);
                 float span = (eh + ph) * squeeze + 0.008f;
-                stFold[i].Put(new Vector3(side * lw * 0.5f, cy + span * 0.5f, 0), If(fold, new Vector3(0.014f, span + ph, ll))).Paint(Separator, 0.1f);
+                stFold[i].Put(new Vector3(side * lw * 0.5f, cy + span * 0.5f, 0), If(fold, new Vector3(0.014f, span + ph, ll))).Paint(PzFilm, 0.1f);
             }
 
             bool arm = falling >= 0 && (tag == "stack" || tag == "fold");
             bool sepFalling = arm && azs && order[falling] == CellLayers.Kind.Separator;
-            stArmPad.Put(fallPos + Vector3.up * 0.07f, If(arm && !sepFalling, new Vector3(sw * 0.7f, 0.07f, sh * 0.6f)));
-            stArm.Put(fallPos + Vector3.up * 0.55f, If(arm && !sepFalling, new Vector3(0.14f, 0.9f, 0.14f)));
-
-            bool folding = azs && (tag == "fold" || tag == "stack") && stack < 0.999f;
-            float sway = Mathf.Sin(placed * Mathf.PI * 0.5f) * 0.45f * sw;
-            stSepRoll.Put(new Vector3(0, 2.35f, 0), If(folding, new Vector3(0.5f, sh * 0.5f + 0.1f, 0.5f))).Rot(90, 0, 0);
-            float wy = (topY + 2.1f) * 0.5f;
-            stSepWeb.Put(new Vector3(sway * 0.5f, wy, 0), If(folding, new Vector3(0.015f, 2.1f - topY, sh + oh * 4f))).Rot(0, 0, Mathf.Atan2(sway, 2.1f - topY) * Mathf.Rad2Deg);
+            bool piling = tag=="stack" || tag=="fold";
+            bool welding = tag=="gather" || tag=="lead";
+            stackShell.localRotation = Quaternion.Euler(0,welding ? -90 : tag=="lami" ? -38 : -12,0);
+            stackFrame.Show(piling);
+            if (!piling) zigFrame.Show(false);
+            hotFrame.Show(tag=="press");
+            weldFrame.Show(welding);
+            lamFrame.Show(tag=="lami");
+            if (piling)
+            {
+                float fixedTop = falling>=0 ? topY-(order[falling]==CellLayers.Kind.Separator ? ph : eh)-.004f : topY;
+                int turn = Mathf.Min(n,Mathf.FloorToInt(placed));
+                DrawPiling(sw,sh,oh,fixedTop,new Vector3(fallPos.x,surface,0),order,turn,pre,placed-turn,
+                    azs,sepFalling,fallPos,1.48f+.136f*w.ShownCathodes);
+            }
 
             bool rolling = tag == "lami";
             var hot = FactoryLine.HeatColor(v.Heat);
-            float rz = Mathf.Lerp(-sh * 0.5f - 0.4f, sh * 0.5f + 0.4f, t);
-            stRollA.Put(new Vector3(0, baseY + 0.45f + 0.3f * (1f - Ease(lami)), rz), If(rolling, new Vector3(0.42f, sw * 0.5f + 0.35f, 0.42f))).Rot(0, 0, 90).Paint(hot, 0.6f);
-            stRollB.Hide();
             // 라미 칼: 롤을 지난 뒤 이어진 분리막 띠를 잘라 단위 셀 하나로 (라미 사이클)
             float lph = Mathf.Min(t, 0.9999f), knifeDown = rolling ? MachineCycle.Tool01("lami", lph) : 0f, sepCut = MachineCycle.DeformOnce("lami", t);
             // 롤이 지나간 반대쪽(들어오는 쪽) 끝에서 다음 단위 셀로 이어진 분리막을 자른다
             float edgeZ = -(sh * 0.5f + oh * 2f + 0.06f);
-            stKnife.Put(new Vector3(0, baseY + 0.2f + 0.7f * (1f - knifeDown), edgeZ), If(rolling && t > 0.55f, new Vector3(sw + 0.6f, 0.35f, 0.03f)));
+            if (rolling)
+            {
+                float edge = sh*.5f+oh*2;
+                DrawLam(sw,sh,oh,Mathf.Lerp(-edge,edge,t),surface,edgeZ,knifeDown,hot);
+            }
             float away = Phase(t, 0.8f, 1f);
-            stSepTail.Put(new Vector3(0, baseY + 0.01f, edgeZ - 0.45f - 0.1f * sepCut - 0.8f * away), If(rolling && away < 1f, new Vector3(sw + oh * 4f, 0.012f, 0.9f))).Paint(Separator, 0.1f);
+            stSepTail.Put(new Vector3(0, baseY + 0.01f, edgeZ - 0.45f - 0.1f * sepCut - 0.8f * away), If(rolling && away < 1f, new Vector3(sw + oh * 4f, 0.012f, 0.9f))).Paint(PzFilm, 0.1f);
             float down = tag == "press" ? Phase(t, 0f, 0.3f) * (1f - Phase(t, 0.85f, 1f)) : 0f;
-            stPress.Put(new Vector3(0, topY + 0.1f + 0.9f * (1f - down), 0), If(tag == "press", new Vector3(sw + 0.5f, 0.2f, sh + 0.4f))).Paint(hot, 0.5f);
+            if (tag=="press") DrawHot(sw,sh,surface,down,hot,1.46f+.136f*w.ShownCathodes);
 
             bool shifted = (bad == "misalignment" || bad == "short_circuit" || bad == "lithium_plating") && placed > n * 0.4f;
             stMark.Put(new Vector3(sw * 0.5f + 0.2f, (topY + baseY) * 0.5f, -sh * 0.5f), If(shifted, new Vector3(0.03f, topY - baseY, 0.03f)));
@@ -220,7 +253,7 @@ namespace BatteryFactory.App
             }
             else if (arm)
                 Labels.Add((order[falling] == CellLayers.Kind.Cathode ? "양극" : order[falling] == CellLayers.Kind.Anode ? "음극" : "분리막", fallPos + new Vector3(0, 0.12f, -sh * 0.4f)));
-            DrawWeld(s, w, tag, sw, sh, midY, v);
+            if (welding) DrawWeld(s, w, tag, sw, sh, midY, v);
             if (tag == "gather" && tabs > 0.4f)
             {
                 Labels.Add(("양극 탭", new Vector3(0, topY * 0.5f, TabSide(true) * (sh * 0.5f + 0.5f))));

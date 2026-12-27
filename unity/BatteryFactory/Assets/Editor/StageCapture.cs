@@ -51,7 +51,7 @@ public static class StageCapture
 
     /// <summary>
     /// 원통형 장면을 단계마다 찍는다 (docs/design/14_cylindrical.md). 이름표 자리는 같은 이름의 .txt에 남긴다.
-    /// 명령줄: -executeMethod StageCapture.RunCylinder -shotDir &lt;폴더&gt; [-shotSize 21700,4680,lami_stack] [-shotStep cyl_wind,cyl_bead] [-shotT 0.15,0.6,1]
+    /// 명령줄: -executeMethod StageCapture.RunCylinder -shotDir &lt;폴더&gt; [-shotSize 21700,4680,lami_stack] [-shotStep cyl_wind,cyl_bead] [-shotT 0.15,0.6,1] [-shotSet nd/sheet_size/L,nd/notching_method/die]
     /// 단계 이름 대신 finished(완성품), line(공장 라인), machine(조립·활성화 설비를 한 대씩), electrode(전극 설비를 한 대씩), cathode.coating 같은 전극 공정도 쓸 수 있다.
     /// </summary>
     public static void RunCylinder()
@@ -81,6 +81,12 @@ public static class StageCapture
             GameSession.CellType = pouch ? "pouch" : "cylindrical";
             var request = new SimulateRequest { CellType = GameSession.CellType, StackingMethod = method };
             GameSession.Request = pouch ? request : request.With(method, "can_size", size);
+            // 조건 바꿔 찍기: 공정/입력/값
+            foreach (var set in Arg("-shotSet", "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var part = set.Split('/');
+                GameSession.Request = GameSession.Request.With(part[0], part[1], part[2]);
+            }
             var spec = WorkpieceSpec.From(GameSession.Backend.Simulate(GameSession.Request).Result, GameSession.Request);
             var chain = ProcessCatalog.Keys();
             var go = new GameObject("capture");

@@ -13,13 +13,14 @@ namespace BatteryFactory.App
         Transform[] fdUnit;
         P[][] fdLayer, fdTab;
         P fdStrip, fdRoll, fdMark;
+        readonly List<int> foldOrder = new List<int>(MaxFoldUnits);
 
         static int FoldUnits(WorkpieceSpec w) => Mathf.Clamp(w.ShownCathodes, 2, MaxFoldUnits);
         static float FoldPitch(WorkpieceSpec w) => w.SheetW * SheetScale + 0.16f;
 
         void BuildFold(Transform g)
         {
-            Box(g, Table).Put(new Vector3(-1.9f, -0.1f, 0), new Vector3(8.6f, 0.2f, 4.6f));
+            BuildFoldFrame(g);
             fdUnit = new Transform[MaxFoldUnits];
             fdLayer = new P[MaxFoldUnits][];
             fdTab = new P[MaxFoldUnits][];
@@ -29,10 +30,11 @@ namespace BatteryFactory.App
                 u.SetParent(g, false);
                 fdUnit[i] = u;
                 fdLayer[i] = Many(4, () => Box(u, Separator));
-                fdTab[i] = Many(2, () => Box(u, Copper, 0.7f, 0.3f));
+                fdTab[i] = Many(2, () => FoilPlate(u));
+                foreach (var layer in fdLayer[i]) layer.T.name = "unitLayer";
             }
-            fdStrip = Box(g, Separator);
-            fdRoll = Cyl(g, Separator);
+            fdStrip = Box(g, PzFilm);
+            fdRoll = Cyl(g, PzFilm);
             fdMark = Box(g, Warn);
         }
 
@@ -49,7 +51,11 @@ namespace BatteryFactory.App
             float f = fold * (n - 1);
             int k = Mathf.Min(n - 1, Mathf.FloorToInt(f + 1e-4f));
             float q = k >= n - 1 ? 0f : Ease(f - k);
-            var pile = new List<int> { 0 };
+            var pile = foldOrder;
+            pile.Clear();
+            pile.Add(0);
+            Vector3 load = Vector3.zero;
+            bool laying = false;
             for (int i = 1; i <= k; i++)
             {
                 pile.Reverse();
@@ -77,6 +83,11 @@ namespace BatteryFactory.App
                 // 띠에 올리기: 마지막 단위 셀은 라미네이션에서 이미 놓여 있다
                 float drop = i == n - 1 ? 1f : Phase(lay, 0.15f + 0.8f * i / (n - 1), 0.15f + 0.8f * (i + 1) / (n - 1));
                 pos += Vector3.up * (1.5f * (1f - Ease(drop)));
+                if (drop>0 && drop<1)
+                {
+                    laying = true;
+                    load = pos+Vector3.up*(uH*.4375f);
+                }
                 fdUnit[i].localPosition = pos;
                 fdUnit[i].localRotation = rot;
                 float h = uH * 0.25f;
@@ -85,18 +96,19 @@ namespace BatteryFactory.App
                     bool sep = j == 1 || j == 3, cat = j == 2;
                     float grow = cat ? 0f : sep ? oh * 4f : oh * 2f;
                     fdLayer[i][j].Put(new Vector3(0, (j - 1.5f) * h, 0), If(drop > 0f, new Vector3(sw + grow, h * (sep ? 0.5f : 0.95f), sh + grow)))
-                        .Paint(sep ? Separator : cat ? CathodeBlack : new Color(0.30f, 0.29f, 0.30f), sep ? 0.1f : 0.4f);
+                        .Paint(sep ? PzFilm : FoilLook.Dry(cat), sep ? 0.1f : 0.4f);
                 }
                 for (int j = 0; j < 2; j++)
-                    fdTab[i][j].Put(new Vector3(0, 0, TabSide(j == 0) * (sh * 0.5f + 0.13f)), If(drop > 0f, new Vector3(sw * TabWidth, FoilLook.Stack(h * .95f), 0.26f))).Paint(FoilOf(j == 0), 0.7f, 0.3f);
+                    fdTab[i][j].Put(new Vector3(0, 0, TabSide(j == 0) * (sh * 0.5f + 0.13f)), If(drop > 0f, new Vector3(sw * TabWidth, FoilLook.Stack(h * .95f), 0.26f))).Paint(FoilLook.Metal(j==0),.82f,1);
             }
 
             // 분리막 띠: 왼쪽으로 펼쳐지고, 접힐수록 짧아진다
             float right = X(n - 1) + sw * 0.5f + 0.06f;
             float left = Mathf.Lerp(right - 0.2f, X(0) - sw * 0.5f - 0.1f, Phase(lay, 0f, 0.25f));
             if (fold > 0f) left = hinge.x - (q > 0f ? 0.02f : sw * 0.5f + 0.1f);
-            fdStrip.Span(left, right, baseY - 0.016f, 0.014f, 0, sh + oh * 6f).Paint(Separator, 0.1f);
-            fdRoll.Put(new Vector3(left, baseY + 0.12f, 0), If(lay > 0f && lay < 0.3f, new Vector3(0.24f, sh * 0.5f + oh * 3f, 0.24f))).Rot(90, 0, 0);
+            fdStrip.Span(left, right, baseY - 0.016f, 0.014f, 0, sh + oh * 6f).Paint(PzFilm, 0.1f);
+            float payX = tag=="lay" && lay<.3f ? left : X(0)-sw*.5f-.51f;
+            DrawBelt(X(0),sw,sh,oh,payX,tag=="lay" ? left : payX,hinge,turn,load,laying,uH,tag=="fold" && k<n-1);
 
             bool shifted = (bad == "misalignment" || bad == "short_circuit" || bad == "lithium_plating") && fold > 0.6f;
             fdMark.Put(new Vector3(X(k) + sw * 0.5f + 0.2f, baseY + pileH * 0.5f, -sh * 0.5f), If(shifted, new Vector3(0.03f, pileH, 0.03f)));
@@ -115,12 +127,15 @@ namespace BatteryFactory.App
 
         void BuildWeld(Transform g)
         {
-            wdHorn = Many(2, () => Box(g, ToolBlue, 0.6f));
-            wdAnvil = Many(2, () => Box(g, DarkSteel, 0.5f));
+            wdHorn = Many(2, () => Stock(g,"hornTip",SteelBright));
+            wdAnvil = Many(2, () => Stock(g,"anvil",DarkSteel));
             wdMark = Many(6, () => Box(g, Steel, 0.8f));
             wdSpark = Many(12, () => Ball(g, Warn, 0.9f));
-            wdKnife = Many(2, () => Box(g, Steel, 0.8f));
-            wdTip = Many(2, () => Box(g, Alu, 0.7f, 0.3f));
+            wdKnife = Many(2, () => Stock(g,"shear",SteelBright));
+            wdTip = Many(2, () => FoilPlate(g));
+            foreach (var p in wdSpark) p.T.name = "spark";
+            foreach (var p in wdMark) p.T.name = "weldMark";
+            foreach (var p in stLead) p.T.name = "lead";
         }
 
         /// <summary>모은 탭 위에 리드를 겹치고 진동 혼으로 눌러 붙인다. midY = 탭이 모이는 높이.</summary>
@@ -135,20 +150,28 @@ namespace BatteryFactory.App
             float fall = weld >= 1f ? 1f : Phase(weld, 0.85f, 1f);
             bool damaged = w.Defect("tab_weld") == "weld_damage";
             float width = sw * TabWidth;
+            weldSeat.Put(new Vector3(0,-.39f,0),new Vector3(sw+.24f,.92f,sh));
             for (int i = 0; i < 2; i++)
             {
                 bool cat = i == 0;
                 float side = TabSide(cat), z = side * (sh * 0.5f + 0.34f);
                 float slide = 0.9f * (1f - Ease(Phase(weld, 0f, 0.3f)));
-                stLead[i].Put(new Vector3(0, midY + 0.035f, side * (sh * 0.5f + 0.50f + slide)), If(weld > 0f, new Vector3(width, 0.03f, 0.46f))).Paint(cat ? Alu : Copper, 0.7f, 0.4f);
+                stLead[i].Put(new Vector3(0, midY + 0.035f, side * (sh * 0.5f + 0.50f + slide)), If(weld > 0f, new Vector3(width, 0.03f, 0.46f))).Paint(FoilLook.Metal(cat),.82f,1);
                 float shake = 0.012f * Mathf.Sin(Clock * 70f) * (buzzing ? 1f : 0f);
                 // 남는 탭 끝: 칼이 지나가면 잘려 떨어진다
                 float tipZ = side * (sh * 0.5f + 0.86f);
-                wdKnife[i].Put(new Vector3(0, midY + 0.3f + 0.55f * (1f - knife), side * (sh * 0.5f + 0.76f)), If(here && weld > 0.65f, new Vector3(width * 1.3f, 0.45f, 0.03f)));
+                float cutY = midY+.05f+.59f*(1-Mathf.Min(1,knife/.85f));
+                var blade = new Vector3(0,cutY+.091f,side*(sh*.5f+.76f));
+                wdKnife[i].Put(blade,new Vector3(width*1.3f,.182f,.063f));
                 wdTip[i].Put(new Vector3(0, midY + 0.035f - 0.5f * fall * fall, tipZ + side * 0.3f * fall), If(weld > 0f && fall < 1f, new Vector3(width, 0.02f, 0.18f)))
-                    .Rot(side * 60f * fall, 0, 0).Paint(cat ? Alu : Copper, 0.7f, 0.4f);
-                wdHorn[i].Put(new Vector3(shake, midY + 0.34f + 0.7f * (1f - press), z), If(here, new Vector3(width * 0.9f, 0.55f, 0.16f)));
-                wdAnvil[i].Put(new Vector3(0, midY - 0.1f, z), If(here, new Vector3(width * 0.95f, 0.16f, 0.18f)));
+                    .Rot(side * 60f * fall, 0, 0).Paint(FoilLook.Metal(cat),.82f,1);
+                float gap = .70f*(1-Mathf.Min(1,press/.8f));
+                var face = new Vector3(shake,midY+.05f+gap,z);
+                wdHorn[i].Put(face+Vector3.up*.024f,new Vector3(width*.9f,.048f,.16f));
+                float seat = midY+.02f-(here ? 0 : .25f);
+                wdAnvil[i].Put(new Vector3(0,seat-.081f,z),new Vector3(width*1.04f,.162f,.157f));
+                Post(wdFeet[i],0,z,seat-.15f,.137f);
+                weldEnds[i].Fit(i,z,midY,width,-sw*.5f-.52f,slide,s[Ce.Tabs],2*midY,face,blade,here,trimmed);
                 // 붙은 자국: 용접 면적 지수만큼 넓다
                 for (int j = 0; j < 3; j++)
                     wdMark[i * 3 + j].Put(new Vector3((j - 1) * width * 0.3f, midY + 0.052f, z),

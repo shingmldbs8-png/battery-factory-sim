@@ -266,19 +266,23 @@ namespace BatteryFactory.App
 
         void BuildNotch(Transform g)
         {
-            Box(g, Table).Put(new Vector3(0.6f, -0.1f, 0.1f), new Vector3(7.4f, 0.2f, 5.2f));
+            BuildNdFrame(g);
             int n = NotchPieces * 2;
             ndCoat = Many(2*n, () => Box(g, CathodeBlack));
             ndFoil = Many(n, () => FoilPlate(g));
             ndTab = Many(n, () => FoilPlate(g));
             ndScrapL = Many(n, () => FoilPlate(g));
             ndScrapR = Many(n, () => FoilPlate(g));
-            ndTrays = Many(2, () => Box(g, DarkSteel));
-            ndCutter = Box(g, Steel, 0.6f);
-            ndBeam = GlassBox(g, new Color(1f, 0.2f, 0.15f, 0.85f), 13);
-            droplets = Many(40, () => Ball(g, Liquid, 0.9f));
-            ndDome = GlassBox(g, GlassTint, 12);
-            ndPump = Cyl(g, Steel, 0.6f);
+            ndTrays = Many(2, () => Stock(g,"sheetTray",DarkSteel));
+            ndBeam = GlassBox(laserFrame.Root, new Color(1f,.2f,.15f,.85f),13);
+            droplets = Many(40, () => Make(g,PrimitiveType.Sphere,new Color(.57f,.81f,1,.54f),.7f,0,true,14));
+            for (int i=0;i<n;i++)
+            {
+                ndCoat[i*2].T.name = "sheetFace";
+                ndCoat[i*2+1].T.name = "sheetBack";
+                ndTab[i].T.name = "sheetTab";
+                ndScrapL[i].T.name = ndScrapR[i].T.name = "offcut";
+            }
         }
 
         void DrawNotch(WorkpieceState s, WorkpieceSpec w, string tag, float t, VisualParams v)
@@ -296,7 +300,7 @@ namespace BatteryFactory.App
                 bool cat = row == 0;
                 float z0 = cat ? frontZ : backZ;
                 float big = cat ? 1f : 1.03f;   // 음극이 조금 큼 (오버행)
-                ndTrays[row].Put(new Vector3(trayX, 0.02f, z0 + 0.1f * TabSide(cat)), new Vector3(pw + 0.25f, 0.04f, ph + 0.5f));
+                float start = -.6f-total*.5f-.44f;
                 for (int i = 0; i < NotchPieces; i++)
                 {
                     int k = row * NotchPieces + i;
@@ -308,6 +312,18 @@ namespace BatteryFactory.App
                     float mv = Ease(Phase(sheets, (float)turn / NotchPieces, (turn + 1f) / NotchPieces));
                     var pos = Vector3.Lerp(new Vector3(x, 0.06f, z0), new Vector3(trayX, 0.07f + turn * (th + 0.03f), z0), mv) + Vector3.up * (0.7f * Bell(mv));
                     float cw = (pw - 0.035f * cut) * big;
+                    if (tag=="feed")
+                    {
+                        float hidden = Mathf.Clamp(start-(x-cw*.5f),0,cw);
+                        cw -= hidden;
+                        pos.x += hidden*.5f;
+                        if (cw<.001f)
+                        {
+                            ndCoat[2*k].Hide(); ndCoat[2*k+1].Hide(); ndFoil[k].Hide();
+                            ndTab[k].Hide(); ndScrapL[k].Hide(); ndScrapR[k].Hide();
+                            continue;
+                        }
+                    }
                     const float layer = (th-FoilLook.Sheet)*.5f;
                     var rise = Vector3.up*((layer+FoilLook.Sheet)*.5f);
                     var coatSize = new Vector3(cw,layer,ph*big);
@@ -319,34 +335,35 @@ namespace BatteryFactory.App
                     float edgeZ = side * (ph * big * 0.5f + .003f + margin * 0.5f);
                     ndTab[k].Put(pos + new Vector3(tabX, 0, edgeZ), new Vector3(tabW, FoilLook.Sheet, margin)).Paint(FoilLook.Metal(cat), .82f, 1f);
                     float lw = pw * 0.5f + tabX - tabW * 0.5f, rw = pw * 0.5f - tabX - tabW * 0.5f;
+                    if (tag=="feed")
+                    {
+                        float a = Mathf.Max(start,x-pw*.5f), b0 = x+pw*.5f;
+                        ndTab[k].Span(a,b0,.06f-FoilLook.Sheet*.5f,FoilLook.Sheet,z0+edgeZ,margin);
+                        ndScrapL[k].Hide(); ndScrapR[k].Hide();
+                        continue;
+                    }
                     float drop = q >= 1f ? 1f : Phase(q, 0.58f, 1f);
                     float keep = 1f - Phase(drop, 0.6f, 1f);
-                    var fall = new Vector3(0, 0.35f * Bell(drop), 0.5f * drop * side);
+                    var fall = new Vector3(0, .087f*Bell(drop)-.60f*drop*drop, .5f*drop*side);
                     var b = new Vector3(x, 0.06f, z0 + edgeZ) + fall;
                     ndScrapL[k].Put(b + Vector3.right * (-pw * 0.5f + lw * 0.5f), new Vector3(lw, FoilLook.Sheet, margin) * keep).Rot(drop * 70f * side, 0, drop * -25f).Paint(FoilLook.Metal(cat), .82f, 1f);
                     ndScrapR[k].Put(b + Vector3.right * (pw * 0.5f - rw * 0.5f), new Vector3(rw, FoilLook.Sheet, margin) * keep).Rot(drop * 60f * side, 0, drop * 30f).Paint(FoilLook.Metal(cat), .82f, 1f);
                 }
             }
-            bool cutting = tag == "notch";
             int at = Mathf.Min(NotchPieces - 1, Mathf.FloorToInt(head));
-            float cq = Mathf.Clamp01(head - at), span = backZ - frontZ + ph + 0.8f, midZ = (frontZ + backZ) * 0.5f;
+            float cq = Mathf.Clamp01(head - at), midZ = (frontZ + backZ) * 0.5f;
             float cx = slide - total * 0.5f + pw * (at + 0.5f);
             // 금형: 사이클대로 내려와 닿는 순간 자른다 · 레이저: 빔이 칸을 가로질러 탭 윤곽을 따라감
             float punch = 1f - MachineCycle.Tool01("notching", Mathf.Min(cq, 0.9999f));
             float trace = Phase(cq, 0.35f, 0.6f);
-            ndBeam.Put(new Vector3(cx - pw * 0.5f + pw * trace, (1.35f + .06f + FoilLook.Sheet*.5f)*.5f, midZ), If(cutting && v.Laser && trace > 0f && trace < 1f, new Vector3(0.035f, 1.35f - .06f - FoilLook.Sheet*.5f, span)));
-            ndBeam.Paint(new Color(1f, 0.25f, 0.2f, 0.28f + 0.2f * Mathf.Abs(Mathf.Sin(Clock * 30f))), 0.1f);
-            ndCutter.Put(new Vector3(cx, v.Laser ? 1.45f : .06f + th*.5f + .25f + 0.75f * punch, midZ), If(cutting, new Vector3(v.Laser ? 0.28f : pw * 0.95f, v.Laser ? 0.2f : 0.5f, span)));
-
-            float dome = tag == "dry" ? Ease(Phase(t, 0f, 0.15f)) : 0f;
-            ndDome.Put(new Vector3(trayX, 0.75f + 1.6f * (1f - dome), midZ), If(dome > 0f, new Vector3(pw + 0.9f, 1.4f, span + 0.3f)));
-            ndPump.Put(new Vector3(trayX + pw * 0.5f + 0.75f, 0.35f, midZ), If(dome > 0f, new Vector3(0.4f, 0.35f, 0.4f)));
+            DrawNdFrame(tag,pw,ph,slide,sheets,frontZ,backZ,cx,trace,
+                Mathf.Clamp01((punch-.15f)/.85f),dried,v);
             for (int i = 0; i < droplets.Length; i++)
             {
                 float from = i * 0.8f / droplets.Length;
                 float gone = Phase(dried, from, from + 0.2f);
                 var b = new Vector3(trayX + (Hash(i) - 0.5f) * pw, 0.4f, (Hash(i + 1.5f) - 0.5f) * ph + (i % 2 == 0 ? frontZ : backZ));
-                droplets[i].Put(b + new Vector3(gone * 0.5f, gone * 0.8f, 0), If(tag == "dry" && gone < 1f, Vector3.one * (0.08f * (1f - gone * 0.7f))));
+                droplets[i].Put(b + new Vector3(gone * 0.5f, gone * 0.8f, 0), If(tag == "dry" && gone < 1f, Vector3.one * (0.043f * (1f - gone * 0.7f))));
             }
             if (tag == "feed" && strip > 0.7f || tag == "notch")
             {

@@ -199,9 +199,9 @@ namespace BatteryFactory.App
             BuildMixing(Group("mixing"));
             BuildCoating(Group("coating"));
             BuildPress(Group("rs"));
-            BuildNotch(Group("nd"));
-            BuildStack(Group("stack"));
-            BuildFold(Group("fold"));
+            lazy["nd"] = BuildNotch;
+            lazy["stack"] = BuildStack;
+            lazy["fold"] = BuildFold;
             BuildCell(Group("cell"));
             BuildFinished(Group("finished"));
             root.gameObject.SetActive(false);
@@ -270,7 +270,8 @@ namespace BatteryFactory.App
         }
 
         /// <summary>무대용 빛과 반사를 쓰는 묶음 (13_visual_pilot.md, 원통형은 14_cylindrical.md).</summary>
-        static bool StageLit(string group) => group == "mixing" || group == "coating" || group == "rs" || group.StartsWith("cyl");
+        static bool StageLit(string group) => group == "mixing" || group == "coating" || group == "rs" ||
+            group == "nd" || group == "stack" || group == "fold" || group.StartsWith("cyl");
 
         bool Switch(string group)
         {
@@ -363,21 +364,21 @@ namespace BatteryFactory.App
                 case "press/press": return new Pose(-.015f,1.32f,0,-10,8,8.42f);
                 case "slit/slit": return new Pose(.19f,1.13f,0,-18,29,8.52f);
                 case "slit/rewind": return new Pose(.01f,1.23f,0,11,21,8.62f);
-                case "notching/feed": return new Pose(0, 0.2f, 0.1f, -14, 44, 9.0f);
-                case "notching/notch": return new Pose(-0.4f, 0.2f, 0.2f, -14, 44, 7.0f);
-                case "notching/transfer": return new Pose(0.6f, 0.3f, 0.1f, -14, 40, 9.2f);
-                case "vacuum_dry/dry": return new Pose(2.0f, 0.5f, 0.1f, -14, 34, 7.6f);
-                case "lami/lami": return new Pose(0, 0.5f, 0, -34, 26, 5.4f + sheet);
+                case "notching/feed": return new Pose(-1.92f,.04f,0,-12,32,4.70f+2.15f*sheet);
+                case "notching/notch": return new Pose(-.72f,.31f,.07f,-12,30,4.61f+2.13f*sheet);
+                case "notching/transfer": return new Pose(.36f,.34f,.07f,-10,34,6.2f+1.53f*sheet);
+                case "vacuum_dry/dry": return new Pose(2.21f,.59f,.07f,-9,18,4.29f+1.53f*sheet);
+                case "lami/lami": return new Pose(0,.24f,-.15f,-58,16,3.62f+1.45f*sheet);
                 case "fold/lay":
                 case "fold/fold":
                     float reach = (FoldUnits(w) - 1) * FoldPitch(w);
-                    return new Pose(-reach * 0.5f, 0.35f, 0, -16, 30, 4.8f + reach * 1.15f + sheet);
-                case "hotpress/press": return new Pose(0, 0.7f, 0, -30, 20, 5.8f + sheet);
+                    return new Pose(-reach*.5f,.43f,0,-12,25,3.25f+reach*.96f+sheet*.88f);
+                case "hotpress/press": return new Pose(0,.42f+.064f*w.ShownCathodes,0,-18,10,3.48f+1.47f*sheet);
                 case "tab_weld/gather":
-                case "tab_weld/lead": return new Pose(0, 0.45f, 0, -62, 34, 6.2f + sheet);   // 양쪽 끝의 탭이 다 보이게 옆에서
-                case "stack/stack":
+                case "tab_weld/lead": return new Pose(0,.67f,0,-82,20,3.91f+1.59f*sheet);
+                case "stack/stack": return new Pose(0,.98f,0,-18,14,4.66f+1.25f*sheet);
                 case "zfold/fold":
-                case "zfold/stack": return new Pose(0, 0.95f, 0, -30, 22, 6.6f + sheet);
+                case "zfold/stack": return new Pose(0,1.09f,0,-16,12,5.44f+sheet);
                 case "forming/form": return new Pose(0.2f, 0.3f, 0, -30, 36, 4.4f + len);
                 case "insert_seal/insert": return new Pose(0.2f, 0.7f, 0, -30, 28, 5.0f + len);
                 case "insert_seal/seal": return new Pose(0.2f, 0.3f, 0, -30, 38, 4.6f + len);
