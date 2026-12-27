@@ -652,6 +652,45 @@ namespace BatteryFactory.App.Tests
             }
         }
 
+        /// <summary>게임 속 작업물 창(제작 992x944, 작동 과정 보기 494x559)에서 옆으로 긴 장면이 잘리지 않는다.</summary>
+        [TestCase(992,944)]
+        [TestCase(494,559)]
+        public void GameWindowFits(int width,int height)
+        {
+            Build(false);
+            view.Resize(width,height);
+            foreach(string size in new[] {"S","M","L"})
+            {
+                var w=Spec("lami_stack",size);
+                if (w.Discharge.Count==0) w.Discharge.Add(Vector2.one);
+                foreach(var (id,tag) in new[] {("formation","charge"),("cycling","discharge"),("cycling","recharge")})
+                {
+                    Show(w,"notching","feed",0,null,0);
+                    Show(w,id,tag,1,null,0);
+                    foreach(var f in Active.Where(f=>f.transform.parent.name=="확대" || f.transform.parent.name=="그래프·검사 부품" ||
+                        f.name=="insulation" || f.name=="cellLead"))
+                        Inside(f,size+"/"+id+"/"+tag);
+                }
+                Show(w,"tab_weld","lead",0,null,0);   // 다른 묶음을 거쳐야 카메라가 바로 제자리로 간다
+                Show(w,"notching","transfer",1,null,0);
+                var trays=Active.Where(f=>f.name=="sheetTray").ToList();   // 옮긴 낱장이 쌓이는 곳
+                Assert.IsNotEmpty(trays);
+                foreach(var f in trays) Inside(f,size+"/transfer");
+            }
+        }
+
+        void Inside(MeshFilter f,string message)
+        {
+            var b=f.sharedMesh.bounds;
+            for(int i=0;i<8;i++)
+            {
+                var corner=b.center+Vector3.Scale(b.extents,new Vector3((i&1)*2-1,(i&2)-1,(i&4)/2-1));
+                var uv=view.Cam.WorldToViewportPoint(f.transform.TransformPoint(corner));
+                Assert.That(uv.x,Is.InRange(0f,1f),message+"/"+f.name+" 좌우 잘림");
+                Assert.That(uv.y,Is.InRange(0f,1f),message+"/"+f.name+" 위아래 잘림");
+            }
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void OtherStagePose(bool fallback)

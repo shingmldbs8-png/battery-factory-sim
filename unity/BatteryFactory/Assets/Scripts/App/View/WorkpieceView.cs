@@ -326,13 +326,15 @@ namespace BatteryFactory.App
         internal struct Pose
         {
             public Vector3 Target;
-            public float Yaw, Pitch, Dist;
-            public Pose(float x, float y, float z, float yaw, float pitch, float dist)
+            /// <summary>Wide: 이 가로세로 비율보다 칸이 좁으면 뒤로 물러난다. 옆으로 긴 장면은 크게 둔다.</summary>
+            public float Yaw, Pitch, Dist, Wide;
+            public Pose(float x, float y, float z, float yaw, float pitch, float dist, float wide = 1.2f)
             {
                 Target = new Vector3(x, y, z);
                 Yaw = yaw;
                 Pitch = pitch;
                 Dist = dist;
+                Wide = wide;
             }
         }
 
@@ -366,7 +368,7 @@ namespace BatteryFactory.App
                 case "slit/rewind": return new Pose(.01f,1.23f,0,11,21,8.62f);
                 case "notching/feed": return new Pose(-1.92f,.04f,0,-12,32,4.70f+2.15f*sheet);
                 case "notching/notch": return new Pose(-.72f,.31f,.07f,-12,30,4.61f+2.13f*sheet);
-                case "notching/transfer": return new Pose(.36f,.34f,.07f,-10,34,6.2f+1.53f*sheet);
+                case "notching/transfer": return new Pose(.36f,.34f,.07f,-10,34,6.2f+1.53f*sheet,1.4f);
                 case "vacuum_dry/dry": return new Pose(2.21f,.59f,.07f,-9,18,4.29f+1.53f*sheet);
                 case "lami/lami": return new Pose(0,.24f,-.15f,-58,16,3.62f+1.45f*sheet);
                 case "fold/lay":
@@ -391,9 +393,9 @@ namespace BatteryFactory.App
                 case "formation/load":
                     float rise = Mathf.Clamp01((CellThick(w)-.22f)/.38f);
                     return new Pose(.12f,.19f+.19f*rise,-.23f,-23,35+14*rise,3.45f+1.35f*len+.5f*rise);
-                case "formation/charge": return new Pose(.06f,.81f,0,-7,18,7.56f);
+                case "formation/charge": return new Pose(.06f,.81f,0,-7,18,7.56f,1.45f);
                 case "cycling/discharge":
-                case "cycling/recharge": return new Pose(.06f,1.45f,0,-6,12,7.94f);
+                case "cycling/recharge": return new Pose(.06f,1.45f,0,-6,12,7.94f,1.45f);
                 case "hot_aging/hot": return new Pose(.22f,.42f,0,-26,35,3.04f+1.31f*len);
                 case "rt_aging/age": return new Pose(.16f,1.26f,-.03f,-14,21,5.73f+.81f*len);
                 case "degassing/degas":
@@ -413,8 +415,9 @@ namespace BatteryFactory.App
             pose.Yaw = Mathf.LerpAngle(pose.Yaw, p.Yaw, k);
             pose.Pitch = Mathf.Lerp(pose.Pitch, p.Pitch, k);
             pose.Dist = Mathf.Lerp(pose.Dist, p.Dist, k);
+            pose.Wide = Mathf.Lerp(pose.Wide, p.Wide, k);
             // 칸이 세로로 길면 좌우가 잘리지 않게 물러난다
-            float dist = pose.Dist * Mathf.Max(1f, 1.2f / Mathf.Max(0.3f, cam.aspect));
+            float dist = pose.Dist * Mathf.Max(1f, pose.Wide / Mathf.Max(0.3f, cam.aspect));
             var rot = Quaternion.Euler(pose.Pitch, pose.Yaw + Mathf.Sin(Clock * 0.35f) * 3f, 0f);
             cam.transform.localRotation = rot;
             cam.transform.localPosition = pose.Target - rot * Vector3.forward * dist;

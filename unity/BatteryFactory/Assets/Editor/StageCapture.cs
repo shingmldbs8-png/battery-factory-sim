@@ -51,7 +51,7 @@ public static class StageCapture
 
     /// <summary>
     /// 원통형 장면을 단계마다 찍는다 (docs/design/14_cylindrical.md). 이름표 자리는 같은 이름의 .txt에 남긴다.
-    /// 명령줄: -executeMethod StageCapture.RunCylinder -shotDir &lt;폴더&gt; [-shotSize 21700,4680,lami_stack] [-shotStep cyl_wind,cyl_bead] [-shotT 0.15,0.6,1] [-shotSet nd/sheet_size/L,nd/notching_method/die]
+    /// 명령줄: -executeMethod StageCapture.RunCylinder -shotDir &lt;폴더&gt; [-shotSize 21700,4680,lami_stack] [-shotStep cyl_wind,cyl_bead] [-shotT 0.15,0.6,1] [-shotSet nd/sheet_size/L,nd/notching_method/die] [-shotView 992x944]
     /// 단계 이름 대신 finished(완성품), line(공장 라인), machine(조립·활성화 설비를 한 대씩), electrode(전극 설비를 한 대씩), cathode.coating 같은 전극 공정도 쓸 수 있다.
     /// </summary>
     public static void RunCylinder()
@@ -73,6 +73,8 @@ public static class StageCapture
         RenderSettings.customReflectionTexture = Resources.Load<Cubemap>("Stage/studio_env");
         GameSession.Backend.Initialize();
         GameSession.Persist = false;
+        // 게임 속 작업물 창은 992x944(제작)와 494x559(작동 과정 보기)라 촬영 기본값보다 좌우가 좁다
+        var view = Array.ConvertAll(Arg("-shotView", "960x600").Split('x'), int.Parse);
         int count = 0;
         foreach (var size in Arg("-shotSize", "21700,4680").Split(','))
         {
@@ -92,7 +94,7 @@ public static class StageCapture
             var go = new GameObject("capture");
             var v = go.AddComponent<WorkpieceView>();
             v.Ensure();
-            v.Resize(960, 600);
+            v.Resize(view[0], view[1]);
             v.Visible = true;
             for (int i = 0; i < chain.Count; i++)
             {
