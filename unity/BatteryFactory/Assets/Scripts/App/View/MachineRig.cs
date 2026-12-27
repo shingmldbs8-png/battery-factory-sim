@@ -136,6 +136,34 @@ namespace BatteryFactory.App
                         Unit("black",0,.379f,0,.254f,.302f,.254f);
                         Unit("iron",0,.53f,0,.274f,.029f,.274f);
                         Detail("blue"); break;
+                    // 파우치 셀의 고정 부품. 화면용 값
+                    case "pzlock":
+                        Unit("iron",0,-.04f,0,.18f,.128f,.084f);
+                        Unit("black",0,.028f,.028f,.184f,.026f,.142f);
+                        Detail("steel"); break;
+                    case "pzlight":
+                        Unit("black",0,.03f,0,.41f,.074f,.41f);
+                        Unit("iron",0,.09f,0,.32f,.11f,.06f);
+                        Unit("white",0,-.006f,0,.43f,.033f,.43f); break;
+                    case "pzgland":
+                        Unit("steel",0,0,0,.25f,.06f,.25f);
+                        Unit("black",0,0,0,.135f,.13f,.135f); break;
+                    case "pzhood":
+                        Unit("iron",0,.11f,0,.34f,.20f,.34f);
+                        Unit("black",0,.006f,0,.30f,.018f,.30f); break;
+                    case "pzfan":
+                        Unit("black",0,.0f,.044f,.582f,.582f,.128f);
+                        Shaft("iron",-.052f,.066f,.058f);
+                        Shaft("steel",-.036f,.25f,.026f); break;
+                    case "pztank":
+                        Unit("steel",0,.62f,0,.58f,1.24f,.58f);
+                        Unit("iron",0,1.28f,0,.19f,.19f,.19f);
+                        Unit("black",0,.62f,-.301f,.183f,1.085f,.06f);
+                        Unit("white",-.048f,.62f,-.334f,.032f,.92f,.009f); break;
+                    case "pzprobe":
+                        Unit("black",0,0,.021f,.21f,.085f,.058f);
+                        Unit("steel",0,0,-.055f,.17f,.038f,.116f);
+                        Unit("iron",0,0,-.055f,.18f,.05f,.042f); break;
                     case "rsgate":
                         Detail("steel"); Detail("black"); Detail("iron");
                         if (WorkModels.Find("cyf_rsgate_steel")==null)

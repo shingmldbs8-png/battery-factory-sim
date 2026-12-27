@@ -234,17 +234,13 @@ namespace BatteryFactory.App
 
         static readonly Color PassGreen = new Color(0.30f, 0.85f, 0.42f);
 
-        void DrawExtras(WorkpieceState s, WorkpieceSpec w, string kind, string tag, float t, float W, float L, float B, float T, float mid, Color hot)
+        void DrawExtras(WorkpieceState s, WorkpieceSpec w, string kind, string tag, float W, float L, float B, float T, float mid)
         {
             // 진공 실링: 챔버 안에서 공기가 빠지고 마지막 변이 닫힌다
             if (kind == "vacuum_seal")
             {
                 bool ev = tag == "evacuate";
-                float dome = ev ? 1f : 1f - Phase(t, 0.85f, 1f);
-                chamber.Put(new Vector3(B * 0.4f, 0.75f, 0), If(dome > 0.02f, new Vector3(W + B + 0.7f, 1.5f * dome, L + 1.0f)));
-                chamber.Paint(GlassTint, 0.8f);
-                float edge = W * 0.5f + B - w.SealMm * CellScale * 0.5f, press = tag == "close" ? MachineCycle.Tool01("vacuum_seal", Mathf.Min(t, 0.9999f)) : 0f;
-                sealBar.Put(new Vector3(edge, mid + 0.1f + 0.5f * (1f - press), 0), If(tag == "close", new Vector3(0.16f, 0.16f, L + 0.1f))).Paint(hot, 0.5f);
+                float edge = W * .5f + B - w.SealMm * CellScale * .5f;
                 if (ev) Labels.Add(("빠지는 공기", new Vector3(W * 0.5f + B, mid + 0.75f, 0)));
                 else Labels.Add((s[Ce.Close] > 0.8f ? "완전히 닫힘" : "마지막 변", new Vector3(edge, mid + 0.1f, -L * 0.3f)));
             }
@@ -279,7 +275,7 @@ namespace BatteryFactory.App
             if (post && g > 0.5f) Labels.Add(("등급 " + w.GradeName, stick + Vector3.up * (0.06f + 0.9f * (1f - down))));
             float check = s[Ce.Check];
             bool qc = kind == "inspection";
-            scanner.Put(new Vector3(0, mid + 0.12f, Mathf.Lerp(-L * 0.5f, L * 0.5f, Mathf.PingPong(check * 5f, 1f))), If(qc && check > 0.01f && check < 0.99f, new Vector3(W + 0.3f, 0.5f, 0.03f)));
+            scanner.Hide();
             int count = WorkpieceSpec.CheckedCount(check);
             for (int i = 0; i < qcLamps.Length; i++)
             {

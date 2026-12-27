@@ -48,14 +48,15 @@ namespace BatteryFactory.App.Tests
             return WorkpieceSpec.From(GameSession.Backend.Simulate(req).Result,req);
         }
 
-        void Show(WorkpieceSpec spec,string id,string tag,float t,VisualParams visual=null)
+        void Show(WorkpieceSpec spec,string id,string tag,float t,VisualParams visual=null,float dt=.016f,string poseTag=null)
         {
-            var chain = Chain(spec.Method);
-            int step = Array.IndexOf(chain,id);
+            IList<string> chain = Chain(spec.Method);
+            if (!chain.Contains(id)) chain = ProcessCatalog.Keys(spec.Method);
+            int step = chain.IndexOf(id);
             int k = Array.FindIndex(DetailCatalog.For(id),x=>x.Tag==tag);
             Assert.That(step,Is.GreaterThanOrEqualTo(0),id);
             Assert.That(k,Is.GreaterThanOrEqualTo(0),tag);
-            view.Show(WorkpieceTimeline.At(chain,step,k,t),spec,id,tag,t,visual ?? new VisualParams(),.016f);
+            view.Show(WorkpieceTimeline.At(chain,step,k,t),spec,id,tag,t,visual ?? new VisualParams(),dt,poseTag);
         }
 
         MeshFilter[] Active => view.GetComponentsInChildren<MeshFilter>();
@@ -63,9 +64,16 @@ namespace BatteryFactory.App.Tests
 
         static IEnumerable<(string id,string tag)> Stages(string method)
         {
-            foreach (string id in Chain(method))
+            foreach (string id in Chain(method).Concat(CellSteps(method)))
                 foreach (var stage in DetailCatalog.For(id)) yield return (id,stage.Tag);
         }
+
+        static IEnumerable<string> CellSteps(string method) =>
+            ProcessCatalog.Keys(method).SkipWhile(id=>id!=(ProcessCatalog.IsCylinder(method) ? "wetting":"forming"));
+
+        static bool HasDrive(string tag) => tag=="form" || tag=="insert" || tag=="seal" ||
+            tag=="vacuum" || tag=="inject" || tag=="evacuate" || tag=="close" || tag=="degas" ||
+            tag=="reseal" || tag=="trim" || tag=="grade";
 
         [Test]
         public void UT130_UniqueModelsInUse()
@@ -102,16 +110,28 @@ namespace BatteryFactory.App.Tests
             {
                 var w = Spec(method,"L");
                 w.Layers = 60;
+                if (w.Discharge.Count==0) w.Discharge.Add(Vector2.one);
                 foreach (var (id,tag) in Stages(method))
                 foreach (float t in Samples)
                 {
                     Show(w,id,tag,t,new VisualParams { Laser=t<.5f });
-                    long count = 0;
+                    long count = 0, equipment = 0;
+                    Transform shell=null, rack=null;
+                    if(id=="cycling")
+                    {
+                        shell=RootNamed("cellBase");
+                        rack=RootNamed("charger");
+                    }
                     foreach (var f in Active)
                     {
                         var mesh = f.sharedMesh;
-                        for (int j=0;j<mesh.subMeshCount;j++) count += (long)mesh.GetIndexCount(j)/3;
+                        long faces=0;
+                        for (int j=0;j<mesh.subMeshCount;j++) faces += (long)mesh.GetIndexCount(j)/3;
+                        count+=faces;
+                        if(id=="cycling" && (f.transform.IsChildOf(shell) || f.transform.IsChildOf(rack) || IsTool(f.name)))
+                            equipment+=faces;
                     }
+                    if(id=="cycling") Assert.That(equipment,Is.InRange(1L,15000L));
                     Assert.That(count,Is.InRange(1L,120000L),method+"/"+id+"/"+tag+"/"+t);
                 }
             }
@@ -157,7 +177,11 @@ namespace BatteryFactory.App.Tests
                         }
                     }
                     Assert.Greater(frames,0,id);
-                    if (tag!="feed" && tag!="dry" && (tag!="notch" || t<.4f))
+                    if (CellSteps(method).Contains(id))
+                    {
+                        if (HasDrive(tag)) Assert.Greater(rods,0,id+"/"+tag);
+                    }
+                    else if (tag!="feed" && tag!="dry" && (tag!="notch" || t<.4f))
                         Assert.Greater(rods,0,id+"/"+tag);
                 }
             }
@@ -170,7 +194,11 @@ namespace BatteryFactory.App.Tests
                 case "bar": case "shoe": case "shaft": case "piston": case "hornTip": case "anvil":
                 case "shear": case "upperHeat": case "lowerHeat": case "upperRoll": case "lowerRoll":
                 case "insulator": case "blade": case "sheetTray": case "ovenSide": case "beltFrame":
-                case "leaf": case "finger": return true;
+                case "leaf": case "finger": case "sealFace0": case "sealFace1": case "sealFace2":
+                case "lastFace": case "resealFace": case "cupPunch": case "trimKnife": case "gasNeedle":
+                case "fillTip": case "temperature": case "level": case "leftHem": case "rightHem":
+                case "cellTray": case "insulation": case "chargeLight": case "spring": case "canopy":
+                case "labelPad": case "lidPad": case "cable": return true;
                 default: return false;
             }
         }
@@ -245,7 +273,11 @@ namespace BatteryFactory.App.Tests
                     else Show(w,"notching","feed",1);
                     Show(w,id,tag,.6f);
                     string stage = method+"/"+size+"/"+id+"/"+tag;
-                    if (id=="notching" || id=="vacuum_dry")
+                    if (CellSteps(method).Contains(id))
+                    {
+                        CellFaces(w,id,tag,stage);
+                    }
+                    else if (id=="notching" || id=="vacuum_dry")
                     {
                         Visible("sheetFace",stage);
                         if (tag=="notch")
@@ -266,6 +298,78 @@ namespace BatteryFactory.App.Tests
                     }
                 }
             }
+        }
+
+        // 필름을 통해 보는 전극과 전해액은 불투명한 면만 가림으로 센다.
+        void CellVisible(IEnumerable<MeshFilter> targets,string message)
+        {
+            var glass=Resources.Load<Material>("Materials/WorkFilmGlass");
+            var all=Active.Where(f=>f.GetComponent<Renderer>().sharedMaterial!=glass).ToArray();
+            var eye=view.Cam.transform.position;
+            foreach(var f in targets)
+            {
+                var points=f.sharedMesh.vertices;
+                var triangles=f.sharedMesh.triangles;
+                for(int i=0;i<triangles.Length;i+=3)
+                {
+                    var a=f.transform.TransformPoint(points[triangles[i]]);
+                    var b=f.transform.TransformPoint(points[triangles[i+1]]);
+                    var c=f.transform.TransformPoint(points[triangles[i+2]]);
+                    var center=(a+b+c)/3;
+                    if (Vector3.Dot(Vector3.Cross(b-a,c-a),eye-center)<=0) continue;
+                    var uv=view.Cam.WorldToViewportPoint(center);
+                    if(uv.z<.1f || uv.z>18 || uv.x<.015f || uv.x>.985f || uv.y<.015f || uv.y>.985f) continue;
+                    if(!all.Any(o=>o!=f && Blocks(o,eye,center))) return;
+                }
+            }
+            Assert.Fail(message+" 가림");
+        }
+
+        void CellFaces(WorkpieceSpec w,string id,string tag,string stage)
+        {
+            void See(string name) => CellVisible(Active.Where(f=>f.name==name),stage+"/"+name);
+            if (tag=="form")
+            {
+                Show(w,id,tag,1);
+                See("아래 필름");
+                return;
+            }
+            if (tag=="insert") { See("packLayer"); return; }
+            if (tag=="seal") { See("주머니 위"); See("위 필름"); return; }
+            if (tag=="vacuum" || tag=="inject" || tag=="evacuate" || tag=="close")
+            {
+                See("packLayer");
+                if (tag=="inject" || tag=="vacuum") See("fillTip");
+                if (tag!="vacuum") CellVisible(Active.Where(f=>f.GetComponent<Renderer>().sortingOrder==3),stage);
+                return;
+            }
+            if (tag=="wet") { See("wetTile"); return; }
+            if (tag=="charge" || id=="cycling")
+            {
+                CellVisible(Active.Where(f=>f.transform.parent.name=="확대" && f.transform.localScale.x<.09f &&
+                    f.transform.localScale.y<.09f),stage);
+                See("위 필름");
+                return;
+            }
+            if (tag=="load") foreach(int sign in new[] {-1,1}) Visible("cellLead",stage,sign);
+            if (tag=="hot" || tag=="age") See("주머니 위");
+            if (tag=="degas") See("gasNeedle");
+            if (tag=="reseal") { Show(w,id,tag,1); See("seam3"); }
+            if (tag=="trim") See("trimKnife");
+            if (tag=="edge") { See("seam2"); See("seam3"); }
+            if (tag=="grade" || tag=="check")
+            {
+                Show(w,id,tag,1);
+                var extras=Active.Where(f=>f.transform.parent.name=="그래프·검사 부품").ToList();
+                CellVisible(extras.Where(f=>Mathf.Abs(f.transform.localScale.y-.016f)<.0001f),stage);
+                if (tag=="check")
+                {
+                    var lights=extras.Where(f=>Mathf.Abs(f.transform.localScale.y-.12f)<.0001f).ToList();
+                    Assert.AreEqual(5,lights.Count);
+                    foreach(var f in lights) CellVisible(new[] { f },stage);
+                }
+            }
+            See("위 필름");
         }
 
         static Color Tint(MeshFilter f)
@@ -344,6 +448,236 @@ namespace BatteryFactory.App.Tests
             Assert.IsFalse(Active.Any(f=>f.name=="spark"));
             Assert.AreEqual(Part("lead").GetComponent<Renderer>().bounds.max.y,
                 Part("shear").GetComponent<Renderer>().bounds.min.y,.001f);
+        }
+
+        [Test]
+        public void IT132_PouchContactAndConditions()
+        {
+            Build(false);
+            foreach(string size in new[] {"S","L"})
+            {
+                var w=Spec("lami_stack",size);
+                float mid=Mathf.Clamp(w.CellT*WorkpieceView.CellScale*2.2f,.07f,.62f)*.5f+.02f;
+                Show(w,"forming","form",.19f);
+                Assert.AreEqual(0,Part("아래 필름").sharedMesh.bounds.size.y,.0001f);
+                Show(w,"forming","form",.52f);
+                Assert.Greater(Part("아래 필름").sharedMesh.bounds.size.y,.01f);
+                Assert.AreEqual(.02f,Part("cupPunch").GetComponent<Renderer>().bounds.min.y,.001f);
+
+                var contact=new bool[3];
+                var sequence=new List<int>();
+                for(int j=0;j<=120;j++)
+                {
+                    float t=j/120f;
+                    Show(w,"insert_seal","seal",t);
+                    int touching=0;
+                    for(int i=0;i<3;i++)
+                    {
+                        float phase=t*3-i;
+                        var face=Part("sealFace"+i);
+                        float gap=face.GetComponent<Renderer>().bounds.min.y-mid;
+                        bool down=gap<=.0201f;
+                        if (down && !contact[i]) sequence.Add(i);
+                        contact[i]=down;
+                        if (down) touching++;
+                        if (phase<.3f-.0001f) Assert.IsFalse(Active.Any(f=>f.name=="seam"+i));
+                        if (phase>.45f) Assert.IsNotNull(Part("seam"+i));
+                        Assert.AreEqual(.02f+.55f*(1-(phase>=0 && phase<1 ? MachineCycle.Tool01("insert_seal",phase):0)),gap,.0002f);
+                    }
+                    Assert.LessOrEqual(touching,1);
+                }
+                CollectionAssert.AreEqual(new[] {0,1,2},sequence);
+                Show(w,"notching","feed",1);
+                float previousThickness=w.CellT;
+                w.CellT=24;  // 화면용 값. 두께가 가장 크게 보일 때
+                Show(w,"formation","load",1);
+                foreach(int sign in new[] {-1,1}) Visible("cellLead",size,sign);
+                w.CellT=previousThickness;
+                var insertion=RootNamed("insertion");
+                var pad=RootNamed("packPad");
+                var lidDrive=RootNamed("lidDrive");
+                for(int j=1;j<=40;j++)
+                {
+                    Show(w,"insert_seal","insert",.6f+.01f*j);
+                    var lid=Part("위 필름").GetComponent<Renderer>().bounds;
+                    foreach(var f in Active.Where(f=>f.transform.IsChildOf(insertion) &&
+                        !f.transform.IsChildOf(lidDrive) &&
+                        (f.name=="piston" || f.transform.IsChildOf(pad) || f.name=="shoe")))
+                        Assert.IsFalse(lid.Intersects(f.GetComponent<Renderer>().bounds),f.name);
+                }
+                for(int j=0;j<=20;j++)
+                {
+                    Show(w,"trimming","edge",j/20f);
+                    foreach(bool left in new[] {true,false})
+                    {
+                        var strip=Part(left ? "seam2":"seam3").transform;
+                        var roll=Part(left ? "leftHem":"rightHem").transform;
+                        var offset=strip.InverseTransformPoint(roll.position);
+                        Assert.AreEqual(0,offset.x*strip.localScale.x,.0002f);
+                        Assert.AreEqual(-(roll.localScale.x+strip.localScale.y)*.5f,offset.y*strip.localScale.y,.0002f);
+                        Assert.AreEqual(0,offset.z,.0002f);
+                    }
+                }
+                var visual=new VisualParams { Heat=0,HotHeat=0 };
+                Show(w,"insert_seal","seal",.2f,visual);
+                var cool=Tint(Part("sealFace0"));
+                visual.Heat=1;
+                w.Risks["pkg"]=("leak",.8);
+                Show(w,"insert_seal","seal",1,visual);
+                Assert.Greater(cool.g,Tint(Part("sealFace0")).g+.001f);
+                Near(Tint(Part("seam2")),new Color(1,.75f,.15f));
+                w.HotDays=0;
+                Show(w,"hot_aging","hot",.6f,visual);
+                var cold=Tint(Part("cyf_heater_red"));
+                visual.HotHeat=1;
+                Show(w,"hot_aging","hot",.6f,visual);
+                Near(Tint(Part("cyf_heater_red")),cold);
+                w.HotDays=1;
+                Show(w,"hot_aging","hot",0,visual);
+                Near(Tint(Part("cyf_heater_red")),cold);
+                Show(w,"hot_aging","hot",.6f,visual);
+                var hot=Tint(Part("cyf_heater_red"));
+                Assert.Greater(hot.r,cold.r+.001f);
+                visual.HotHeat=0;
+                Show(w,"hot_aging","hot",.6f,visual);
+                Assert.Greater(Tint(Part("cyf_heater_red")).g,hot.g+.001f);
+                Show(w,"vacuum_seal","close",.29f);
+                Assert.AreEqual(0,view.State[Ce.Close],.0001f);
+                Show(w,"vacuum_seal","close",.49f);
+                Assert.AreEqual(1,view.State[Ce.Close],.0001f);
+                Show(w,"trimming","trim",.52f);
+                Assert.AreEqual(0,view.State[Ce.Trim],.0001f);
+                Show(w,"trimming","trim",.65f);
+                Assert.Greater(view.State[Ce.Trim],0);
+                w.Risks["filling"]=("poor_wetting",.8);
+                Show(w,"wetting","wet",1);
+                Assert.IsTrue(Active.Any(f=>f.name=="wetTile" && Tint(f).r>.95f));
+                w.Grade=2;
+                w.Qc[2]=false;
+                Show(w,"inspection","check",1);
+                var extras=RootNamed("그래프·검사 부품").GetComponentsInChildren<MeshFilter>();
+                Near(Tint(extras.Single(f=>Mathf.Abs(f.transform.localScale.y-.016f)<.0001f)),new Color(1,.75f,.15f));
+                Near(Tint(extras.Single(f=>Mathf.Abs(f.transform.localPosition.z)<.0001f)),new Color(1,.75f,.15f));
+            }
+        }
+
+        Transform RootNamed(string name) => view.GetComponentsInChildren<Transform>(true).Single(t=>t.name==name);
+
+        [Test]
+        public void FirstView()
+        {
+            foreach(string method in new[] {"winding","winding_tabless","lami_stack"})
+            {
+                var w=new WorkpieceSpec {Method=method};
+                foreach(string id in CellSteps(method))
+                foreach(var stage in DetailCatalog.For(id))
+                {
+                    Build(false);
+                    Show(w,id,stage.Tag,.6f,null,0);
+                    Assert.IsNotEmpty(Active);
+                    Object.DestroyImmediate(view.gameObject);
+                }
+                Build(false);
+                view.ShowFinished(w,0,0,15,1);
+                Assert.IsNotEmpty(Active);
+                Assert.IsFalse(view.GetComponentsInChildren<Transform>(true).Any(t=>t.name=="그래프·검사 부품"));
+                Object.DestroyImmediate(view.gameObject);
+            }
+        }
+
+        [TestCase("winding")]
+        [TestCase("winding_tabless")]
+        public void CylinderAfterPouch(string method)
+        {
+            Build(false);
+            var cylinder=new WorkpieceSpec { Method=method };
+            cylinder.Discharge.Add(Vector2.one);
+            var pouch=Spec("lami_stack","M");
+            Show(cylinder,"wetting","wet",.6f,null,0);
+            var shared=new[] {RootNamed("확대"),RootNamed("그래프·검사 부품")};
+            var original=shared.SelectMany(t=>t.GetComponentsInChildren<MeshFilter>(true))
+                .ToDictionary(f=>f,f=>(mesh:f.sharedMesh,mat:f.GetComponent<Renderer>().sharedMaterial));
+            Assert.AreEqual(85+66,original.Count);
+            var frames=new Dictionary<string,Dictionary<MeshFilter,(Vector3,Quaternion,Vector3,Mesh,Material,Color,Transform)>>();
+            var labels=new Dictionary<string,(string,Vector3)[]>();
+            for(int pass=0;pass<3;pass++)
+            {
+                if (pass>0)
+                {
+                    foreach(string key in CellSteps(pouch.Method))
+                    foreach(var stage in DetailCatalog.For(key)) Show(pouch,key,stage.Tag,.6f,null,0);
+                    Show(pouch,"stack","stack",.6f,null,0);
+                }
+                foreach(string key in CellSteps(method))
+                foreach(var stage in DetailCatalog.For(key))
+                {
+                    string id=key+"/"+stage.Tag;
+                    Show(cylinder,key,stage.Tag,.6f,null,0);
+                    var snapshot=Active.ToDictionary(f=>f,f=>(f.transform.position,f.transform.rotation,f.transform.lossyScale,
+                        f.sharedMesh,f.GetComponent<Renderer>().sharedMaterial,Tint(f),f.GetComponent<Renderer>().probeAnchor));
+                    if(pass==0)
+                    {
+                        frames[id]=snapshot;
+                        labels[id]=view.Labels.ToArray();
+                    }
+                    else
+                    {
+                        CollectionAssert.AreEquivalent(frames[id].Keys,snapshot.Keys,id);
+                        CollectionAssert.AreEqual(labels[id],view.Labels,id);
+                        foreach(var pair in snapshot)
+                        {
+                            var before=frames[id][pair.Key];
+                            var after=pair.Value;
+                            Assert.AreEqual(before.Item1,after.Item1,id);
+                            Assert.AreEqual(before.Item2,after.Item2,id);
+                            Assert.AreEqual(before.Item3,after.Item3,id);
+                            Assert.AreSame(before.Item4,after.Item4,id);
+                            Assert.AreSame(before.Item5,after.Item5,id);
+                            Near(after.Item6,before.Item6);
+                            Assert.AreSame(before.Item7,after.Item7,id);
+                        }
+                    }
+                    foreach(var root in shared)
+                    {
+                        Assert.AreSame(root,RootNamed(root.name));
+                        Assert.AreEqual(root==shared[0] ? 85:66,root.childCount);
+                        foreach(var f in root.GetComponentsInChildren<MeshFilter>(true))
+                        {
+                            Assert.AreSame(original[f].mesh,f.sharedMesh);
+                            Assert.AreSame(original[f].mat,f.GetComponent<Renderer>().sharedMaterial);
+                            Assert.IsNull(f.GetComponent<Renderer>().probeAnchor);
+                        }
+                    }
+                }
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void OtherStagePose(bool fallback)
+        {
+            Build(fallback);
+            view.Resize(360,400);
+            foreach(string size in new[] {"S","L"})
+            {
+                var w=Spec("lami_stack",size);
+                foreach(var id in CellSteps(w.Method))
+                foreach(var pose in DetailCatalog.For(id))
+                foreach(var stage in DetailCatalog.For(id))
+                {
+                    Show(w,"notching","feed",0);
+                    Show(w,id,stage.Tag,.6f,null,0,pose.Tag);
+                    var cam=view.Cam;
+                    var back=RootNamed("cellBase").Find("cyf_pzbase");
+                    Assert.Less(cam.WorldToViewportPoint(back.TransformPoint(new Vector3(0,0,3.31f))).z,18,id);
+                    if (stage.Tag=="insert" || stage.Tag=="load" || stage.Tag=="vacuum" ||
+                        stage.Tag=="evacuate" || stage.Tag=="degas" || stage.Tag=="trim")
+                    {
+                        string name=stage.Tag=="insert" || stage.Tag=="vacuum" || stage.Tag=="evacuate" ? "packLayer":"위 필름";
+                        CellVisible(Active.Where(f=>f.name==name),id+"/"+pose.Tag);
+                    }
+                }
+            }
         }
 
         [TestCase(false)]

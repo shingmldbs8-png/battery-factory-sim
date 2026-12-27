@@ -193,7 +193,7 @@ namespace BatteryFactory.App
             // 원통형 묶음은 처음 보여줄 때 만든다 (파우치만 볼 때는 비용이 없게)
             lazy["cylinder"] = BuildCylinder;
             lazy["cylinderSeal"] = BuildCylinderSeal;
-            lazy["cylCell"] = BuildCylinderCell;
+            lazy["cylCell"] = g => { EnsureCellShared(); BuildCylinderCell(g); };
             lazy["cylFinished"] = BuildCylinderFinished;
 
             BuildMixing(Group("mixing"));
@@ -202,7 +202,7 @@ namespace BatteryFactory.App
             lazy["nd"] = BuildNotch;
             lazy["stack"] = BuildStack;
             lazy["fold"] = BuildFold;
-            BuildCell(Group("cell"));
+            lazy["cell"] = g => { EnsureCellShared(); BuildCell(g); };
             BuildFinished(Group("finished"));
             root.gameObject.SetActive(false);
         }
@@ -271,7 +271,7 @@ namespace BatteryFactory.App
 
         /// <summary>무대용 빛과 반사를 쓰는 묶음 (13_visual_pilot.md, 원통형은 14_cylindrical.md).</summary>
         static bool StageLit(string group) => group == "mixing" || group == "coating" || group == "rs" ||
-            group == "nd" || group == "stack" || group == "fold" || group.StartsWith("cyl");
+            group == "nd" || group == "stack" || group == "fold" || group == "cell" || group.StartsWith("cyl");
 
         bool Switch(string group)
         {
@@ -379,23 +379,29 @@ namespace BatteryFactory.App
                 case "stack/stack": return new Pose(0,.98f,0,-18,14,4.66f+1.25f*sheet);
                 case "zfold/fold":
                 case "zfold/stack": return new Pose(0,1.09f,0,-16,12,5.44f+sheet);
-                case "forming/form": return new Pose(0.2f, 0.3f, 0, -30, 36, 4.4f + len);
-                case "insert_seal/insert": return new Pose(0.2f, 0.7f, 0, -30, 28, 5.0f + len);
-                case "insert_seal/seal": return new Pose(0.2f, 0.3f, 0, -30, 38, 4.6f + len);
+                // 화면용 값. 앞쪽 탭과 주머니를 포함한 거리다.
+                case "forming/form": return new Pose(-.17f,.39f,0,-36,16,3.34f+1.15f*len);
+                case "insert_seal/insert": return new Pose(.12f,.67f,0,-31,32,3.48f+1.19f*len);
+                case "insert_seal/seal": return new Pose(.13f,.33f,0,-27,44,2.86f+1.35f*len);
                 case "filling/vacuum":
-                case "filling/inject": return new Pose(0.3f, 0.3f, 0, 24, 40, 4.4f + len);
+                case "filling/inject": return new Pose(.53f,.45f,-.04f,24,38,3.66f+1.19f*len);
                 case "vacuum_seal/evacuate":
-                case "vacuum_seal/close": return new Pose(0.4f, 0.4f, 0, 24, 34, 5.0f + len);
-                case "wetting/wet": return new Pose(0.2f, 0.2f, 0, 14, 52, 4.2f + len);
-                case "formation/load": return new Pose(0.2f, 0.4f, 0, -24, 34, 4.8f + len);
-                case "formation/charge": return new Pose(0.3f, 0.75f, 0, -10, 20, 8.6f);
+                case "vacuum_seal/close": return new Pose(.36f,.43f,0,22,42,3.37f+1.24f*len);
+                case "wetting/wet": return new Pose(.24f,.16f,0,8,62,1.85f+1.69f*len);
+                case "formation/load":
+                    float rise = Mathf.Clamp01((CellThick(w)-.22f)/.38f);
+                    return new Pose(.12f,.19f+.19f*rise,-.23f,-23,35+14*rise,3.45f+1.35f*len+.5f*rise);
+                case "formation/charge": return new Pose(.06f,.81f,0,-7,18,7.56f);
                 case "cycling/discharge":
-                case "cycling/recharge": return new Pose(0.3f, 1.75f, 0, -10, 16, 11.4f);
-                case "hot_aging/hot": return new Pose(0.3f, 0.5f, 0, -28, 28, 5.6f + len);
-                case "rt_aging/age": return new Pose(0.3f, 1.35f, 0, -14, 22, 7.6f + len);
-                case "trimming/edge": return new Pose(0, 0.15f, 0, 10, 24, 3.6f + len);
-                case "grading/grade":
-                case "inspection/check": return new Pose(0.25f, 0.2f, 0, -18, 42, 4.2f + len);
+                case "cycling/recharge": return new Pose(.06f,1.45f,0,-6,12,7.94f);
+                case "hot_aging/hot": return new Pose(.22f,.42f,0,-26,35,3.04f+1.31f*len);
+                case "rt_aging/age": return new Pose(.16f,1.26f,-.03f,-14,21,5.73f+.81f*len);
+                case "degassing/degas":
+                case "degassing/reseal": return new Pose(.32f,.43f,0,30,31,3.14f+1.19f*len);
+                case "trimming/trim": return new Pose(.62f,.29f,0,26,34,3.31f+1.18f*len);
+                case "trimming/edge": return new Pose(0,.20f,0,3,28,2.22f+1.08f*len);
+                case "grading/grade": return new Pose(.08f,.29f,0,-23,37,2.82f+1.35f*len);
+                case "inspection/check": return new Pose(.17f,.36f,-.07f,-16,41,3.24f+1.31f*len);
                 default: return new Pose(0.35f, 0.3f, 0, 20, 36, 4.6f + len);
             }
         }
