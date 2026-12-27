@@ -260,7 +260,7 @@ namespace BatteryFactory.App.Tests
             if (!fallback) Assert.IsNotNull(WorkModels.Find("cyf_eldie_steel"));
             string id = cat ? "cathode.coating" : "anode.coating";
             var w = new WorkpieceSpec();
-            float foil = FoilLook.Coating(cat), wet = w.WetUm(cat)*.00066f, dry = w.DryUm(cat)*.00066f;
+            float foil = FoilLook.Coating(cat), wet = (cat ? w.DryUm(cat) : w.WetUm(cat))*.00066f, dry = w.DryUm(cat)*.00066f;
             foreach (string tag in new[] { "unwind","die","dry","gauge","rewind" })
             {
                 // 단계마다 카메라가 그 단계의 자세에서 시작하게 한다.
@@ -551,7 +551,8 @@ namespace BatteryFactory.App.Tests
             var skin = wet.GetComponent<Renderer>();
             Assert.AreSame(WorkpieceView.Solid,skin.sharedMaterial);
             Assert.IsNull(skin.sharedMaterial.GetTexture("_BumpMap"));
-            Near(wet.sharedMesh.bounds.size.y,w.WetUm(cat)*.00066f);
+            // 양극 슬러리는 마른 전극과 두께가 같고, 음극은 실제처럼 젖었을 때 더 두껍다.
+            Near(wet.sharedMesh.bounds.size.y,(cat ? w.DryUm(cat) : w.WetUm(cat))*.00066f);
             float gloss = Properties(skin).GetFloat("_Smoothness");
             Assert.Greater(gloss,.85f);
             var zones = Active.Where(f => f.name=="drying_layer").OrderBy(f => f.sharedMesh.bounds.min.x);
@@ -921,6 +922,10 @@ namespace BatteryFactory.App.Tests
                     v.Thickness = v.Heat = v.Wear = 1;
                     line.ApplyVisuals(_ => v);
                     Assert.Greater(wet.transform.localScale.y,thin);
+                    // 양극 슬러리는 마른 전극과 두께가 같다.
+                    var dry = Part(coat,"dry");
+                    if (pol=="cathode.") Assert.AreEqual(dry.transform.localScale.y,wet.transform.localScale.y,.0001f);
+                    else Assert.Greater(wet.transform.localScale.y,dry.transform.localScale.y);
                     int index = 0;
                     foreach (var r in new[] { slurry,heat,lamp,knife }) Assert.AreNotEqual(colors[index++],LineColor(r),r.name);
                     Assert.IsTrue(burr.gameObject.activeSelf);

@@ -129,7 +129,8 @@ namespace BatteryFactory.App
             {
                 progress = t;
                 float lead = t<0 ? 3.52f : Mathf.Lerp(-1.75f,3.5f,Ph(t,.15f,.9f));
-                Lay(wet,-1.75f,Mathf.Min(lead,1),height*1.9f);
+                // 양극 슬러리는 마른 전극과 같은 두께로 그린다 (화면용 값)
+                Lay(wet,-1.75f,Mathf.Min(lead,1),height*(cat ? 1 : 1.9f));
                 Lay(dry,1,lead,height);
             }
             Pass(n,Coat);

@@ -170,7 +170,8 @@ namespace BatteryFactory.App
         {
             float foil = e[(int)El.Foil], coat = e[(int)El.Coat], dry = e[(int)El.Dry], gau = e[(int)El.Gauge], roll = e[(int)El.Roll];
             float metal = FoilLook.Coating(cat), dryH = w.DryUm(cat)*FoilLook.WebScale;
-            float wetH = Mathf.Lerp(CoatUnit(w.WetUm(cat)),dryH,Phase(roll,0,.5f));
+            // 양극 슬러리는 마른 전극과 같은 두께로 그린다 (화면용 값). 실제 두께 변화는 µm 글자로 알린다.
+            float wetH = cat ? dryH : Mathf.Lerp(CoatUnit(w.WetUm(cat)),dryH,Phase(roll,0,.5f));
             float Height(float x) => Mathf.Lerp(wetH,dryH,Phase(x,OvenIn,OvenOut));
 
             // 화면용 값. 감긴 길이에 따라 단면 넓이가 바뀐다. 길의 기준은 호일 아래 면이다.
@@ -244,8 +245,8 @@ namespace BatteryFactory.App
             if (tag == "die" && coat > .3f) Labels.Add(("젖은 코팅",new Vector3(DieX+.29f*coat,WebY+metal+wetH,-.67f)));
             if (tag == "dry")
             {
-                Labels.Add(("젖음 (두꺼움)",new Vector3(-1.15f,WebY+metal+wetH,-.67f)));
-                if (dry > .8f) Labels.Add(("마름 (얇음)",new Vector3(to-.1f,WebY+metal+Height(to-.1f),-.67f)));
+                Labels.Add((cat ? "젖음" : "젖음 (두꺼움)",new Vector3(-1.15f,WebY+metal+wetH,-.67f)));
+                if (dry > .8f) Labels.Add((cat ? "마름" : "마름 (얇음)",new Vector3(to-.1f,WebY+metal+Height(to-.1f),-.67f)));
             }
             if (tag == "gauge" && cracked) Labels.Add(("갈라진 자리",new Vector3(1.4f,WebY+metal+dryH,-.4f)));
         }
