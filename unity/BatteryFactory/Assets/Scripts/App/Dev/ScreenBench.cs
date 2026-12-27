@@ -2,6 +2,7 @@
 //   BatteryFactory.exe -screen-fullscreen 0 -screen-width 1600 -screen-height 1000 -bench C:/tmp/out [-benchsec 30] [-benchshots]
 // 슬리팅 작동 과정 보기의 평균 fps를 bench.txt에 적고, -benchshots면 주요 화면을 모두 PNG로 남긴다.
 //   [-benchsize 4680]  원통형 규격으로 점검한다 (없으면 파우치)
+//   [-benchmethod azs]  파우치 적층 방식으로 점검한다 (lami_stack, stack_fold, azs)
 //   [-benchstep cyl_wind]  평균 fps를 측정할 공정 (없으면 슬리팅, line이면 공장 전체 화면)
 //   [-benchplay]  [제작]을 눌러 공정 상세를 4배속으로 끝까지 재생하고 결과·비교 화면을 찍는다 (14_cylindrical.md ST-90·91)
 // 저장(이어하기)은 건드리지 않는다.
@@ -21,7 +22,7 @@ namespace BatteryFactory.App
         string dir;
         float seconds = 30f;
         bool shots, play;
-        string size, step;
+        string size, step, method;
         int errors;
         readonly StringBuilder report = new StringBuilder();
 
@@ -44,6 +45,7 @@ namespace BatteryFactory.App
             }
             b.size = After("-benchsize");
             b.step = After("-benchstep");
+            b.method = After("-benchmethod");
             GameSession.Persist = false;
             if (After("-benchsec") is string sec) float.TryParse(sec, NumberStyles.Float, CultureInfo.InvariantCulture, out b.seconds);
         }
@@ -76,6 +78,11 @@ namespace BatteryFactory.App
                 GameSession.NewGame(Levels.Intermediate, "cylindrical");
                 GameSession.SetStacking(size.StartsWith("46") ? "winding_tabless" : "winding");
                 GameSession.SetCanSize(size);
+            }
+            else if (method != null)
+            {
+                GameSession.NewGame(Levels.Intermediate, "pouch");
+                GameSession.SetStacking(method);
             }
             SceneManager.LoadScene(FactoryController.SceneName);
             yield return null;
@@ -165,7 +172,7 @@ namespace BatteryFactory.App
                 if (d.Index >= 0 && d.Index < d.Segments.Count) seen.Add(d.Index);
             }
             float sec = Time.realtimeSinceStartup - t0;
-            report.AppendLine($"전체 재생 {size ?? "파우치"}: {(f.Producing ? "시간 초과" : "완주")}, 단계 {seen.Count}/{d.Segments.Count}, {sec:F0}초, 평균 {frames / sec:F1} fps, 가장 느린 프레임 {worst * 1000f:F0} ms, 오류 {errors}개");
+            report.AppendLine($"전체 재생 {size ?? method ?? "파우치"}: {(f.Producing ? "시간 초과" : "완주")}, 단계 {seen.Count}/{d.Segments.Count}, {sec:F0}초, 평균 {frames / sec:F1} fps, 가장 느린 프레임 {worst * 1000f:F0} ms, 오류 {errors}개");
             yield return new WaitForSecondsRealtime(2f);
             yield return Shot("50_built");
             f.CloseFinished(true);

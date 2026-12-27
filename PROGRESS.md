@@ -224,7 +224,7 @@
   - **배포용 `Builds/Windows`와 바탕화면 폴더에는 아직 넣지 않음** (아랫줄 5대가 예전 모습이라 2묶음 뒤에)
 
 ## 다음 할 일
-- **파우치 설비 9대 그래픽**: 설계 `docs/design/17_pouch_line_realism.md` 승인(2026-12-27). 1묶음(윗줄 4대) 제작·검사 끝, **사용자 확인 대기**(AT-24, 그림 50번). 좋으면 `prompts/13_codex_pouch_line_realism.md`에 2묶음(아랫줄 5대) 요구를 더해 진행. 끝나면 `Builds/Windows`와 바탕화면 `배터리 공장 게임` 폴더를 새로 만들기
+- **파우치 설비 9대 그래픽**: 설계 `docs/design/17_pouch_line_realism.md` 승인(2026-12-27). 1묶음(윗줄 4대) 제작·검사 끝, 사용자 확인(2026-12-27). **2묶음(아랫줄 5대) 진행 중**: `powershell -File tools/run_codex_cylinder.ps1 -Job pouch -Batch 2`. 끝나면 `Builds/Windows`와 바탕화면 `배터리 공장 게임` 폴더를 새로 만들기
 - **전극 공정 그래픽 + 얇은 호일**: 설계 `docs/design/16_electrode_realism.md` 승인(2026-12-26). 지시서 `prompts/12_codex_electrode_realism.md`. 1~3묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/42~44`)과 실행 파일을 보고 AT-23(전극 설비와 조립 설비가 한 공장처럼 보이는지)을 판단
 - **원통형 그래픽 개선**: 1~4묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/37~40`)과 실행 파일을 보고 AT-20·21을 판단. 고칠 점이 있으면 장면별로 수정
 - **원통형 사용자 확인** (AT-18·19): 아래 "PC에서 확인할 것" 참고. 고칠 점이 있으면 장면별로 수정
@@ -281,7 +281,7 @@
 - 6번 clone 주소: https://github.com/shingmldbs8-png/battery-factory-sim.git
 
 ## 다음 세션 시작 명령
-- 파우치 설비 그래픽: "17_pouch_line_realism 2묶음 진행해줘"
+- 파우치 설비 그래픽: "17_pouch_line_realism 2묶음 이어서 해줘"
 - 전극 그래픽: "16_electrode_realism 이어서 해줘"
 - 원통형 그래픽: "15_cylinder_realism 사용자 확인 결과 반영해줘"
 - 클라우드: "prompts/03_content.md 진행해줘"
