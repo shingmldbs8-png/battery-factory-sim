@@ -248,7 +248,7 @@
 
 ## 다음 할 일
 - **파우치 확대 장면 그래픽**: 설계 `docs/design/18_pouch_zoom_realism.md`, 1·2묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/53~54`)과 바탕화면 게임을 보고 AT-25를 판단
-- **원통형 활성화 확대 장면** (함침~품질검사): 아직 설비 없는 예전 모습. 파우치와 같은 수준으로 바꾸는 것이 다음 후보 (새 설계와 승인 필요)
+- **원통형 활성화 확대 장면** (함침~품질검사, 7개 공정 9장면): 설계안 `docs/design/19_cylinder_finish_realism.md` 작성, **승인 대기**. 지금 모습 `docs/screenshots/55_cylinder_finish_before.png` (빈 배경 평균 48%). 승인되면 지시서(`prompts/15_...`)를 쓰고 코덱스가 한 묶음으로 제작
 - **파우치 설비 9대 그래픽**: 설계 `docs/design/17_pouch_line_realism.md`, 1·2묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/50~51`)과 실행 파일을 보고 AT-24를 판단.
 - **전극 공정 그래픽 + 얇은 호일**: 설계 `docs/design/16_electrode_realism.md` 승인(2026-12-26). 지시서 `prompts/12_codex_electrode_realism.md`. 1~3묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/42~44`)과 실행 파일을 보고 AT-23(전극 설비와 조립 설비가 한 공장처럼 보이는지)을 판단
 - **원통형 그래픽 개선**: 1~4묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/37~40`)과 실행 파일을 보고 AT-20·21을 판단. 고칠 점이 있으면 장면별로 수정
@@ -308,6 +308,7 @@
 - 6번 clone 주소: https://github.com/shingmldbs8-png/battery-factory-sim.git
 
 ## 다음 세션 시작 명령
+- 원통형 활성화 확대 장면: "19_cylinder_finish_realism 승인할게, 이어서 해줘"
 - 파우치 확대 장면: "18_pouch_zoom_realism 사용자 확인 결과 반영해줘"
 - 파우치 설비 그래픽: "17_pouch_line_realism 사용자 확인 결과 반영해줘"
 - 전극 그래픽: "16_electrode_realism 이어서 해줘"
