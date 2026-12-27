@@ -5,12 +5,13 @@
 #   -Job pouch를 붙이면 파우치 라인 설비(17_pouch_line_realism.md, 13_codex_pouch_line_realism.md)를 맡긴다.
 #   -Job zoom을 붙이면 파우치 확대 장면(18_pouch_zoom_realism.md, 14_codex_pouch_zoom_realism.md)을 맡긴다.
 #   -Job finish를 붙이면 원통형 활성화 확대 장면(19_cylinder_finish_realism.md, 15_codex_cylinder_finish_realism.md)을 맡긴다.
+#   -Job unify를 붙이면 공장 라인과 창 통일(20_line_zoom_unify.md, 16_codex_line_zoom_unify.md)을 맡긴다.
 #   -Resume <세션 id>를 붙이면 지시서 없이 -Fix 내용만 같은 세션에 이어서 넘긴다.
 #   -DryRun을 붙이면 실행하지 않고 넘길 내용만 확인한다.
 # 지시서와 코드는 OpenAI로 전송된다. 쓰기 권한은 이 프로젝트 폴더로 제한한다.
 param(
     [Parameter(Mandatory = $true)][ValidateRange(1, 4)][int]$Batch,
-    [ValidateSet("cylinder", "electrode", "pouch", "zoom", "finish")][string]$Job = "cylinder",
+    [ValidateSet("cylinder", "electrode", "pouch", "zoom", "finish", "unify")][string]$Job = "cylinder",
     [string]$Fix = "",
     [string]$Resume = "",
     [switch]$DryRun
@@ -23,6 +24,7 @@ $files = @{
     pouch     = @("docs/design/17_pouch_line_realism.md", "prompts/13_codex_pouch_line_realism.md", "docs/screenshots/46_pouch_line_before.png", "pouch_")
     zoom      = @("docs/design/18_pouch_zoom_realism.md", "prompts/14_codex_pouch_zoom_realism.md", "docs/screenshots/52_pouch_zoom_before.png", "zoom_")
     finish    = @("docs/design/19_cylinder_finish_realism.md", "prompts/15_codex_cylinder_finish_realism.md", "docs/screenshots/55_cylinder_finish_before.png", "finish_")
+    unify     = @("docs/design/20_line_zoom_unify.md", "prompts/16_codex_line_zoom_unify.md", "docs/screenshots/57_line_zoom_unify_trial.png", "unify_")
 }[$Job]
 $design = Get-Content -Raw -Encoding UTF8 (Join-Path $root $files[0])
 $approved = -not ($design -match "상태: \*\*승인 대기\*\*")
