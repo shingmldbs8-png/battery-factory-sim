@@ -162,7 +162,8 @@ namespace BatteryFactory.App
                     band.T.localRotation=Quaternion.Euler(0,180+spin,0);
                     band.Paint(color,.3f,0);
                 }
-                if (g>.5f) Labels.Add(("등급 "+w.GradeName,new Vector3(0,.89f,-surface-travel)));
+                // 셀이 돌아 스티커가 뒤로 가면 이름표도 숨긴다.
+                if (g>.5f && Mathf.Cos(spin*Mathf.Deg2Rad)>.5f) Labels.Add(("등급 "+w.GradeName,new Vector3(0,.89f,-surface-travel)));
             }
             int count=WorkpieceSpec.CheckedCount(check);
             for (int i=0;i<qcLamps.Length;i++)

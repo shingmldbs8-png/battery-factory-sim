@@ -376,6 +376,8 @@ namespace BatteryFactory.App.Tests
                     Assert.Less(Quaternion.Angle(turn,cell.rotation),.1f);
                     Assert.Less(Quaternion.Angle(turn*initial,label.rotation),.1f);
                     Assert.Less(Quaternion.Angle(turn,Node("rotor").rotation),.1f);
+                    // 스티커가 앞에 있을 때만 등급 이름표를 단다.
+                    Assert.AreEqual(t<.1f || t>.9f,view.Labels.Any(l=>l.text=="등급 "+w.GradeName));
                     Assert.AreEqual(1.5f*Mathf.PingPong(t*5,1),Node("scanSlide").localPosition.y,.001f);
                 }
                 var lamp=Active.Where(f=>f.transform.parent.name=="그래프·검사 부품")

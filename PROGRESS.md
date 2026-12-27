@@ -248,7 +248,7 @@
 
 ## 다음 할 일
 - **파우치 확대 장면 그래픽**: 설계 `docs/design/18_pouch_zoom_realism.md`, 1·2묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/53~54`)과 바탕화면 게임을 보고 AT-25를 판단
-- **원통형 활성화 확대 장면** (함침~품질검사, 7개 공정 9장면): 설계안 `docs/design/19_cylinder_finish_realism.md` **승인 (2026-12-27)**. 지금 모습 `docs/screenshots/55_cylinder_finish_before.png` (빈 배경 평균 48%). 지시서 `prompts/15_codex_cylinder_finish_realism.md`로 코덱스가 제작, Claude가 검사·수정. 결과 `docs/screenshots/56_cylinder_finish.png`, EditMode 245/245 통과, 빈 배경 평균 1.1%. 실행 파일 점검과 바탕화면 게임 갱신이 남음
+- **원통형 활성화 확대 장면** (함침~품질검사, 7개 공정 9장면): 설계안 `docs/design/19_cylinder_finish_realism.md` **승인 (2026-12-27)**. 지금 모습 `docs/screenshots/55_cylinder_finish_before.png` (빈 배경 평균 48%). 지시서 `prompts/15_codex_cylinder_finish_realism.md`로 코덱스가 제작, Claude가 검사·수정. 결과 `docs/screenshots/56_cylinder_finish.png`, EditMode 245/245 통과, 빈 배경 평균 1.1%. 실행 파일 103~105 fps, 다섯 규격 완주, 바탕화면 게임 갱신 끝. **AT-26 사용자 확인만 남음**
 - **파우치 설비 9대 그래픽**: 설계 `docs/design/17_pouch_line_realism.md`, 1·2묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/50~51`)과 실행 파일을 보고 AT-24를 판단.
 - **전극 공정 그래픽 + 얇은 호일**: 설계 `docs/design/16_electrode_realism.md` 승인(2026-12-26). 지시서 `prompts/12_codex_electrode_realism.md`. 1~3묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/42~44`)과 실행 파일을 보고 AT-23(전극 설비와 조립 설비가 한 공장처럼 보이는지)을 판단
 - **원통형 그래픽 개선**: 1~4묶음 제작·검사 끝. 사용자가 전후 그림(`docs/screenshots/37~40`)과 실행 파일을 보고 AT-20·21을 판단. 고칠 점이 있으면 장면별로 수정
@@ -283,6 +283,7 @@
 - 2026-12-21 **설비 실제 동작 + 제품 변형** (`docs/design/12_machine_motion.md` 승인·구현): 공정마다 사이클 시간표(`Core/MachineCycle.cs`)를 두고 칼·금형·바와 제품 변형이 같은 위상을 읽음. 라인: 노칭(띠 보냄 → 금형 → 낱장 분리 + 자투리 낙하, 레이저면 빔이 탭 윤곽), 슬리팅(칼 3개 → 띠 2줄 위·아래 감김 + 가장자리 자투리, 칼 마모 시 버), 롤프레스(틈에서 두께 변화, 흐름 무늬), 라미 칼(단위 셀 분리), 스택 팔(집기 → 옮김 → 내려놓기), 탭 용접(혼 접촉 중만 불꽃, 탭 묶음 납작, 탭 끝 절단), 포밍(누른 만큼 홈), 실링 바 2곳(물린 자리 실링 선), 디개싱(바늘 → 구멍 → 주머니 쪼그라듦 → 재실링), 트리밍(주머니 조각 낙하). 떨어지는 조각은 `View/Deform.cs`(공정당 최대 12개). 상세 보기도 같은 시간표로 맞춤(노칭 금형·빔, 슬리팅 자투리·버, 라미 칼, 탭 끝 절단, 성형 펀치, 실링·재실링 바, 바늘, 트리밍 칼). EditMode 91개 통과(새 테스트 9개). 에디터에서 상세 보기 7장면 화면 확인 (스크린샷 28~30). 믹서 자전·공전은 아직 안 함
 
 ## PC에서 확인할 것
+- **원통형 활성화 확대 장면 (AT-26)**: 바탕화면 게임 → 원통형 → [제작]. 함침~품질검사 장면도 앞의 조립 장면과 같은 공장처럼 보이는지
 - **파우치 확대 장면 (AT-25)**: 바탕화면 게임 → 파우치 → [제작] → 공정 상세. 확대 장면이 라인에서 본 설비를 가까이서 보는 느낌인지
 - **파우치 설비 (AT-24)**: 바탕화면 게임 → 파우치 → 공장 전체 화면. 설비 9대와 전극 설비가 한 공장처럼 보이는지, [제작]에서 아랫줄 다섯 대의 움직임이 자연스러운지
 - **밝은 화면**: 시작 화면에서 셀 형식을 번갈아 눌러 자리가 그대로인지, 밝기가 눈에 편한지, 확대 장면의 어두운 배경이 어색하지 않은지
@@ -308,7 +309,6 @@
 - 6번 clone 주소: https://github.com/shingmldbs8-png/battery-factory-sim.git
 
 ## 다음 세션 시작 명령
-- 원통형 활성화 확대 장면이 끝나지 않았다면: "19_cylinder_finish_realism 이어서 해줘"
 - 파우치 확대 장면: "18_pouch_zoom_realism 사용자 확인 결과 반영해줘"
 - 파우치 설비 그래픽: "17_pouch_line_realism 사용자 확인 결과 반영해줘"
 - 전극 그래픽: "16_electrode_realism 이어서 해줘"
