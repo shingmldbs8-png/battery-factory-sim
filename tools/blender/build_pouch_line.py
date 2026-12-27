@@ -77,6 +77,57 @@ def welding():
         box("pspark_iron", (s*.25, .026, -.062), (.034, .02, .022))
 
 
+def supply():
+    # 대표 구성. 전해액 용기와 펌프, 주액량 눈금.
+    turn("line_psupply_iron", (.55, 0, .39), [(.76, .21), (.85, .26), (1.89, .26), (1.96, .18)], 20, 1)
+    for y in (.86, 1.82):
+        drum("psupply_steel", (.55, y, .39), .272, .043, 1, 20)
+    drum("psupply_black", (.55, 2.07, .39), .13, .24)
+    for i in range(4):
+        drum("psupply_iron", (.55, 2+i*.051, .39), .149, .02)
+    drum("psupply_steel", (.55, 2.23, .39), .034, .22)
+    drum("psupply_steel", (.55, 2.325, .105), .034, .64, 2)
+    drum("psupply_steel", (.175, 2.325, -.18), .034, .75, 0)
+    for z in (-.18, .39):
+        drum("psupply_black", (.55, 2.325, z), .053, .10, 2, 8)
+    for i in range(8):
+        box("psupply_steel", (.46, .85+i*.10, -.09), (.058, .016, .02))
+
+
+def vacuum():
+    cabinet("pvac", -1.08, 1.08, 1.04)
+    # 대표 구성. 진공 펌프의 방열판과 앞 덮개.
+    drum("ppump_black", (-.68, 2.11, .66), .177, .40, 2, 16)
+    for i in range(4):
+        drum("ppump_iron", (-.68, 2.11, .52+i*.072), .19, .026, 2, 16)
+    drum("ppump_iron", (-.68, 2.11, .46), .145, .04, 2, 16)
+    drum("ppump_black", (-.68, 2.11, .436), .094, .018, 2, 12)
+    for i in range(3):
+        box("ppump_iron", (-.68, 2.07+i*.04, .422), (.131, .013, .019))
+
+
+def contact_rack():
+    # 대표 구성. 배선 통로에 달린 접촉 블록과 스프링, 셀 양옆의 누름판.
+    for x in (-.6, 0, .6):
+        box("ppins_black", (x, 1.33, .48), (.24, 2.25, .39))
+        for y in (.25, 1, 1.75):
+            box("ppins_iron", (x, y+.21, -.36), (.42, .41, .10))
+            box("ppins_black", (x, y+.60, -.09), (.42, .10, .94))
+            for s in (-1, 1):
+                u = x+s*.11
+                box("ppins_iron", (x+s*.21, y+.19, -.46), (.042, .37, .29))
+                drum("ppins_steel", (u, y+.49, -.50), .022, .16, 1, 8)
+                for i in range(3):
+                    drum("ppins_black", (u, y+.486+i*.027, -.50), .039, .014, 1, 6)
+
+
+def inspection():
+    cabinet("ptest", -1.5, 1.5, .88)
+    turn("line_plight_steel", (0, 0, 0), [(-.175, .1), (-.175, .187), (-.186, .198),
+                                          (-.212, .198), (-.22, .18), (-.22, .1)],
+         20, 1, caps=False)
+
+
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     cabinet("pnd", -1.36, 1.18)
@@ -88,6 +139,11 @@ if __name__ == "__main__":
     cabinet("pweld", -1.01, 1.01, 1.32)
     welding()
     cabinet("ppkg", -1.24, 1.15, 1.18)
+    supply()
+    vacuum()
+    cabinet("pstore", -1.28, 1.64, .96)
+    contact_rack()
+    inspection()
     base.finish()
     assert all(key.startswith("line_p") for key in base.models)
     base.OUT = base.OUT.with_name("pouch_line.fbx")

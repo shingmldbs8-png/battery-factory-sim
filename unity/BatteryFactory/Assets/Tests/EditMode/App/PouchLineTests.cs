@@ -1,4 +1,4 @@
-// 설계 17.4, 17.5. 파우치 조립 윗줄과 세 가지 적층 방식.
+// 설계 17.4, 17.5. 파우치 조립과 활성화, 세 가지 적층 방식.
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
@@ -32,6 +32,15 @@ namespace BatteryFactory.App.Tests
             WorkModels.ForcePrimitives = fallback;
             line.Build(method);
             return new[] { line.Find("nd"),line.Find(method),line.Find("tab_weld"),line.Find("pkg") };
+        }
+
+        EquipmentNode[] FinishNodes() => new[] { line.Find("filling"),line.Find("vacuum_seal"),
+            line.Find("aging_degassing"),line.Find("formation"),line.Find("grading") };
+
+        EquipmentNode[] BuildFinish(string method,bool fallback)
+        {
+            Build(method,fallback);
+            return FinishNodes();
         }
 
         static Color Paint(Renderer r)
@@ -94,6 +103,41 @@ namespace BatteryFactory.App.Tests
             }
         }
 
+        void CheckParts(EquipmentNode n,bool fallback,string prefix,int budget,float depth)
+        {
+            string id = n.StepId;
+            var parts = n.GetComponentsInChildren<Renderer>(true);
+            Assert.LessOrEqual(parts.Length,60,id);
+            long triangles = 0;
+            foreach (var r in parts)
+            {
+                Assert.IsTrue(r.sharedMaterial==WorkpieceView.Solid || r.sharedMaterial==WorkpieceView.Glass,r.name);
+                if (!r.name.StartsWith("cyf_line_tower_")) Assert.LessOrEqual(r.bounds.max.y,2.701f,r.name);
+                var mesh = r.GetComponent<MeshFilter>().sharedMesh;
+                for (int i=0;i<mesh.subMeshCount;i++) triangles += (long)mesh.GetIndexCount(i)/3;
+                if (!mesh.name.StartsWith("cyf_line_")) continue;
+                Assert.IsFalse(fallback);
+                Assert.AreSame(mesh,WorkModels.Find(mesh.name));
+                Assert.Less((r.transform.localScale-Vector3.one).magnitude,.0001f,r.name);
+                Assert.Less((r.transform.lossyScale-Vector3.one).magnitude,.0001f,r.name);
+            }
+            Assert.LessOrEqual(triangles,budget,id);
+            Assert.IsTrue(parts.Any(r => r.name.StartsWith(prefix) && r.name.EndsWith("_white")),id);
+            Assert.IsTrue(parts.Any(r => r.name.EndsWith("_glass") && r.sharedMaterial==WorkpieceView.Glass),id);
+            foreach (var key in new[] {"tower_red","tower_gold","tower_green","console_blue"})
+                Assert.IsTrue(parts.Any(r => r.name=="cyf_line_"+key),id+"/"+key);
+            var box = n.LocalBox;
+            Assert.LessOrEqual(box.size.z-.2f,depth+.301f,id);
+            box.center += n.transform.localPosition;
+            foreach (var other in line.Nodes.Where(m => m!=n))
+            {
+                var neighbor = other.LocalBox;
+                neighbor.center += other.transform.localPosition;
+                Assert.IsFalse(box.Intersects(neighbor),id+"/"+other.StepId);
+            }
+            Registration(n,parts);
+        }
+
         [TestCase("lami_stack",false)]
         [TestCase("lami_stack",true)]
         [TestCase("stack_fold",false)]
@@ -105,37 +149,8 @@ namespace BatteryFactory.App.Tests
             foreach (var n in Build(method,fallback))
             {
                 string id = n.StepId;
-                var parts = n.GetComponentsInChildren<Renderer>(true);
-                Assert.LessOrEqual(parts.Length,60,id);
-                long triangles = 0;
-                foreach (var r in parts)
-                {
-                    Assert.IsTrue(r.sharedMaterial==WorkpieceView.Solid || r.sharedMaterial==WorkpieceView.Glass,r.name);
-                    if (!r.name.StartsWith("cyf_line_tower_")) Assert.LessOrEqual(r.bounds.max.y,2.701f,r.name);
-                    var mesh = r.GetComponent<MeshFilter>().sharedMesh;
-                    for (int i=0;i<mesh.subMeshCount;i++) triangles += (long)mesh.GetIndexCount(i)/3;
-                    if (!mesh.name.StartsWith("cyf_line_")) continue;
-                    Assert.IsFalse(fallback);
-                    Assert.AreSame(mesh,WorkModels.Find(mesh.name));
-                    Assert.Less((r.transform.localScale-Vector3.one).magnitude,.0001f,r.name);
-                    Assert.Less((r.transform.lossyScale-Vector3.one).magnitude,.0001f,r.name);
-                }
-                Assert.LessOrEqual(triangles,id==method ? 9000 : 6000,id);
-                Assert.IsTrue(parts.Any(r => r.name.StartsWith("cyf_line_p") && r.name.EndsWith("_white")),id);
-                Assert.IsTrue(parts.Any(r => r.name.EndsWith("_glass") && r.sharedMaterial==WorkpieceView.Glass),id);
-                foreach (var key in new[] {"tower_red","tower_gold","tower_green","console_blue"})
-                    Assert.IsTrue(parts.Any(r => r.name=="cyf_line_"+key),id+"/"+key);
-                var box = n.LocalBox;
                 float depth = id=="nd" ? 3.9f : id=="tab_weld" ? 2.6f : id=="pkg" ? 2.2f : 2.4f;
-                Assert.LessOrEqual(box.size.z-.2f,depth+.301f,id);
-                box.center += n.transform.localPosition;
-                foreach (var other in line.Nodes.Where(m => m!=n))
-                {
-                    var neighbor = other.LocalBox;
-                    neighbor.center += other.transform.localPosition;
-                    Assert.IsFalse(box.Intersects(neighbor),id+"/"+other.StepId);
-                }
-                Registration(n,parts);
+                CheckParts(n,fallback,"cyf_line_p",id==method ? 9000 : 6000,depth);
                 Stages(method,n);
             }
         }
@@ -147,7 +162,7 @@ namespace BatteryFactory.App.Tests
             Assert.IsNotEmpty(models);
             var used = new HashSet<Mesh>();
             foreach (var method in ProcessCatalog.Methods)
-                foreach (var node in Build(method,false))
+                foreach (var node in Build(method,false).Concat(FinishNodes()))
                     foreach (var f in node.GetComponentsInChildren<MeshFilter>(true))
                         used.Add(f.sharedMesh);
             foreach (var mesh in models)
@@ -391,6 +406,241 @@ namespace BatteryFactory.App.Tests
                 if (previous.HasValue) Assert.AreNotEqual(previous.Value,Paint(stripe));
                 previous = Paint(stripe);
             }
+        }
+
+        [TestCase("lami_stack",false)]
+        [TestCase("lami_stack",true)]
+        [TestCase("stack_fold",false)]
+        [TestCase("stack_fold",true)]
+        [TestCase("azs",false)]
+        [TestCase("azs",true)]
+        public void UT120_IT120_FinishParts(string method,bool fallback)
+        {
+            var nodes = BuildFinish(method,fallback);
+            foreach (var n in nodes)
+            {
+                // 충방전기는 기존 트레이가 나오는 자리도 포함한다.
+                float depth = n==nodes[3] ? 2.4f : n==nodes[4] ? 1.8f : n==nodes[1] ? 2.2f : 2;
+                string prefix = n==nodes[0] ? "cyf_line_open_" : n==nodes[3] ? "cyf_line_charge_" : "cyf_line_p";
+                CheckParts(n,fallback,prefix,n==nodes[2] ? 9000 : 6000,depth);
+                float front = n==nodes[3] ? -.8f : n==nodes[4] ? -.9f : n==nodes[1] ? -1.1f : -1;
+                var shell = n.GetComponentsInChildren<Renderer>(true)
+                    .Where(r => r.name.StartsWith(prefix) && r.name.EndsWith("_white"));
+                foreach (var panel in shell)
+                    Assert.GreaterOrEqual(LocalBounds(n,panel).min.z,front-.001f,panel.name);
+                if (n==nodes[1] || n==nodes[2] || n==nodes[3]) Assert.Greater(n.CoverCount,0,n.StepId);
+                Stages(method,n);
+            }
+        }
+
+        // 회전한 월드 상자로는 옆 칼과 바가 겹쳐 보이므로 설비 좌표에서 잰다.
+        static Bounds LocalBounds(EquipmentNode n,Renderer part)
+        {
+            var m = n.transform.worldToLocalMatrix*part.localToWorldMatrix;
+            var bounds = part.GetComponent<MeshFilter>().sharedMesh.bounds;
+            var box = new Bounds(m.MultiplyPoint3x4(bounds.center),Vector3.zero);
+            for (int i=0;i<8;i++)
+            {
+                var side = new Vector3((i&1)==0 ? -1 : 1,(i&2)==0 ? -1 : 1,(i&4)==0 ? -1 : 1);
+                box.Encapsulate(m.MultiplyPoint3x4(bounds.center+Vector3.Scale(side,bounds.extents)));
+            }
+            return box;
+        }
+
+        static void GuideContact(EquipmentNode n,Renderer rod,Renderer guide)
+        {
+            var axis = LocalBounds(n,rod);
+            var block = LocalBounds(n,guide);
+            var p = axis.center;
+            p.y = Mathf.Clamp(block.center.y,axis.min.y,axis.max.y);
+            Assert.LessOrEqual(Vector3.Distance(p,block.ClosestPoint(p)),.005f,rod.name);
+            Assert.LessOrEqual(axis.max.y,2.701f,rod.name);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void IT121_FinishGuidesAndClearance(bool fallback)
+        {
+            var nodes = BuildFinish("lami_stack",fallback);
+            foreach (var n in nodes)
+            {
+                var parts = n.GetComponentsInChildren<Renderer>(true);
+                var rods = parts.Where(r => r.name.EndsWith("Rod")).ToArray();
+                int count = n==nodes[2] || n==nodes[4] ? 3 : n==nodes[3] ? 0 : 1;
+                Assert.AreEqual(count,rods.Length,n.StepId);
+                var guides = rods.Select(r => Part(n,r.name.Substring(0,r.name.Length-3)+"Guide")).ToArray();
+                var tools = n==nodes[2] ? new[] {"needle","resealBar","trimKnife"}
+                    .Select(key => Part(n,key).GetComponentsInChildren<Renderer>()).ToArray() : null;
+                var carriage = n==nodes[4] ? Part(n,"cameraGuide") : null;
+                var rail = n==nodes[4] ? Part(n,"cameraRail") : null;
+                line.SetPassing(n.StepId,.78f);
+                for (int i=0;i<=100;i++)
+                {
+                    Pose(n,i/100f);
+                    for (int j=0;j<rods.Length;j++) GuideContact(n,rods[j],guides[j]);
+                    if (carriage!=null) GuideContact(n,carriage,rail);
+                    if (tools==null) continue;
+                    for (int j=0;j<tools.Length;j++)
+                    for (int k=j+1;k<tools.Length;k++)
+                    foreach (var left in tools[j])
+                    foreach (var right in tools[k])
+                        Assert.IsFalse(LocalBounds(n,left).Intersects(LocalBounds(n,right)),left.name+"/"+right.name);
+                }
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void IT121_FinishVisibility(bool fallback)
+        {
+            var nodes = BuildFinish("lami_stack",fallback);
+            // 평소에 닫힌 문과 창을 그대로 두고도 안이 보인다.
+            Visible(nodes[1],"vacuumPouch");
+            Visible(nodes[2],"stored4");
+            Visible(nodes[3],"chargeCell4");
+            void Work(int index,float t,float phase,params string[] names)
+            {
+                var n = nodes[index];
+                line.SetPassing(n.StepId,t);
+                Pose(n,phase);
+                foreach (var name in names) Visible(n,name);
+            }
+            Work(0,.49f,.50f,"nozzle","fillPouch","wetWindow","fillGauge");
+            Work(1,.76f,.5f,"lastSeal","vacuumPouch");
+            Work(2,.22f,.2f,"stored4","heaterLamp");
+            Work(2,.51f,.34f,"needle","gasPocket");
+            Work(2,.62f,.90f,"resealBar");
+            Work(2,.75f,.36f,"trimKnife");
+            Work(3,.55f,.2f,"chargeCell4","cyf_line_ppins_steel");
+            Work(4,.28f,.5f,"sticker");
+            Work(4,.76f,.35f,"camera","probe","cyf_line_plight_steel");
+            Work(4,.90f,.5f,"camera");
+
+            // 같은 단계에 표시등도 있는 경우 실제 작업 끝과 소재를 따로 확인한다.
+            void Focus(int index,string key,string tag,string name)
+            {
+                var n = nodes[index];
+                var stage = DetailCatalog.For(key).Single(s => s.Tag==tag);
+                var target = LocalBounds(n,Part(n,name));
+                Assert.LessOrEqual(Vector3.Distance(stage.Focus,target.center),.8f,key+"/"+name);
+            }
+            Focus(0,"filling","inject","nozzle");
+            Focus(1,"vacuum_seal","evacuate","vacuumPouch");
+            Focus(1,"vacuum_seal","close","lastSeal");
+            Focus(2,"wetting","wet","stored4");
+            Focus(2,"hot_aging","hot","stored4");
+            Focus(2,"rt_aging","age","stored4");
+            Focus(2,"degassing","degas","needle");
+            Focus(2,"degassing","reseal","resealBar");
+            Focus(2,"trimming","trim","trimKnife");
+            Focus(2,"trimming","edge","trimKnife");
+            Focus(3,"formation","load","chargeTray");
+            Focus(3,"formation","charge","chargeCell4");
+            Focus(3,"cycling","discharge","chargeCell7");
+            Focus(3,"cycling","recharge","chargeCell4");
+            Focus(4,"grading","grade","sticker");
+            Focus(4,"inspection","check","camera");
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void IT122_FinishConditionsAndFilm(bool fallback)
+        {
+            var nodes = BuildFinish("lami_stack",fallback);
+            var fill = nodes[0];
+            var vacuum = nodes[1];
+            var age = nodes[2];
+            var charge = nodes[3];
+            var grade = nodes[4];
+            var silver = new Color(.76f,.80f,.85f);
+            var names = new[] {"fillPouch","vacuumPouch","stored4","chargeCell4","gradeCell"};
+            for (int i=0;i<nodes.Length;i++) SameColor(silver,Paint(Part(nodes[i],names[i])));
+            var belts = line.GetComponentsInChildren<ItemMover>().Where(m =>
+                m.transform.GetChild(0).name=="셀").ToArray();
+            // 마지막 다섯 구간이 성형 뒤의 파우치 컨베이어다.
+            Assert.GreaterOrEqual(belts.Length,5);
+            var products = belts.Skip(belts.Length-5).SelectMany(m => m.GetComponentsInChildren<Renderer>()).ToArray();
+            Assert.AreEqual(13,products.Length);
+            foreach (var r in products) SameColor(silver,Paint(r));
+
+            var gauge = Part(fill,"fillGauge").transform;
+            var volt = Part(charge,"voltGauge").transform;
+            var days = Part(age,"daysGauge").transform;
+            foreach (float value in new[] {0f,1f})
+            {
+                var v = new VisualParams { Fill=value,Heat=value,HotHeat=1-value,Rate=.75f+value,Layers=8 };
+                line.ApplyVisuals(_ => v);
+                Assert.AreEqual(v.Rate,line.AnimatorOf(fill.StepId).Rate);
+                Assert.AreEqual(v.Rate,line.AnimatorOf(charge.StepId).Rate);
+                line.SetPassing(fill.StepId,.33f);
+                float full = Mathf.Lerp(.1f,.78f,value);
+                Assert.AreEqual(full,gauge.localScale.y,.0001f);
+                line.SetPassing(fill.StepId,.66f);
+                Assert.AreEqual(Mathf.Max(.02f,.1f*full),gauge.localScale.y,.0001f);
+                Assert.AreEqual(Mathf.Lerp(.6f,1.9f,value),volt.localScale.y,.0001f);
+                Assert.AreEqual(Mathf.Lerp(.2f,1.5f,value),days.localScale.x,.0001f);
+                SameColor(FactoryLine.HeatColor(value),Paint(Part(vacuum,"lastSeal")));
+                SameColor(FactoryLine.HeatColor(value),Paint(Part(charge,"chargeHeat")));
+                line.SetPassing(age.StepId,.22f);
+                var hot = FactoryLine.HeatColor(v.HotHeat);
+                SameColor(hot,Paint(Part(age,"heaterLamp")));
+                SameColor(Color.Lerp(silver,hot,.6f),Paint(Part(age,"stored4")));
+                Pose(age,.1f);
+                SameColor(FactoryLine.HeatColor(value),Paint(line.AnimatorOf(age.StepId)
+                    .Motions.First(m => m.Stage=="age").Renderer));
+                line.SetPassing(age.StepId,.33f);
+                SameColor(silver,Paint(Part(age,"stored4")));
+            }
+
+            line.SetPassing(vacuum.StepId,0);
+            var pouch = Part(vacuum,"vacuumPouch");
+            float high = pouch.bounds.size.y;
+            line.SetPassing(vacuum.StepId,.5f);
+            Assert.Less(pouch.bounds.size.y,high);
+            Pose(vacuum,.2f);
+            Assert.IsFalse(Part(vacuum,"lastLine").gameObject.activeSelf);
+            Pose(vacuum,.5f);
+            Assert.IsTrue(Part(vacuum,"lastLine").gameObject.activeSelf);
+            Assert.AreEqual(pouch.bounds.max.y,Part(vacuum,"lastSeal").bounds.min.y,.005f);
+
+            line.SetPassing(age.StepId,.53f);
+            var pocket = Part(age,"gasPocket");
+            Pose(age,.34f);
+            Assert.IsTrue(Part(age,"gasHole").gameObject.activeSelf);
+            float inflated = pocket.bounds.size.y;
+            Pose(age,.91f);
+            Assert.Less(pocket.bounds.size.y,inflated);
+            Assert.IsTrue(Part(age,"gasSeam").gameObject.activeSelf);
+            line.SetPassing(age.StepId,.74f);
+            Pose(age,.37f);
+            float before = pocket.bounds.center.y;
+            Pose(age,.60f);
+            Assert.IsTrue(pocket.gameObject.activeSelf);
+            Assert.Less(pocket.bounds.center.y,before);
+            Pose(age,.75f);
+            Assert.IsFalse(pocket.gameObject.activeSelf);
+
+            line.SetPassing(charge.StepId,.05f);
+            Assert.IsTrue(Part(charge,"chargeCell0").gameObject.activeSelf);
+            Assert.IsFalse(Part(charge,"chargeCell8").gameObject.activeSelf);
+            Pose(charge,.1f);
+            SameColor(new Color(.30f,.90f,.40f),Paint(Part(charge,"slotLamp4")));
+            SameColor(new Color(.35f,.65f,1),Paint(Part(charge,"slotLamp7")));
+            var cell = Part(charge,"chargeCell4");
+            line.SetPassing(charge.StepId,.6f);
+            var charged = Paint(cell);
+            line.SetPassing(charge.StepId,.8f);
+            Assert.Greater(Paint(cell).r,charged.r);
+            line.SetPassing(charge.StepId,1);
+            SameColor(charged,Paint(cell));
+            var label = Part(grade,"gradeLabel");
+            line.SetPassing(grade.StepId,0);
+            Assert.AreEqual(1.3f,Part(grade,"gradeCell").transform.localPosition.x,.0001f);
+            line.SetPassing(grade.StepId,.30f);
+            Assert.IsFalse(label.gameObject.activeSelf);
+            line.SetPassing(grade.StepId,1);
+            Assert.IsTrue(label.gameObject.activeSelf);
+            Assert.AreEqual(-1.2f,label.transform.localPosition.x,.0001f);
         }
     }
 }
