@@ -6,6 +6,7 @@
 //   [-benchstep cyl_wind]  평균 fps를 측정할 공정 (없으면 슬리팅, line이면 공장 전체 화면)
 //   [-benchplay]  [제작]을 눌러 공정 상세를 4배속으로 끝까지 재생하고 결과·비교 화면을 찍는다 (14_cylindrical.md ST-90·91)
 //   [-benchview overview]  제작 보기 방식 (overview, follow, detail. 없으면 detail)
+//   [-benchspec]  셀 설계 탭을 난이도·재료·한계별로 찍고, 막대를 움직일 때 반응 시간을 잰다 (21_cell_spec ST-161)
 //   [-benchmobile]  Windows에서 태블릿처럼 실행한다 (휴대용 화질, 큰 글자·버튼, 터치 안내 문구)
 // 저장(이어하기)은 건드리지 않는다.
 using System;
@@ -23,7 +24,7 @@ namespace BatteryFactory.App
     {
         string dir;
         float seconds = 30f;
-        bool shots, play;
+        bool shots, play, spec;
         string size, step, method, view;
         int errors;
         readonly StringBuilder report = new StringBuilder();
@@ -50,6 +51,7 @@ namespace BatteryFactory.App
             b.dir = args[i + 1];
             b.shots = Array.IndexOf(args, "-benchshots") >= 0;
             b.play = Array.IndexOf(args, "-benchplay") >= 0;
+            b.spec = Array.IndexOf(args, "-benchspec") >= 0;
             string After(string key)
             {
                 int k = Array.IndexOf(args, key);
@@ -123,6 +125,7 @@ namespace BatteryFactory.App
                 yield return new WaitForSecondsRealtime(2.5f);
                 yield return Shot("40_sei");
             }
+            if (spec) yield return SpecTour(f);
             if (play) yield return PlayAll(f);
             string slit = step ?? ProcessCatalog.Keys().Find(k => DetailCatalog.KindOf(k) == "slit");
             if (slit != "line")
@@ -162,6 +165,87 @@ namespace BatteryFactory.App
                 + $"{SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsDeviceType}, 색 공간 {QualitySettings.activeColorSpace}\n오류 {errors}개\n");
             File.WriteAllText(Path.Combine(dir, "bench.txt"), report.ToString());
             Application.Quit();
+        }
+
+        /// <summary>셀 설계 탭: 경우마다 위에서 아래까지 넘기며 찍고, 막대 반응 시간을 잰다.</summary>
+        IEnumerator SpecTour(FactoryController f)
+        {
+            bool cylinder = GameSession.CellType == "cylindrical";
+            foreach (var level in new[] { Levels.Beginner, Levels.Intermediate, Levels.Advanced })
+            {
+                GameSession.SetLevel(level);
+                GameSession.ResetSpec();
+                yield return Pages($"60_{level}_base", level == Levels.Intermediate ? 1 : 0);
+                f.SpecTab.Set("upper_v", 4.1);
+                yield return Pages($"61_{level}_4.1V", 9);
+            }
+            GameSession.SetLevel(Levels.Intermediate);
+            GameSession.ResetSpec();
+            f.SpecTab.Set("upper_v", 4.0);
+            f.SpecTab.Set("wh_l", GameSession.Design.Ranges.WhL[1]);
+            f.SpecTab.Set("upper_v", 3.9);
+            yield return Pages("62_limit", 2);
+            GameSession.SetCathodeMaterial("lfp");
+            yield return Pages("63_lfp", 9);
+            GameSession.SetCathodeMaterial("nmc811");
+            GameSession.ResetSpec();
+            yield return null;
+
+            // 막대를 끄는 동안: 계산 + 화면 다시 그리기까지 한 프레임에 걸린 시간
+            string knob = cylinder ? "wh_l" : "wh";
+            var r = cylinder ? GameSession.Design.Ranges.WhL : GameSession.Design.Ranges.Wh;
+            double lo = r[0], hi = r[1];
+            float worst = 0f, sum = 0f;
+            const int n = 40;
+            for (int i = 0; i < n; i++)
+            {
+                float t0 = Time.realtimeSinceStartup;
+                f.SpecTab.Set(knob, lo + (hi - lo) * (i + 0.5) / n);
+                yield return null;
+                yield return new WaitForEndOfFrame();
+                float ms = (Time.realtimeSinceStartup - t0) * 1000f;
+                worst = Mathf.Max(worst, ms);
+                sum += ms;
+                yield return null;
+            }
+            report.AppendLine($"막대 반응 ({knob} {n}번): 평균 {sum / n:F0} ms, 최대 {worst:F0} ms, 오류 {errors}개");
+
+            // 손으로 끄는 것처럼 매 프레임 막대를 움직이며 5초 동안의 프레임 (수직 동기 끔)
+            var slider = UnityEngine.UIElements.UQueryExtensions.Q<UnityEngine.UIElements.Slider>(f.SpecTab.Root, "knob-" + knob);
+            int sync = QualitySettings.vSyncCount, cap = Application.targetFrameRate, frames = 0;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            yield return new WaitForSecondsRealtime(1f);
+            float start = Time.realtimeSinceStartup, slow = 0f;
+            while (Time.realtimeSinceStartup - start < 5f)
+            {
+                slider.value = Mathf.Lerp(slider.lowValue, slider.highValue, Mathf.PingPong((Time.realtimeSinceStartup - start) / 2.5f, 1f));
+                yield return null;
+                frames++;
+                slow = Mathf.Max(slow, Time.unscaledDeltaTime);
+            }
+            report.AppendLine($"막대를 계속 끄는 동안: 평균 {frames / (Time.realtimeSinceStartup - start):F1} fps, 가장 느린 프레임 {slow * 1000f:F0} ms");
+            QualitySettings.vSyncCount = sync;
+            Application.targetFrameRate = cap;
+            GameSession.ResetSpec();
+        }
+
+        /// <summary>오른쪽 패널을 한 화면씩 내리며 찍는다 (max 장까지. 0이면 첫 화면만).</summary>
+        IEnumerator Pages(string name, int max)
+        {
+            var root = FindAnyObjectByType<UnityEngine.UIElements.UIDocument>().rootVisualElement;
+            var scroll = UnityEngine.UIElements.UQueryExtensions.Q<UnityEngine.UIElements.ScrollView>(root, "side-scroll");
+            scroll.scrollOffset = Vector2.zero;
+            yield return new WaitForSecondsRealtime(0.4f);
+            for (int i = 0; ; i++)
+            {
+                yield return Shot($"{name}_{i + 1}");
+                float page = scroll.contentViewport.layout.height * 0.92f, end = scroll.contentContainer.layout.height - scroll.contentViewport.layout.height;
+                if (i >= max || scroll.scrollOffset.y >= end - 1f) break;
+                scroll.scrollOffset = new Vector2(0f, Mathf.Min(end, scroll.scrollOffset.y + page));
+                yield return new WaitForSecondsRealtime(0.25f);
+            }
+            scroll.scrollOffset = Vector2.zero;
         }
 
         /// <summary>제작을 처음부터 끝까지 재생한다. 끝나면 완성품, 결과, 파우치와의 비교 화면을 찍는다.</summary>

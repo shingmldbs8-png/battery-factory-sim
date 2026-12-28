@@ -27,14 +27,15 @@ namespace BatteryFactory.App
         FactoryLine line;
         Camera camComp;
 
-        ConditionPanel condition;
+        SpecPanel specPanel;
+        StepPanel step;
         ResultDashboard result;
         ComparePanel compare;
         LearnPanel learn;
         readonly Dictionary<string, (Button tab, SidePanel panel)> panels = new Dictionary<string, (Button, SidePanel)>();
         string activeTab;
 
-        readonly Dictionary<EquipmentNode, (Label name, Label preview)> nodeLabels = new Dictionary<EquipmentNode, (Label, Label)>();
+        readonly Dictionary<EquipmentNode, Label> nodeLabels = new Dictionary<EquipmentNode, Label>();
         readonly List<(Label label, Vector3 world)> zoneLabels = new List<(Label, Vector3)>();
         EquipmentNode selected;
         bool dataOk = true;
@@ -86,7 +87,8 @@ namespace BatteryFactory.App
         float fittedAspect;
 
         public FactoryLine Line => line;
-        public ConditionPanel Condition => condition;
+        public SpecPanel SpecTab => specPanel;
+        public StepPanel StepTab => step;
         public LayoutController Layout => layout;
         public string ActiveTab => activeTab;
 
@@ -150,7 +152,7 @@ namespace BatteryFactory.App
             GameSession.Changed += OnSessionChanged;
             GameSession.ValueChanged += SelectSize;
             SelectProcess(ProcessCatalog.Keys()[0], false);
-            ShowTab("condition");
+            ShowTab("spec");
             if (!dataOk)
                 status.text = "내장 데이터가 손상됐어요. 게임을 다시 설치해 주세요.";
         }
@@ -159,7 +161,7 @@ namespace BatteryFactory.App
         {
             GameSession.Changed -= OnSessionChanged;
             GameSession.ValueChanged -= SelectSize;
-            condition?.Change.Dispose();
+            step?.Change.Dispose();
         }
 
         void OnSessionChanged()
@@ -256,16 +258,17 @@ namespace BatteryFactory.App
             stackHost.parent.Insert(stackHost.parent.IndexOf(stackHost) + 1, sizeHost);
             BuildSizeGroup();
 
-            condition = new ConditionPanel();
+            specPanel = new SpecPanel();
+            step = new StepPanel();
             result = new ResultDashboard();
             compare = new ComparePanel();
             learn = new LearnPanel();
-            condition.PreviewUpdated += ShowPreviewOnLine;
-            condition.WatchRequested += WatchStep;
-            condition.SeiRequested += () => OpenSei();
-            condition.ProcessRequested += key => SelectProcess(key, true);
+            step.WatchRequested += WatchStep;
+            step.SeiRequested += () => OpenSei();
+            step.ProcessRequested += key => SelectProcess(key, true);
             result.FinishedRequested += () => OpenFinished(false);
-            AddTab("condition", "조건", condition);
+            AddTab("spec", "셀 설계", specPanel);
+            AddTab("process", "공정", step);
             AddTab("result", "결과", result);
             AddTab("compare", "비교", compare);
             AddTab("learn", "학습", learn);
@@ -331,6 +334,9 @@ namespace BatteryFactory.App
                 kv.Value.tab.EnableInClassList("selected", on);
                 kv.Value.panel.Root.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
             }
+            var pin = panelHost.GetFirstAncestorOfType<ScrollView>().parent.Q("side-pin");
+            pin.Clear();
+            if (panels[id].panel.Pinned != null) pin.Add(panels[id].panel.Pinned);
             panels[id].panel.Refresh();
         }
 
@@ -364,7 +370,7 @@ namespace BatteryFactory.App
 
         // ── 제작 과정 보기 ────────────────────────────────
 
-        /// <summary>공정 상세로 볼 공정: 기본은 전부, 조건 패널에서 체크를 끈 공정만 짧게 (R-40).</summary>
+        /// <summary>공정 상세로 볼 공정: 기본은 전부, 공정 탭에서 체크를 끈 공정만 짧게 (R-40).</summary>
         HashSet<string> DetailSet()
         {
             var set = new HashSet<string>(ProcessCatalog.Keys());
@@ -425,11 +431,11 @@ namespace BatteryFactory.App
             StartProduction(PlayKind.Zone, zone);
         }
 
-        /// <summary>[작동 과정 보기]: 공정 하나의 세부 단계를 반복 재생 (조건을 바꾸면 바로 반영).</summary>
+        /// <summary>[작동 과정 보기]: 공정 하나의 세부 단계를 반복 재생 (스펙을 바꾸면 바로 반영).</summary>
         SeiOverlay seiOverlay;
         public SeiOverlay SeiWindow => seiOverlay;
 
-        /// <summary>SEI 애니메이션 따로 보기 창 (라인 위에 띄우고, 오른쪽 조건 패널은 그대로 쓸 수 있다).</summary>
+        /// <summary>SEI 애니메이션 따로 보기 창 (라인 위에 띄우고, 오른쪽 패널은 그대로 쓸 수 있다).</summary>
         public SeiOverlay OpenSei()
         {
             if (seiOverlay != null && seiOverlay.parent != null) return seiOverlay;
@@ -681,8 +687,8 @@ namespace BatteryFactory.App
             {
                 var sr = GameSession.RevealPending ? null : ResultOf(ProcessCatalog.EngineOfNode(kv.Key.StepId));
                 bool warn = sr != null && sr.Risks.Any(x => x.Score >= 0.33);
-                kv.Value.name.EnableInClassList("warn", warn);
-                kv.Value.name.text = warn ? "! " + kv.Key.Title : kv.Key.Title;
+                kv.Value.EnableInClassList("warn", warn);
+                kv.Value.text = warn ? "! " + kv.Key.Title : kv.Key.Title;
             }
         }
 
@@ -752,10 +758,10 @@ namespace BatteryFactory.App
             if (selected != null) selected.SetSelected(false);
             selected = node;
             if (node != null) node.SetSelected(true);
-            foreach (var kv in nodeLabels) kv.Value.name.EnableInClassList("selected", kv.Key == node);
-            condition.ShowProcess(p);
+            foreach (var kv in nodeLabels) kv.Value.EnableInClassList("selected", kv.Key == node);
+            step.ShowProcess(p);
             learn.StepId = p.EngineId;
-            if (openConditions && activeTab != "condition" && activeTab != "learn") ShowTab("condition");
+            if (openConditions && activeTab != "process" && activeTab != "learn") ShowTab("process");
             else if (activeTab == "learn") learn.Refresh();
             if (openConditions) zoneFocus = p.Def.Zone;
             zoneBar.Show(zoneFocus, key);
@@ -799,16 +805,6 @@ namespace BatteryFactory.App
             cam.FocusOn(right * (x0 + x1) * 0.5f + up * ((y0 + y1) * 0.5f + top * size), size, duration);
         }
 
-        void ShowPreviewOnLine(string stepId, List<PreviewEffect> effects)
-        {
-            foreach (var kv in nodeLabels) kv.Value.preview.style.display = DisplayStyle.None;
-            var node = line.Find(stepId);
-            if (node == null || !nodeLabels.TryGetValue(node, out var l)) return;
-            var top = effects.Take(3).Select(e => $"{UiText.Arrow(e.Direction)} {e.Label}");
-            l.preview.text = string.Join("\n", top);
-            l.preview.style.display = effects.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-        }
-
         void RebuildNodeLabels()
         {
             if (overlay == null) return;
@@ -827,12 +823,8 @@ namespace BatteryFactory.App
                 var name = UiKit.Label(n.Title, "node-label");
                 var node = n;
                 name.RegisterCallback<ClickEvent>(_ => SelectNode(node.StepId, true));
-                var preview = UiKit.Label("", "node-preview");
-                preview.pickingMode = PickingMode.Ignore;
-                preview.style.display = DisplayStyle.None;
                 overlay.Add(name);
-                overlay.Add(preview);
-                nodeLabels[n] = (name, preview);
+                nodeLabels[n] = name;
             }
         }
 
@@ -873,7 +865,7 @@ namespace BatteryFactory.App
                     var seg = director.Current;
                     var vp = VisualFor(ProcessCatalog.Steps()[seg.StepIndex].EngineId);
                     string warning = vp.ShowDefect
-                        ? $"! {SimLabels.Risk(vp.RiskId)} 리스크 {UiText.RiskLevelName(Risk.LevelOf(vp.RiskScore))} (경향) — 조건을 바꾸면 줄일 수 있어요"
+                        ? $"! {SimLabels.Risk(vp.RiskId)} 리스크 {UiText.RiskLevelName(Risk.LevelOf(vp.RiskScore))} (경향)"
                         : null;
                     hud.Tick(director.Progress, director.Remaining, director.Paused, director.Speed,
                         watchMode ? seg.StageIndex : seg.StepIndex, seg.Stage?.Cross, vp, director.SegmentProgress, seg.Stage?.Tag, warning);
@@ -886,7 +878,7 @@ namespace BatteryFactory.App
             {
                 visualsTimer = 0.25f;
                 if (trial) RefreshWatchSpec();
-                else if (!Producing && activeTab == "condition") condition.Change.Refresh(condition.Process);
+                else if (!Producing && activeTab == "process") step.Change.Refresh(step.Process);
                 RefreshLineProduct();
             }
             // 쉬는 설비의 속은 창이 꺼져 있을 때 한 프레임에 한 대씩 채운다
@@ -910,11 +902,10 @@ namespace BatteryFactory.App
             foreach (var kv in nodeLabels)
             {
                 var p = WorldToPanel(panel, kv.Key.LabelAnchor, out bool visible);
-                if (visible) p.y -= LiftOverTaken(kv.Value.name, p);
-                Place(kv.Value.name, p, visible, 0f);
+                if (visible) p.y -= LiftOverTaken(kv.Value, p);
+                Place(kv.Value, p, visible, 0f);
                 // 미리보기 상자는 이름표 바로 위에 (이름을 가리지 않게)
-                float nameH = float.IsNaN(kv.Value.name.resolvedStyle.height) ? 24f : kv.Value.name.resolvedStyle.height;
-                Place(kv.Value.preview, p, visible && kv.Value.preview.style.display == DisplayStyle.Flex, -nameH - 4f);
+                float nameH = float.IsNaN(kv.Value.resolvedStyle.height) ? 24f : kv.Value.resolvedStyle.height;
             }
             foreach (var (label, world) in zoneLabels)
             {

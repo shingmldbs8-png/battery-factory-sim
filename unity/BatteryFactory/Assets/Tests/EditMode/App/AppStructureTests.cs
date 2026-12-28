@@ -172,7 +172,7 @@ namespace BatteryFactory.App.Tests
             var app = new VisualElement();
             var host = new VisualElement();
             app.Add(host);
-            var panels = new SidePanel[] { new ConditionPanel(), new ResultDashboard(), new ComparePanel(), new LearnPanel() };
+            var panels = new SidePanel[] { new SpecPanel(), new StepPanel(), new ResultDashboard(), new ComparePanel(), new LearnPanel() };
             foreach (var p in panels) host.Add(p.Root);
             var slider = new Slider(0, 100) { value = 42 };
             panels[0].Root.Add(slider);
@@ -181,7 +181,7 @@ namespace BatteryFactory.App.Tests
             lc.Apply(1920, 1080);
             lc.Apply(1080, 1920);
             lc.Apply(1920, 1080);
-            Assert.AreEqual(4, host.childCount);
+            Assert.AreEqual(5, host.childCount);
             foreach (var p in panels) Assert.AreEqual(host, p.Root.parent);
             Assert.AreEqual(42f, slider.value);
         }
@@ -227,113 +227,6 @@ namespace BatteryFactory.App.Tests
                 Object.DestroyImmediate(lineGo);
                 Object.DestroyImmediate(camGo);
                 GameSession.Request = new SimulateRequest();
-            }
-        }
-
-        // ── 추천 세트: 초급에서 안 보이는 조건도 유지돼야 결과가 바뀜 ──
-        [Test]
-        public void Preset_KeepsHiddenConditions_InBeginner()
-        {
-            GameSession.Persist = false;
-            try
-            {
-                GameSession.Level = Levels.Beginner;
-                var preset = new Preset
-                {
-                    Id = "t", Name = "테스트",
-                    Request = new SimulateRequest
-                    {
-                        Conditions = { ["cathode.mixing"] = new Dictionary<string, object> { ["conductive_pct"] = 2.0, ["binder_pct"] = 2.0 } },
-                    },
-                };
-                GameSession.ApplyPreset(preset);
-                Assert.AreEqual(2.0, GameSession.Request.Conditions["cathode.mixing"]["conductive_pct"]);
-                Assert.AreEqual("t", GameSession.PresetId);
-                GameSession.SetLevel(Levels.Intermediate);
-                GameSession.SetLevel(Levels.Beginner);
-                Assert.AreEqual(2.0, GameSession.Request.Conditions["cathode.mixing"]["binder_pct"], "난이도를 바꿔도 조건 유지");
-                GameSession.SetValue("cathode.mixing", "mix_time_min", 90.0);
-                Assert.IsNull(GameSession.PresetId, "직접 바꾸면 세트 표시 해제");
-            }
-            finally
-            {
-                GameSession.Request = new SimulateRequest();
-                GameSession.PresetId = null;
-                GameSession.Persist = true;
-            }
-        }
-
-        // ── 양극재 선택: 조건 유지, 추천 세트를 눌러도 재료 유지, 저장 왕복 (R-49, UT-31) ──
-        [Test]
-        public void CathodeMaterial_KeptAcrossPresetLevelAndSave()
-        {
-            GameSession.Persist = false;
-            var level = GameSession.Level;
-            try
-            {
-                GameSession.Level = Levels.Advanced; // 충전 전압은 고급에서만 보인다
-                var presets = GameSession.Backend.GetPresets("pouch").Result.Presets;
-                GameSession.Request = new SimulateRequest { StackingMethod = "azs" }
-                    .With("cathode.coating", "target_loading_mg_cm2", 24.0).With("formation", "cutoff_v", 4.15);
-                GameSession.SetCathodeMaterial("lfp");
-                Assert.AreEqual("lfp", GameSession.Cathode);
-                Assert.AreEqual("azs", GameSession.Request.StackingMethod);
-                Assert.AreEqual(24.0, GameSession.Request.Conditions["cathode.coating"]["target_loading_mg_cm2"]);
-                Assert.IsFalse(GameSession.Request.Conditions.ContainsKey("formation"), "4.15 V는 LFP 범위 밖이라 기본값으로");
-                var cut = GameSession.GetStepsSync().Steps.First(s => s.Id == "formation").Inputs.First(i => i.Name == "cutoff_v");
-                Assert.AreEqual(3.6, cut.DefaultValue(), "조건 화면의 기본값도 LFP로");
-
-                foreach (var p in presets)
-                {
-                    GameSession.ApplyPreset(p);
-                    Assert.AreEqual("lfp", GameSession.Cathode, p.Id);
-                    Assert.IsNotNull(GameSession.Backend.Simulate(GameSession.Clone(GameSession.Request)).Result, p.Id);
-                }
-                // 세트를 쓰는 중에 재료를 되돌리면 같은 세트가 NMC811 값으로 다시 적용된다
-                var last = presets.Last();
-                GameSession.SetCathodeMaterial("nmc811");
-                Assert.AreEqual(last.Id, GameSession.PresetId);
-                Assert.IsNotNull(GameSession.Backend.Simulate(GameSession.Clone(GameSession.Request)).Result);
-            }
-            finally
-            {
-                GameSession.Level = level;
-                GameSession.Request = new SimulateRequest();
-                GameSession.PresetId = null;
-                GameSession.Persist = true;
-            }
-        }
-
-        // ── 추천 세트를 눌러도 AZS가 라미·스택으로 돌아가지 않음 ──
-        [Test]
-        public void Preset_KeepsAzs_AndMovesSharedInputs()
-        {
-            GameSession.Persist = false;
-            try
-            {
-                GameSession.Request = new SimulateRequest { StackingMethod = "azs" };
-                var preset = new Preset
-                {
-                    Id = "t", Name = "테스트",
-                    Request = new SimulateRequest
-                    {
-                        StackingMethod = "lami_stack",
-                        Conditions = { ["lami_stack"] = new Dictionary<string, object> { ["n_layers"] = 24, ["lami_temp_c"] = 90.0 } },
-                    },
-                };
-                GameSession.ApplyPreset(preset);
-                Assert.AreEqual("azs", GameSession.Request.StackingMethod);
-                Assert.IsFalse(GameSession.Request.Conditions.ContainsKey("lami_stack"));
-                Assert.AreEqual(24, GameSession.Request.Conditions["azs"]["n_layers"]);
-                Assert.IsFalse(GameSession.Request.Conditions["azs"].ContainsKey("lami_temp_c"), "라미 전용 조건은 옮기지 않음");
-                var r = GameSession.Backend.Simulate(GameSession.Clone(GameSession.Request)).Result;
-                Assert.IsNotNull(r, "AZS + 세트 조건으로 제작 성공");
-            }
-            finally
-            {
-                GameSession.Request = new SimulateRequest();
-                GameSession.PresetId = null;
-                GameSession.Persist = true;
             }
         }
 

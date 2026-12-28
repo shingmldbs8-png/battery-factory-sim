@@ -310,7 +310,7 @@ namespace BatteryFactory.App
         public SeiParams ReferenceParams { get; private set; } = SeiParams.Reference();
         public event Action Closed;
 
-        readonly Button pauseBtn, compareBtn;
+        readonly Button pauseBtn;
         readonly VisualElement cards;
         readonly IVisualElementScheduledItem ticker;
         float lastReal;
@@ -333,9 +333,6 @@ namespace BatteryFactory.App
             pauseBtn = UiKit.Button("일시정지", TogglePause, "btn-nav");
             ctrl.Add(pauseBtn);
             ctrl.Add(UiKit.Button("장면 ▶", () => Jump(1), "btn-nav"));
-            compareBtn = UiKit.Button("추천 조건과 비교", ToggleCompare, "btn-nav");
-            if (GameSession.Level == Levels.Beginner) compareBtn.style.display = DisplayStyle.None;
-            ctrl.Add(compareBtn);
             win.Add(ctrl);
 
             cards = UiKit.Box("row", "sei-cards");
@@ -376,7 +373,6 @@ namespace BatteryFactory.App
         public void ToggleCompare()
         {
             View.SetSideBySide(!View.SideBySide);
-            compareBtn.EnableInClassList("selected", View.SideBySide);
             Advance(0f);
         }
 

@@ -52,17 +52,34 @@ namespace BatteryFactory.App
             }
         }
 
-        /// <summary>비교 결과의 바뀐 조건 한 줄: "양극 믹싱 · 입자 크기: 10.4 → 0.1 µm".</summary>
-        public static string ChangedInput(ChangedInput c)
+        /// <summary>두 조건 세트에서 사용자가 정한 스펙만 비교해 바뀐 줄을 만든다 (장비 조건은 넣지 않는다).</summary>
+        public static System.Collections.Generic.List<string> SpecChanges(SimulateRequest a, SimulateRequest b)
         {
-            if (c.Step == "cell" && c.Input == "cathode_material")
-                return $"양극재: {CathodeName(c.A as string)} → {CathodeName(c.B as string)}";
-            var spec = VisualParams.SpecsOf(c.Step).TryGetValue(c.Input, out var s) ? s : null;
-            string V(object v) => v == null ? "없음"
-                : v is string t ? ChoiceName(t)
-                : Convert.ToDouble(v, CultureInfo.InvariantCulture).ToString("0.###", CultureInfo.InvariantCulture);
-            string unit = string.IsNullOrEmpty(spec?.Unit) ? "" : " " + spec.Unit;
-            return $"{ProcessCatalog.NameOf(c.Step, c.Input)} · {spec?.Label ?? c.Input}: {V(c.A)} → {V(c.B)}{unit}";
+            CellSpec x = GameSession.SpecFrom(a), y = GameSession.SpecFrom(b);
+            var o = new System.Collections.Generic.List<string>();
+            void Row(string label, string from, string to) { if (from != to) o.Add($"{label}: {from ?? "없음"} → {to ?? "없음"}"); }
+            string V(double? v, double full) => (v ?? full).ToString("F2", CultureInfo.InvariantCulture) + " V";
+            var la = Consts.Spec.Voltage[x.CathodeMaterial];
+            var lb = Consts.Spec.Voltage[y.CathodeMaterial];
+            Row("셀 형식", CellTypeName(x.CellType), CellTypeName(y.CellType));
+            Row("조립 방식", MethodName(x.StackingMethod), MethodName(y.StackingMethod));
+            Row("규격", x.CanSize, y.CanSize);
+            Row("양극재", CathodeName(x.CathodeMaterial), CathodeName(y.CathodeMaterial));
+            Row("충전 상한", V(x.UpperV, la.UpperMax), V(y.UpperV, lb.UpperMax));
+            Row("방전 하한", V(x.LowerV, la.LowerMin), V(y.LowerV, lb.LowerMin));
+            return o;
+        }
+
+        public static string MethodName(string id)
+        {
+            switch (id)
+            {
+                case "stack_fold": return "라미·폴딩";
+                case "azs": return "Z폴딩";
+                case "winding": return "탭";
+                case "winding_tabless": return "탭리스";
+                default: return "라미·스택";
+            }
         }
 
         public static string Arrow(string direction)

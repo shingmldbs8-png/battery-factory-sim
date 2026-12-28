@@ -34,7 +34,6 @@ namespace BatteryFactory.App.Tests
         {
             GameSession.CellType = "pouch";
             GameSession.Level = Levels.Beginner;
-            GameSession.PresetId = null;
             GameSession.Request = new SimulateRequest();
             GameSession.Persist = true;
         }
@@ -268,23 +267,23 @@ namespace BatteryFactory.App.Tests
         }
 
         [Test]
-        public void Session_SwitchKeepsElectrodeAndResetsSize()
+        public void Session_SwitchKeepsSpecAndResetsSize()
         {
             GameSession.NewGame(Levels.Advanced, "cylindrical");
             Assert.AreEqual("winding", GameSession.Request.StackingMethod);
             Assert.AreEqual("21700", GameSession.CanSize);
-            GameSession.SetValue("cathode.rs", VisualParams.SpecsOf("cathode.rs").Keys.First(), VisualParams.SpecsOf("cathode.rs").Values.First().DefaultValue());
-            GameSession.SetValue("winding", "tension_pct", 120.0);
+            GameSession.EditSpec(s => s.UpperV = 4.0);
             GameSession.SetCanSize("18650");
             Assert.AreEqual("18650", GameSession.CanSize);
+            Assert.AreEqual(4.0, GameSession.Spec.UpperV, "규격을 바꿔도 전압 유지");
             GameSession.SetStacking("winding_tabless");
             Assert.AreEqual("4680", GameSession.CanSize, "방식을 바꾸면 그 방식의 기본 규격");
-            Assert.IsTrue(GameSession.Request.Conditions.ContainsKey("cathode.rs"), "전극 조건 유지");
-            Assert.AreEqual(120.0, System.Convert.ToDouble(GameSession.Request.Conditions["winding_tabless"]["tension_pct"]), "장력 유지");
+            Assert.AreEqual(4.0, GameSession.Spec.UpperV, "방식을 바꿔도 전압 유지");
             GameSession.SetCanSize("46120");
-            GameSession.ApplyPreset(GameSession.Backend.GetPresets("cylindrical").Result.Presets[0]);
-            Assert.AreEqual("winding_tabless", GameSession.Request.StackingMethod, "추천 세트가 방식을 바꾸지 않음");
-            Assert.AreEqual("46120", GameSession.CanSize, "추천 세트가 규격을 바꾸지 않음");
+            GameSession.ResetSpec();
+            Assert.AreEqual("winding_tabless", GameSession.Request.StackingMethod, "처음 값으로 해도 방식 유지");
+            Assert.AreEqual("46120", GameSession.CanSize, "처음 값으로 해도 규격 유지");
+            Assert.AreEqual(4.2, GameSession.Spec.UpperV);
         }
     }
 }

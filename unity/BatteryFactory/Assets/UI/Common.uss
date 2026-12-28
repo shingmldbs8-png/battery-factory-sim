@@ -149,34 +149,17 @@
 }
 .node-label:hover { border-color: var(--accent); }
 .node-label.selected { background-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }
-.node-preview {
-    position: absolute;
-    font-size: 14px;
-    padding: 3px 8px;
-    border-radius: 6px;
-    background-color: rgb(255, 255, 255);
-    color: var(--text);
-    white-space: nowrap;
-}
 
-/* 조건 패널 */
-.preset-row { flex-direction: row; flex-wrap: wrap; }
-.preset-btn { flex-grow: 1; }
-.preset-btn.selected { background-color: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+/* 막대 (셀 설계 패널) */
 .input-row { margin: 10px 0 6px 0; padding: 8px 10px; background-color: var(--bg2); border-radius: 10px; border-left-width: 4px; border-color: rgba(0, 0, 0, 0); }
-.input-row.out-of-rec { border-color: var(--warn); }
 .input-top { flex-direction: row; justify-content: space-between; }
 .input-label { font-size: 19px; }
 .input-value { font-size: 19px; -unity-font-style: bold; color: var(--accent); }
-.input-row.out-of-rec .input-value { color: var(--warn); }
 .input-desc { font-size: 15px; color: var(--muted); white-space: normal; }
 .slider { min-height: var(--touch); margin: 0; }
 .slider #unity-drag-container { min-height: var(--touch); }
 .slider #unity-dragger { width: 22px; height: 22px; border-radius: 11px; margin-top: -10px; background-color: var(--accent); border-width: 0; }
 .slider #unity-tracker { height: 6px; margin-top: -3px; border-radius: 3px; background-color: var(--bg3); border-width: 0; }
-.rec { margin: -6px 0 0 0; }
-.rec-track { height: 6px; margin: 0 11px; background-color: var(--bg3); border-radius: 3px; }
-.rec-band { position: absolute; top: 0; bottom: 0; background-color: rgb(110, 190, 142); border-radius: 3px; }
 .rec-text { font-size: 14px; color: var(--muted); margin-top: 3px; }
 
 .effects { margin-top: 10px; }
@@ -406,3 +389,25 @@
 .sei-ctrl .btn.selected { background-color: var(--accent); color: var(--on-accent); }
 .sei-cards { margin-top: 6px; }
 .portrait .sei-overlay { left: 4px; right: 4px; width: auto; top: 4px; }
+
+/* 셀 설계 (21_cell_spec) */
+.knob-ends { flex-direction: row; justify-content: space-between; }
+.reason-text { font-size: 18px; white-space: normal; }
+.reason-row .effect-text { margin-left: 4px; }
+.spec-tr { padding: 4px 0; justify-content: space-between; }
+.spec-name { flex-grow: 1; flex-shrink: 1; font-size: 17px; color: var(--text2); white-space: normal; }
+.spec-value { font-size: 17px; -unity-font-style: bold; margin-right: 6px; }
+.spec-equation { font-size: 17px; color: var(--text2); white-space: normal; background-color: var(--accent-soft); border-radius: 8px; padding: 8px 10px; }
+.part-box { margin: 4px 0 8px 0; }
+.part-bar { flex-direction: row; height: 30px; border-radius: 6px; overflow: hidden; background-color: var(--bg3); }
+.part-seg { height: 30px; margin: 0; padding: 0; font-size: 14px; -unity-text-align: middle-center; }
+.part-swatch { width: 14px; height: 14px; border-radius: 3px; margin-right: 5px; }
+.grow { flex-grow: 1; flex-shrink: 1; }
+.wrap { white-space: normal; }
+.side-pin { flex-shrink: 0; }
+.spec-summary { padding: 8px 14px; background-color: var(--accent-soft); }
+.sum-row { flex-direction: row; justify-content: space-between; }
+.sum-cell { flex-shrink: 1; }
+.sum-label { font-size: 14px; color: var(--text2); margin: 0; padding: 0; }
+.sum-value { font-size: 18px; -unity-font-style: bold; white-space: nowrap; margin: 0; padding: 0; }
+.spec-summary .notice { font-size: 15px; margin: 6px 0 0 0; padding: 6px 8px; }

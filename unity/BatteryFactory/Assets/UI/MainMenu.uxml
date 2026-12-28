@@ -3,7 +3,7 @@
     <ui:VisualElement name="app" class="app menu landscape">
         <ui:VisualElement class="menu-card">
             <ui:Label text="배터리 공장 시뮬레이터" class="menu-title" />
-            <ui:Label text="공정 조건을 바꾸며 리튬이온 셀을 직접 만들어 보는 학습 게임" class="muted menu-sub" />
+            <ui:Label text="전압과 에너지를 정해 리튬이온 셀을 직접 만들어 보는 학습 게임" class="muted menu-sub" />
             <ui:Label text="난이도" class="section-title" />
             <ui:VisualElement name="level-group" class="group" />
             <ui:Label name="level-desc" class="muted" />

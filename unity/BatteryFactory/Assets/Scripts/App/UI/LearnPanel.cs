@@ -43,7 +43,7 @@ namespace BatteryFactory.App
             }
             if (!string.IsNullOrEmpty(step.Explain)) Root.Add(UiKit.Label(step.Explain, "explain"));
 
-            Root.Add(UiKit.Section("조건을 올리면 결과는? (방향표)"));
+            Root.Add(UiKit.Section("이 공정의 원리: 값이 커지면? (방향표)"));
             bool advanced = GameSession.Level == Levels.Advanced;
             foreach (var t in step.Trends)
             {

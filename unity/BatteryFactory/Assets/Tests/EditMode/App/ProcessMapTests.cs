@@ -182,47 +182,5 @@ namespace BatteryFactory.App.Tests
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, $"{method}_{ProcessCatalog.Keys().IndexOf(p.Key):00}_{p.Key}.png"), tex.EncodeToPNG());
             Object.DestroyImmediate(tex);
         }
-
-        [Test]
-        public void IT29_EveryConditionBelongsToExactlyOneProcess()
-        {
-            foreach (var method in ProcessCatalog.Methods)
-            {
-                Use(method);
-                foreach (var id in GameSession.ChainIds())
-                {
-                    var screens = ProcessCatalog.Steps().FindAll(p => p.EngineId == id);
-                    foreach (var input in VisualParams.SpecsOf(id).Keys)
-                        Assert.AreEqual(1, screens.Count(p => p.Def.Inputs.Contains(input)), $"{id}.{input}");
-                }
-            }
-        }
-
-        [Test]
-        public void IT29_ProcessPanelShowsItsOwnConditionsOnly()
-        {
-            var level = GameSession.Level;
-            GameSession.Persist = false;
-            try
-            {
-                GameSession.Level = Levels.Advanced;
-                var panel = new ConditionPanel();
-                foreach (var key in new[] { "cathode.press", "cathode.slit", "hot_aging", "rt_aging", "inspection" })
-                {
-                    var p = ProcessCatalog.Find(key);
-                    panel.ShowProcess(p);
-                    Assert.AreEqual(p.EngineId, panel.StepId);
-                    var step = GameSession.GetStepsSync().Steps.First(s => s.Id == p.EngineId);
-                    foreach (var i in ConditionPanel.InputsOf(p, step)) CollectionAssert.Contains(p.Def.Inputs, i.Name);
-                    Assert.IsTrue(ConditionPanel.InputsOf(p, step).Count == p.Def.Inputs.Count, key);
-                }
-                panel.Change.Dispose();
-            }
-            finally
-            {
-                GameSession.Level = level;
-                GameSession.Persist = true;
-            }
-        }
     }
 }

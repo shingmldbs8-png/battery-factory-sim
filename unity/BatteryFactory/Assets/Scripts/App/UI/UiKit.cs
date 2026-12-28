@@ -46,7 +46,7 @@ namespace BatteryFactory.App
             var c = string.IsNullOrEmpty(confidence) ? "trend" : confidence;
             var l = Label(UiText.ConfidenceName(c), "badge", "badge-" + c);
             l.tooltip = c == "high" ? "PyBaMM 전기화학 계산 (계산표 보간)"
-                : c == "medium" ? "공정 조건 → 물성 경험식, 또는 계산표 보간 오차가 기준보다 큰 영역"
+                : c == "medium" ? "전극 물성 경험식, 또는 계산표 보간 오차가 기준보다 큰 영역"
                 : "정성적 경향 (방향만 믿을 것)";
             return l;
         }

@@ -32,7 +32,7 @@ namespace BatteryFactory.App
             if (r == null)
             {
                 Root.Add(UiKit.Label("결과", "panel-title"));
-                Root.Add(UiKit.Label("위쪽의 [제작] 버튼을 누르면 지금 조건으로 셀을 만들고 결과를 보여줘요.", "muted"));
+                Root.Add(UiKit.Label("위쪽의 [제작] 버튼을 누르면 지금 설계로 셀을 만들고 결과를 보여줘요.", "muted"));
                 return;
             }
             var prev = GameSession.PrevResult;
@@ -109,37 +109,15 @@ namespace BatteryFactory.App
                 Root.Add(table);
             }
 
-            // 불량 리스크
-            Root.Add(UiKit.Section("불량 리스크"));
-            var risks = r.Risks.OrderByDescending(x => x.Score).ToList();
-            foreach (var risk in beginner ? risks.Take(5) : risks)
-            {
-                var row = UiKit.Box("risk-row", "risk-" + risk.Level);
-                var top = UiKit.Box("risk-top");
-                top.Add(UiKit.Label(risk.Label, "risk-label"));
-                top.Add(UiKit.Label(UiText.RiskLevelName(risk.Level), "risk-level"));
-                var prevRisk = prev?.Risks.FirstOrDefault(x => x.Id == risk.Id);
-                if (prevRisk != null)
-                {
-                    var dir = SimEngine.DirectionOf(prevRisk.Score, risk.Score, "risk." + risk.Id).dir;
-                    if (dir != "flat") top.Add(DeltaLabel("risk." + risk.Id, dir, UiText.Arrow(dir)));
-                }
-                top.Add(UiKit.Badge(risk.Confidence));
-                row.Add(top);
-                var wrap = UiKit.Box("risk-bar-wrap");
-                var bar = UiKit.Box("risk-bar");
-                bar.style.width = Length.Percent((float)Math.Min(100, risk.Score * 100));
-                wrap.Add(bar);
-                row.Add(wrap);
-                if (!string.IsNullOrEmpty(risk.Cause)) row.Add(UiKit.Label(risk.Cause, "risk-cause"));
-                if (!beginner && risk.Sources.Count > 0) row.Add(UiKit.Label("출처: " + SourceCatalog.Join(risk.Sources), "source"));
-                Root.Add(row);
-            }
+            // 설계에서 오는 위험만 (장비 조건은 기본값이라 나머지는 변하지 않는다, 21_cell_spec)
+            Root.Add(UiKit.Section("설계 위험"));
+            foreach (var risk in r.Risks.Where(x => SpecExplain.IsDesignRisk(x.Id)).OrderByDescending(x => x.Score))
+                Root.Add(RiskRow(risk, prev?.Risks.FirstOrDefault(x => x.Id == risk.Id)));
 
             // 설계 값 (중급 이상)
             if (!beginner && r.Design.Count > 0)
             {
-                Root.Add(UiKit.Section("셀 설계 (공정 결과)"));
+                Root.Add(UiKit.Section("셀 설계 값"));
                 var grid2 = UiKit.Box("metric-grid");
                 foreach (var kv in r.Design)
                     grid2.Add(MetricCard("design." + kv.Key, kv.Value, prev != null && prev.Design.TryGetValue(kv.Key, out var pm) ? pm : null));
@@ -161,7 +139,31 @@ namespace BatteryFactory.App
             return UiKit.Label(text, "delta", good ? "delta-good" : "delta-bad");
         }
 
-        static VisualElement MetricCard(string key, Metric m, Metric prev)
+        /// <summary>위험 한 줄: 이름, 등급, 막대, 까닭.</summary>
+        public static VisualElement RiskRow(Risk risk, Risk prevRisk)
+        {
+            var row = UiKit.Box("risk-row", "risk-" + risk.Level);
+            var top = UiKit.Box("risk-top");
+            top.Add(UiKit.Label(risk.Label, "risk-label"));
+            top.Add(UiKit.Label(UiText.RiskLevelName(risk.Level), "risk-level"));
+            if (prevRisk != null)
+            {
+                var dir = SimEngine.DirectionOf(prevRisk.Score, risk.Score, "risk." + risk.Id).dir;
+                if (dir != "flat") top.Add(DeltaLabel("risk." + risk.Id, dir, UiText.Arrow(dir)));
+            }
+            top.Add(UiKit.Badge(risk.Confidence));
+            row.Add(top);
+            var wrap = UiKit.Box("risk-bar-wrap");
+            var bar = UiKit.Box("risk-bar");
+            bar.style.width = Length.Percent((float)Math.Min(100, risk.Score * 100));
+            wrap.Add(bar);
+            row.Add(wrap);
+            if (!string.IsNullOrEmpty(risk.Cause)) row.Add(UiKit.Label(risk.Cause, "risk-cause"));
+            if (GameSession.Level != Levels.Beginner && risk.Sources.Count > 0) row.Add(UiKit.Label("출처: " + SourceCatalog.Join(risk.Sources), "source"));
+            return row;
+        }
+
+        public static VisualElement MetricCard(string key, Metric m, Metric prev)
         {
             var card = UiKit.Box("metric-card");
             var top = UiKit.Box("metric-top");
@@ -187,6 +189,7 @@ namespace BatteryFactory.App
                 card.Add(src);
             }
             if (!string.IsNullOrEmpty(m.Note)) card.Add(UiKit.Label(m.Note, "metric-note"));
+            if (key == "perf.cycle_life_80") card.Add(UiKit.Label("충전 상한 전압의 효과는 넣지 않은 값", "metric-note"));
             return card;
         }
     }
@@ -209,7 +212,7 @@ namespace BatteryFactory.App
             }
             var a = GameSession.PinnedA ?? GameSession.PrevResultRequest;
             var actions = UiKit.Box("row");
-            actions.Add(UiKit.Button("지금 조건을 A로 고정", () =>
+            actions.Add(UiKit.Button("지금 설계를 A로 고정", () =>
             {
                 GameSession.PinnedA = GameSession.Clone(GameSession.Request);
                 GameSession.Save();
@@ -220,10 +223,10 @@ namespace BatteryFactory.App
             Root.Add(actions);
             if (a == null)
             {
-                Root.Add(UiKit.Label("A로 고정하거나 [제작]을 두 번 이상 하면, 이전 조건(A)과 지금 조건(B)을 나란히 비교해요.", "muted"));
+                Root.Add(UiKit.Label("A로 고정하거나 [제작]을 두 번 이상 하면, 이전 설계(A)와 지금 설계(B)를 나란히 비교해요.", "muted"));
                 return;
             }
-            Root.Add(UiKit.Label(GameSession.PinnedA != null ? "A = 고정한 조건 · B = 지금 조건" : "A = 직전 제작 조건 · B = 지금 조건", "muted"));
+            Root.Add(UiKit.Label(GameSession.PinnedA != null ? "A = 고정한 설계 · B = 지금 설계" : "A = 직전에 만든 설계 · B = 지금 설계", "muted"));
 
             CompareResponse cmp;
             try { cmp = await GameSession.Backend.Compare(a, GameSession.Clone(GameSession.Request)); }
@@ -259,6 +262,7 @@ namespace BatteryFactory.App
             foreach (var d in cmp.Diff)
             {
                 if (GameSession.Level == Levels.Beginner && d.Metric.StartsWith("design.")) continue;
+                if (d.Metric.StartsWith("risk.") && !SpecExplain.IsDesignRisk(d.Metric.Substring(5))) continue;
                 var tr = UiKit.Box("tr");
                 tr.Add(UiKit.Label(d.Label + (UiText.UnitOf(d.Metric, d.Unit) is { Length: > 0 } unit ? $" ({unit})" : ""), "td", "td-name"));
                 tr.Add(UiKit.Label(UiText.NumOf(d.Metric, d.A), "td"));
@@ -275,11 +279,11 @@ namespace BatteryFactory.App
             }
             Root.Add(table);
 
-            if (cmp.ChangedInputs.Count > 0)
+            var changes = UiText.SpecChanges(a, GameSession.Request);
+            if (changes.Count > 0)
             {
-                Root.Add(UiKit.Section("바뀐 조건"));
-                foreach (var c in cmp.ChangedInputs)
-                    Root.Add(UiKit.Label("· " + UiText.ChangedInput(c), "muted"));
+                Root.Add(UiKit.Section("바뀐 스펙"));
+                foreach (var c in changes) Root.Add(UiKit.Label("· " + c, "muted"));
             }
         }
     }

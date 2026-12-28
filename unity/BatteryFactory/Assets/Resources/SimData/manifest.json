@@ -29,7 +29,7 @@
   },
   "Assets\\Resources\\SimData\\content\\sources.json": {
     "source": "content\\sources.json",
-    "sha256": "05a0e62b1f2099d7ae306fd948e62f824ac46bbcbee2308d99fdb9b19f140b3e"
+    "sha256": "dbe65d43bccae24a23fba1ec8ef75d770fb552e8ad5a1f8afd6bd6bae5e481ac"
   },
   "Assets\\Tests\\Data\\golden_vectors.json": {
     "source": "sim\\data\\golden\\golden_vectors.json",

@@ -19,9 +19,9 @@ namespace BatteryFactory.App
 
         static readonly Dictionary<string, string> LevelDesc = new Dictionary<string, string>
         {
-            [Levels.Beginner] = "추천 조건 세트로 시작하고, 결과를 ↑↓ 화살표와 한 줄 이유로 봐요.",
-            [Levels.Intermediate] = "조건을 직접 조절하고 트레이드오프를 그래프로 확인해요.",
-            [Levels.Advanced] = "모든 조건과 수식·출처를 보며 목표 스펙을 맞춰요.",
+            [Levels.Beginner] = "전압과 에너지를 고르면, 바뀌는 결과를 ↑↓ 화살표와 한 줄 이유로 보여줘요.",
+            [Levels.Intermediate] = "스펙을 바꿀 때 무엇을 얻고 잃는지 숫자와 그래프로 확인해요.",
+            [Levels.Advanced] = "계산식과 출처까지 보며 목표 스펙을 맞춰요.",
         };
 
         void Start()

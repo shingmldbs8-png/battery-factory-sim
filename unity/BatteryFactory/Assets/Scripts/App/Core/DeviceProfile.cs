@@ -41,7 +41,7 @@ namespace BatteryFactory.App
             ? "두 손가락: 확대 · 한 손가락으로 끌기: 이동 · 빈 곳 두 번 누르기: 처음 시점"
             : "휠: 확대 · 오른쪽/빈 곳 드래그: 이동 · 빈 곳 더블클릭: 처음 시점";
 
-        public static string ViewHintBeginner => "설비를 눌러 조건을 바꾸고, [제작]으로 셀을 만들어 보세요 · " + (IsTouch
+        public static string ViewHintBeginner => "[셀 설계]에서 전압과 에너지를 정하고 [제작]을 눌러 보세요 · " + (IsTouch
             ? "두 손가락: 확대 · 끌기: 이동 · 빈 곳 두 번 누르기: 처음 시점"
             : "휠: 확대 · 드래그: 이동 · 빈 곳 더블클릭: 처음 시점");
 

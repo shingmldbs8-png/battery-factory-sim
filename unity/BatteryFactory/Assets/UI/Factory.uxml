@@ -18,6 +18,7 @@
             </ui:VisualElement>
             <ui:VisualElement name="side" class="side">
                 <ui:VisualElement name="tabs" class="tabs" />
+                <ui:VisualElement name="side-pin" class="side-pin" />
                 <ui:ScrollView name="side-scroll" class="side-scroll">
                     <ui:VisualElement name="panel-host" class="panel-host" />
                 </ui:ScrollView>

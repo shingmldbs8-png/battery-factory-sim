@@ -166,18 +166,19 @@ namespace BatteryFactory.App.Tests
             WithSession(() =>
             {
                 GameSession.Level = Levels.Intermediate;
-                GameSession.SetValue("formation", "c_rate", 0.1);
+                GameSession.Request = new SimulateRequest().With("formation", "c_rate", 0.1);
                 var ov = new SeiOverlay();
                 var slow = ov.CurrentParams;
                 Assert.IsTrue(slow.FromResult, "열 때 엔진으로 계산");
-                GameSession.SetValue("formation", "c_rate", 1.0);
+                GameSession.Request = new SimulateRequest().With("formation", "c_rate", 1.0);
+                ov.Recompute();
                 var fast = ov.CurrentParams;
                 Assert.AreNotSame(slow, fast, "값이 바뀌면 다시 계산");
                 Assert.Greater(fast.Trapped, slow.Trapped, "갇힌 리튬 증가");
                 Assert.GreaterOrEqual(fast.Cracks, slow.Cracks);
                 Assert.GreaterOrEqual(fast.Bubbles, slow.Bubbles);
                 Assert.Greater(fast.Bubbles + fast.Cracks, slow.Bubbles + slow.Cracks, "틈 또는 거품 증가");
-                Assert.AreEqual(slow.Ice, ov.ReferenceParams.Ice, 1e-5, "추천 조건(기본 0.1C)은 그대로");
+                Assert.AreEqual(slow.Ice, ov.ReferenceParams.Ice, 1e-5, "기본 포메이션(0.1C)은 그대로");
                 ov.Close();
             });
         }
@@ -189,7 +190,7 @@ namespace BatteryFactory.App.Tests
             WithSession(() =>
             {
                 GameSession.Level = Levels.Intermediate;
-                var panel = new ConditionPanel();
+                var panel = new StepPanel();
                 panel.ShowProcess(ProcessCatalog.Find("formation"));
                 var btn = panel.Root.Q<Button>("btn-sei");
                 Assert.IsNotNull(btn, "포메이션 카드에 버튼");

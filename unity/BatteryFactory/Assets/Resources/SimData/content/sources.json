@@ -103,6 +103,12 @@
      "doi": "", "url": "https://www.batterydesign.net/cylindrical-cells/", "used_for": "18650·21700 캔 벽 두께의 대표 범위. 요약만 확인", "verified": false},
     {"id": "us12424652", "type": "web", "authors": "Kim, Y. H.", "year": 2025,
      "title": "Winding Apparatus for Cylindrical Battery (US 12,424,652 B2)", "venue": "USPTO",
-     "doi": "", "url": "https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/12424652", "used_for": "와인딩 설비의 구조(롤과 심의 자리, 장력 롤, 칼) 참고. 도면과 본문 확인, 모양은 직접 만듦", "verified": true}
+     "doi": "", "url": "https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/12424652", "used_for": "와인딩 설비의 구조(롤과 심의 자리, 장력 롤, 칼) 참고. 도면과 본문 확인, 모양은 직접 만듦", "verified": true},
+    {"id": "laszczynski2019", "type": "paper", "authors": "Laszczynski, N.; Solchenbach, S.; Gasteiger, H. A.; Lucht, B. L.", "year": 2019,
+     "title": "Understanding Electrolyte Decomposition of Graphite/NCM811 Cells at Elevated Operating Voltage", "venue": "Journal of The Electrochemical Society 166, A1853",
+     "doi": "10.1149/2.0571910jes", "url": "https://doi.org/10.1149/2.0571910jes", "used_for": "NMC811/흑연 셀에서 충전 상한을 4.2 → 4.6 V로 올리면 전해액 분해와 니켈 용출이 늘어남. 수명 방향(경향)의 근거로만 쓰고 숫자는 쓰지 않음. 초록 확인", "verified": true},
+    {"id": "dose2021", "type": "paper", "authors": "Dose, W. M.; Morzy, J. K.; Mahadevegowda, A.; Ducati, C.; Grey, C. P.; De Volder, M. F. L.", "year": 2021,
+     "title": "The influence of electrochemical cycling protocols on capacity loss in nickel-rich lithium-ion batteries", "venue": "Journal of Materials Chemistry A 9, 23582-23596",
+     "doi": "10.1039/D1TA06324C", "url": "https://doi.org/10.1039/D1TA06324C", "used_for": "흑연/NMC811 셀에서 넓은 충전 범위와 높은 충전 상한이 용량 감소의 주된 원인. 수명 방향(경향)의 근거로만 씀. 서지와 초록 확인, 출판사 원문은 확인 필요", "verified": true}
   ]
 }
