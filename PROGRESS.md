@@ -339,7 +339,7 @@
 - 6번 clone 주소: https://github.com/shingmldbs8-png/battery-factory-sim.git
 
 ## 다음 세션 시작 명령
-- 셀 스펙 조절: "21_cell_spec 승인, 끝까지 진행"
+- 셀 스펙 조절: "21_cell_spec 사용자 확인 결과 반영해줘"
 - 갤럭시탭 앱: "갤럭시탭에서 확인한 결과 반영해줘"
 - 라인·창 통일: "20_line_zoom_unify 사용자 확인 결과 반영해줘"
 - 파우치 확대 장면: "18_pouch_zoom_realism 사용자 확인 결과 반영해줘"
