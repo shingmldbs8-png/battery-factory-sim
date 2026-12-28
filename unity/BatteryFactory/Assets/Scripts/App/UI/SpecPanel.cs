@@ -1,4 +1,5 @@
 // 셀 설계 패널: 전압과 에너지만 정하면 전극 설계를 찾아 예측과 이유를 보여준다 (docs/design/21_cell_spec.md).
+// 처음에는 막대와 이유 세 줄만 보이고, 나머지는 제목을 눌러 펼친다 (21.8 간소화).
 // 위쪽 조절 부분은 한 번만 만들고, 아래 결과 부분만 값이 바뀔 때마다 다시 그린다 (끄는 중인 막대가 사라지지 않게).
 using System;
 using System.Collections.Generic;
@@ -39,6 +40,10 @@ namespace BatteryFactory.App
         Knob active;
         bool updating;
 
+        /// <summary>펼쳐 둔 칸. 값이 바뀌거나 탭을 옮겨도 그대로 둔다.</summary>
+        readonly HashSet<string> open = new HashSet<string>();
+        static readonly string[] Folds = { "lower", "why", "predict", "design" };
+
         public SpecPanel() : base("spec-panel")
         {
             controls = UiKit.Box("spec-controls");
@@ -53,6 +58,32 @@ namespace BatteryFactory.App
 
         /// <summary>막대 이름표 (점검용).</summary>
         public IEnumerable<string> KnobIds => knobs.Select(k => k.Id);
+
+        /// <summary>모든 칸을 펼치거나 접는다 (테스트와 점검 도구).</summary>
+        public void OpenAll(bool on)
+        {
+            open.Clear();
+            if (on) open.UnionWith(Folds);
+            Refresh();
+        }
+
+        /// <summary>제목을 누르면 펼쳐지는 칸. 접혀 있으면 내용을 만들지 않는다.</summary>
+        void Fold(VisualElement parent, string id, string title, Action<VisualElement> build, Action redraw)
+        {
+            bool on = open.Contains(id);
+            var head = UiKit.Button($"{title}  {(on ? "▲" : "▼")}", () =>
+            {
+                if (!open.Remove(id)) open.Add(id);
+                redraw();
+            }, "fold");
+            head.name = "fold-" + id;
+            head.EnableInClassList("open", on);
+            parent.Add(head);
+            if (!on) return;
+            var body = UiKit.Box("fold-body");
+            parent.Add(body);
+            build(body);
+        }
 
         public override void Refresh()
         {
@@ -75,38 +106,28 @@ namespace BatteryFactory.App
             head.Add(UiKit.Box("spacer"));
             head.Add(UiKit.Button("처음 값으로", GameSession.ResetSpec, "btn-nav"));
             controls.Add(head);
-            controls.Add(UiKit.Label("전압과 에너지만 정하세요. 전극 두께와 공극률은 앱이 맞춰요.", "muted"));
-
-            controls.Add(UiKit.Section("전압"));
             var cathodes = Consts.Cathodes.Select(kv => (kv.Key, kv.Value.Label, true)).ToList();
             var pick = UiKit.Segmented(cathodes, spec.CathodeMaterial, GameSession.SetCathodeMaterial);
             pick.name = "spec-cathode";
             controls.Add(pick);
-            controls.Add(UiKit.Label(Consts.Cathode(spec.CathodeMaterial).Summary, "muted"));
             var lim = Consts.Spec.Voltage[spec.CathodeMaterial];
-            AddKnob(new Knob
+            AddKnob(controls, new Knob
             {
                 Id = "upper_v", Unit = "V", Step = 0.05, Digits = 2, LowName = spec.CathodeMaterial == "lfp" ? "일찍 멈추기" : "오래 쓰기", HighName = "많이 담기",
                 Read = d => (lim.UpperMin, lim.UpperMax, d.Spec.UpperV.Value), Write = (s, v) => s.UpperV = v,
-            }, "충전 상한 전압", spec.CathodeMaterial == "lfp" ? "여기까지 충전하고 멈춰요. 높을수록 많이 담아요." : "여기까지 충전하고 멈춰요. 높을수록 많이 담지만 양극이 빨리 지쳐요.");
-            AddKnob(new Knob
-            {
-                Id = "lower_v", Unit = "V", Step = 0.1, Digits = 1, LowName = "끝까지 쓰기", HighName = "일찍 멈추기",
-                Read = d => (lim.LowerMin, lim.LowerMax, d.Spec.LowerV.Value), Write = (s, v) => s.LowerV = v,
-            }, "방전 하한 전압", "여기까지 쓰고 멈춰요. 높을수록 끝에 남기는 용량이 많아요.");
+            }, "충전 상한 전압");
 
-            controls.Add(UiKit.Section("에너지"));
-            AddKnob(new Knob
+            AddKnob(controls, new Knob
             {
                 Id = "wh_l", Unit = "Wh/L", Step = 1, Digits = 0, LowName = "출력형", HighName = "에너지형",
                 Read = d => (d.Ranges.WhL[0], d.Ranges.WhL[1], d.Response.Performance.WhPerL.Value), Write = (s, v) => s.TargetWhL = v,
-            }, "에너지밀도 목표", "같은 부피에 담는 에너지예요. 높이면 전극이 두껍고 촘촘해져요.");
+            }, "에너지밀도");
             if (spec.CellType == "pouch")
-                AddKnob(new Knob
+                AddKnob(controls, new Knob
                 {
                     Id = "wh", Unit = "Wh", Step = 1, Digits = 0, LowName = "작은 셀", HighName = "큰 셀",
                     Read = d => (d.Ranges.Wh[0], d.Ranges.Wh[1], d.Response.Performance.EnergyWh.Value), Write = (s, v) => s.TargetWh = v,
-                }, "셀 에너지 목표", "셀 하나에 담는 에너지예요. 전극을 쌓는 장 수로 맞춰요.");
+                }, "셀 에너지");
             else
             {
                 var box = UiKit.Box("input-row");
@@ -115,19 +136,22 @@ namespace BatteryFactory.App
                 var seg = UiKit.Segmented(sizes, GameSession.CanSize, GameSession.SetCanSize);
                 seg.name = "spec-size";
                 box.Add(seg);
-                box.Add(UiKit.Label("원통형은 캔 크기가 정해져 있어서 셀 에너지가 규격과 에너지밀도를 따라가요.", "input-desc"));
                 controls.Add(box);
             }
+            Fold(controls, "lower", "방전 하한 전압도 바꾸기", box => AddKnob(box, new Knob
+            {
+                Id = "lower_v", Unit = "V", Step = 0.1, Digits = 1, LowName = "끝까지 쓰기", HighName = "일찍 멈추기",
+                Read = d => (lim.LowerMin, lim.LowerMax, d.Spec.LowerV.Value), Write = (s, v) => s.LowerV = v,
+            }, "방전 하한 전압"), Refresh);
         }
 
-        void AddKnob(Knob k, string title, string desc)
+        void AddKnob(VisualElement parent, Knob k, string title)
         {
             var row = UiKit.Box("input-row");
             var top = UiKit.Box("input-top");
             top.Add(UiKit.Label(title, "input-label"));
             top.Add(k.Value = UiKit.Label("", "input-value"));
             row.Add(top);
-            row.Add(UiKit.Label(desc, "input-desc"));
             k.Slider = new Slider(0f, 1f) { name = "knob-" + k.Id };
             k.Slider.AddToClassList("slider");
             k.Slider.RegisterValueChangedCallback(e =>
@@ -142,7 +166,7 @@ namespace BatteryFactory.App
             ends.Add(k.Low = UiKit.Label("", "rec-text"));
             ends.Add(k.High = UiKit.Label("", "rec-text"));
             row.Add(ends);
-            controls.Add(row);
+            parent.Add(row);
             knobs.Add(k);
         }
 
@@ -217,14 +241,24 @@ namespace BatteryFactory.App
             string level = GameSession.Level;
             output.Clear();
             BuildSummary(b, d);
-            BuildReasons(b, d, level);
-            BuildAutoDesign(b, d);
-            BuildPrediction(b, d, level);
-            BuildCurve(b, d);
-            BuildParts(d);
-            if (level == Levels.Advanced) BuildFormulas(d);
-            if (d.Spec.CathodeMaterial != Consts.DefaultCathode) BuildCathodeCompare(d.Spec.CathodeMaterial);
-            output.Add(UiKit.Label("[제작]을 누르면 이 설계로 셀을 만들어요.", "muted"));
+            BuildReasons(b, d);
+            void Part(string id, string title, Action<VisualElement> build) => Fold(output, id, title, build, Show);
+            bool other = d.Spec.CathodeMaterial != Consts.DefaultCathode;
+            var chain = SpecExplain.Chain(b, d);
+            if (chain.Count > 0 || other || level == Levels.Advanced)
+                Part("why", "이유 자세히", box =>
+                {
+                    foreach (var r in chain) box.Add(ReasonRow(r, level));
+                    if (other) BuildCathodeCompare(box, d.Spec.CathodeMaterial);
+                    if (level == Levels.Advanced) BuildFormulas(box, d);
+                });
+            Part("predict", "성능과 수명 예측", box => BuildPrediction(box, b, d, level));
+            Part("design", "전극 설계와 그래프", box =>
+            {
+                BuildAutoDesign(box, b, d);
+                BuildCurve(box, d);
+                BuildParts(box, d);
+            });
         }
 
         void BuildSummary(DesignResponse b, DesignResponse d)
@@ -250,13 +284,14 @@ namespace BatteryFactory.App
             foreach (var text in SpecExplain.Limits(d)) summary.Add(UiKit.Label(text, "notice", "spec-limit"));
         }
 
-        void BuildReasons(DesignResponse b, DesignResponse d, string level)
+        /// <summary>바뀐 이유를 세 줄까지만. 나머지와 숫자는 "이유 자세히"에 있다.</summary>
+        void BuildReasons(DesignResponse b, DesignResponse d)
         {
-            output.Add(UiKit.Section("왜 이렇게 되나요?"));
+            var box = UiKit.Box("why-box");
             var chain = SpecExplain.Chain(b, d);
-            if (chain.Count == 0)
-                output.Add(UiKit.Label("지금은 기본 설계예요. 위 막대를 움직이면 무엇이 왜 바뀌는지 차례대로 알려줘요.", "muted"));
-            foreach (var r in chain) output.Add(ReasonRow(r, level));
+            if (chain.Count == 0) box.Add(UiKit.Label("막대를 움직이면 무엇이 왜 바뀌는지 여기에 나와요.", "muted"));
+            foreach (var r in chain.Take(3)) box.Add(UiKit.Label($"{UiText.Arrow(r.Direction)}  {r.Text}", "why-line"));
+            output.Add(box);
         }
 
         static VisualElement ReasonRow(Reason r, string level)
@@ -270,9 +305,8 @@ namespace BatteryFactory.App
             return row;
         }
 
-        void BuildAutoDesign(DesignResponse b, DesignResponse d)
+        void BuildAutoDesign(VisualElement output, DesignResponse b, DesignResponse d)
         {
-            output.Add(UiKit.Section("자동으로 맞춘 전극 (기본 → 지금)"));
             var table = UiKit.Box("table");
             void Row(string label, string key, string unit, int digits, double scale = 1)
             {
@@ -302,11 +336,10 @@ namespace BatteryFactory.App
             table.Add(tr);
         }
 
-        void BuildPrediction(DesignResponse b, DesignResponse d, string level)
+        void BuildPrediction(VisualElement output, DesignResponse b, DesignResponse d, string level)
         {
             var p = d.Response.Performance;
             var q = b.Response.Performance;
-            output.Add(UiKit.Section("예측 (기본 설계 대비)"));
             var grid = UiKit.Box("metric-grid");
             var keys = new List<string> { "energy_wh", "capacity_ah", "mean_voltage_v", "wh_per_l", "wh_per_kg", "retention_2c_pct" };
             if (level != Levels.Beginner) keys.Add("dcir_mohm");
@@ -339,9 +372,9 @@ namespace BatteryFactory.App
             return card;
         }
 
-        void BuildCurve(DesignResponse b, DesignResponse d)
+        void BuildCurve(VisualElement output, DesignResponse d)
         {
-            output.Add(UiKit.Section("전압 곡선 (천천히 방전, 0.2C)"));
+            output.Add(UiKit.Section("전압 곡선 (0.2C)"));
             var p = d.Response.Performance;
             var w = p.VoltageWindow;
             var used = p.Curves.OrderBy(c => c.CRate).First();
@@ -360,9 +393,9 @@ namespace BatteryFactory.App
             output.Add(row);
         }
 
-        void BuildParts(DesignResponse d)
+        void BuildParts(VisualElement output, DesignResponse d)
         {
-            output.Add(UiKit.Section("무게와 부피는 어디에 쓰이나요?"));
+            output.Add(UiKit.Section("무게와 부피 구성"));
             output.Add(PartBar("무게", d.Breakdown.MassG, "g"));
             output.Add(PartBar("부피", d.Breakdown.VolumeCm3, "cm³"));
             var legend = UiKit.Box("chart-legend");
@@ -403,9 +436,9 @@ namespace BatteryFactory.App
             return box;
         }
 
-        void BuildFormulas(DesignResponse d)
+        void BuildFormulas(VisualElement output, DesignResponse d)
         {
-            output.Add(UiKit.Section("계산식"));
+            output.Add(UiKit.Section("계산식과 출처"));
             foreach (var (formula, value) in SpecExplain.Formulas(d))
             {
                 var row = UiKit.Box("trend-row");
@@ -417,11 +450,11 @@ namespace BatteryFactory.App
         }
 
         /// <summary>양극재 차이: 두 재료의 기본 설계끼리 비교 (방향표의 이유를 함께).</summary>
-        void BuildCathodeCompare(string cathode)
+        void BuildCathodeCompare(VisualElement output, string cathode)
         {
+            output.Add(UiKit.Section($"{UiText.CathodeName(Consts.DefaultCathode)}과 다른 점 (기본 설계끼리)"));
             var a = GameSession.ReferenceFor(Consts.DefaultCathode).Response.Performance;
             var b = GameSession.ReferenceFor(cathode).Response.Performance;
-            output.Add(UiKit.Section($"{UiText.CathodeName(Consts.DefaultCathode)}과 {UiText.CathodeName(cathode)}의 차이 (기본 설계끼리)"));
             foreach (var t in Consts.Cathode(cathode).SwitchTrends)
             {
                 string key = t.Metric.Replace("perf.", "");

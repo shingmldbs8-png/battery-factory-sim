@@ -411,3 +411,13 @@
 .sum-label { font-size: 14px; color: var(--text2); margin: 0; padding: 0; }
 .sum-value { font-size: 18px; -unity-font-style: bold; white-space: nowrap; margin: 0; padding: 0; }
 .spec-summary .notice { font-size: 15px; margin: 6px 0 0 0; padding: 6px 8px; }
+
+/* 접는 칸 (21.8) */
+.fold { min-height: var(--touch); margin: 6px 0 0 0; padding: 0 14px; -unity-text-align: middle-left; background-color: var(--bg2); border-width: 0; border-radius: 10px; font-size: 17px; color: var(--text2); }
+.fold.open { background-color: var(--accent-soft); color: var(--text); -unity-font-style: bold; }
+.fold-body { padding: 4px 2px 8px 2px; }
+.why-box { margin: 10px 0 4px 0; padding: 8px 14px; background-color: var(--bg2); border-radius: 10px; border-left-width: 4px; border-color: var(--accent); }
+.why-line { font-size: 17px; white-space: normal; margin: 3px 0; }
+.spec-controls .input-row { margin: 8px 0 0 0; padding: 8px 12px 4px 12px; }
+.spec-controls .slider { min-height: 40px; }
+.spec-controls .knob-ends { margin-top: -6px; }

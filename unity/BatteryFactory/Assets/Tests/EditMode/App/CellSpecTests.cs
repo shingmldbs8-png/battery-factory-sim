@@ -90,8 +90,8 @@ namespace BatteryFactory.App.Tests
         {
             Start("lami_stack");
             var panel = new SpecPanel();
-            panel.Refresh();
-            CollectionAssert.AreEqual(new[] { "upper_v", "lower_v", "wh_l", "wh" }, panel.KnobIds.ToList());
+            panel.OpenAll(true);
+            CollectionAssert.AreEqual(new[] { "upper_v", "wh_l", "wh", "lower_v" }, panel.KnobIds.ToList());
             var before = GameSession.Design;
             double whL = Perf.WhPerL.Value, wh = Perf.EnergyWh.Value, thick = before.Response.Design["pos_thickness_um"].Value;
             panel.Set("upper_v", 4.1);
@@ -110,7 +110,7 @@ namespace BatteryFactory.App.Tests
 
             Start("winding");
             panel.Refresh();
-            CollectionAssert.AreEqual(new[] { "upper_v", "lower_v", "wh_l" }, panel.KnobIds.ToList(), "원통형 에너지는 규격이 정한다");
+            CollectionAssert.AreEqual(new[] { "upper_v", "wh_l", "lower_v" }, panel.KnobIds.ToList(), "원통형 에너지는 규격이 정한다");
             Assert.IsNotNull(panel.Root.Q("spec-size"));
         }
 
@@ -124,7 +124,7 @@ namespace BatteryFactory.App.Tests
                 Start("azs", lv);
                 GameSession.EditSpec(s => s.UpperV = 4.0);
                 var panel = new SpecPanel();
-                panel.Refresh();
+                panel.OpenAll(true);
                 count[lv] = panel.Root.Query<Label>().ToList().Count;
                 Assert.AreEqual(lv == Levels.Advanced, panel.Root.Query(className: "trend-row").ToList().Count > 0, lv + " 계산식");
                 foreach (var card in panel.Root.Query(className: "metric-card").ToList()) Assert.IsNotNull(card.Q(className: "badge"), lv);
@@ -132,6 +132,30 @@ namespace BatteryFactory.App.Tests
             }
             Assert.Less(count[Levels.Beginner], count[Levels.Intermediate]);
             Assert.Less(count[Levels.Intermediate], count[Levels.Advanced]);
+        }
+
+        /// <summary>UT-165: 처음에는 막대와 이유 세 줄만. 펼친 칸은 값이 바뀌어도 펼쳐진 채로 남는다.</summary>
+        [Test]
+        public void Panel_StartsSimple()
+        {
+            foreach (var method in Methods)
+            {
+                Start(method, Levels.Advanced);
+                GameSession.EditSpec(s => s.UpperV = 4.05);
+                var panel = new SpecPanel();
+                panel.Refresh();
+                Assert.AreEqual(ProcessCatalog.IsCylinder(method) ? 2 : 3, panel.KnobIds.Count(), method);
+                Assert.LessOrEqual(panel.Root.Query(className: "why-line").ToList().Count, 3);
+                Assert.IsNull(panel.Root.Q(className: "metric-card"), "예측은 접혀 있음");
+                Assert.IsNull(panel.Root.Q("spec-curve"));
+                Assert.AreEqual(5, panel.Pinned.Query(className: "sum-cell").ToList().Count, "핵심 값은 늘 보임");
+            }
+            var p = new SpecPanel();
+            p.OpenAll(true);
+            p.Set("upper_v", 4.0);
+            Assert.IsNotNull(p.Root.Q("spec-curve"), "값을 바꿔도 펼친 채로");
+            p.OpenAll(false);
+            Assert.IsNull(p.Root.Q("spec-curve"));
         }
 
         /// <summary>UT-163: 무게 구성의 합 = 셀 무게.</summary>
@@ -161,7 +185,7 @@ namespace BatteryFactory.App.Tests
             Assert.Greater(GameSession.Design.Style, 0.3, "여전히 에너지형 쪽");
             Assert.IsEmpty(GameSession.Design.Limits);
             var panel = new SpecPanel();
-            panel.Refresh();
+            panel.OpenAll(true);
             Assert.AreEqual(4, panel.KnobIds.Count());
 
             double wh = Perf.EnergyWh.Value;

@@ -177,7 +177,10 @@ namespace BatteryFactory.App
                 GameSession.ResetSpec();
                 yield return Pages($"60_{level}_base", level == Levels.Intermediate ? 1 : 0);
                 f.SpecTab.Set("upper_v", 4.1);
-                yield return Pages($"61_{level}_4.1V", 9);
+                yield return Pages($"61_{level}_4.1V", 1);
+                f.SpecTab.OpenAll(true);
+                yield return Pages($"61_{level}_4.1V_open", 9);
+                f.SpecTab.OpenAll(false);
             }
             GameSession.SetLevel(Levels.Intermediate);
             GameSession.ResetSpec();
@@ -186,7 +189,7 @@ namespace BatteryFactory.App
             f.SpecTab.Set("upper_v", 3.9);
             yield return Pages("62_limit", 2);
             GameSession.SetCathodeMaterial("lfp");
-            yield return Pages("63_lfp", 9);
+            yield return Pages("63_lfp", 1);
             GameSession.SetCathodeMaterial("nmc811");
             GameSession.ResetSpec();
             yield return null;
