@@ -229,7 +229,7 @@ namespace BatteryFactory.App
                 title.Add(UiKit.Label(d.Label, "effect-label"));
                 title.Add(UiKit.Label(GameSession.Level == Levels.Beginner && d.DeltaPct.HasValue
                     ? UiText.Signed(d.DeltaPct.Value, "%")
-                    : $"{UiText.Num(d.A)} → {UiText.Num(d.B)} {d.Unit}", "effect-values"));
+                    : $"{UiText.NumOf(d.Metric, d.A)} → {UiText.NumOf(d.Metric, d.B)} {UiText.UnitOf(d.Metric, d.Unit)}", "effect-values"));
                 title.Add(UiKit.Badge(d.Confidence));
                 text.Add(title);
                 text.Add(UiKit.Label(t.Reason, "effect-reason"));
@@ -448,7 +448,7 @@ namespace BatteryFactory.App
                 var title = UiKit.Box("effect-title");
                 title.Add(UiKit.Label(e.Label, "effect-label"));
                 if (GameSession.Level != Levels.Beginner)
-                    title.Add(UiKit.Label($"{UiText.Num(e.Base)} → {UiText.Num(e.Value)}", "effect-values"));
+                    title.Add(UiKit.Label($"{UiText.NumOf(e.Metric, e.Base)} → {UiText.NumOf(e.Metric, e.Value)} {UiText.UnitOf(e.Metric, "")}".Trim(), "effect-values"));
                 title.Add(UiKit.Badge(e.Confidence));
                 text.Add(title);
                 text.Add(UiKit.Label(e.Reason, "effect-reason"));

@@ -93,6 +93,53 @@ namespace BatteryFactory.App.Tests
             }
         }
 
+        /// <summary>공극률은 어디서나 퍼센트로 보인다. 엔진 값(0~1)은 그대로 둔다.</summary>
+        [Test]
+        public void Porosity_IsShownAsPercent()
+        {
+            Assert.AreEqual("29.8", UiText.NumOf("cathode.rs.porosity", 0.2977));
+            Assert.AreEqual("%", UiText.UnitOf("design.pos_porosity", ""));
+            Assert.AreEqual("-5.8", UiText.Signed(-0.058, "", "design.neg_porosity"));
+            Assert.AreEqual(UiText.Num(83.3), UiText.NumOf("anode.rs.thickness_um", 83.3));
+            foreach (var method in ProcessCatalog.Methods)
+            {
+                Use(method);
+                var r = GameSession.Backend.Simulate(GameSession.Clone(GameSession.Request)).Result;
+                foreach (var pol in new[] { "cathode", "anode" })
+                {
+                    var o = r.Steps.First(s => s.StepId == pol + ".rs").Outputs;
+                    Assert.That(o["porosity"].Value, Is.InRange(0.15, 0.6));
+                    var row = BeforeAfterCard.Changes(r, ProcessCatalog.Find(pol + ".press")).First(c => c.label == "공극률");
+                    Assert.AreEqual("50.0 %", row.before);
+                    StringAssert.IsMatch(@"^\d\d\.\d %$", UiText.Value(row.after, "porosity"));
+                }
+            }
+        }
+
+        /// <summary>전극 두께 = 한 면 무게 ÷ 밀도, 밀도 = 고체 밀도 × (1 − 공극률). 무게로 따로 셈한 값과 같아야 한다.</summary>
+        [Test]
+        public void Electrode_ThicknessMatchesWeightAndPorosity()
+        {
+            foreach (var method in ProcessCatalog.Methods)
+                foreach (var cathode in Consts.Cathodes.Keys)
+                {
+                    var r = GameSession.Backend.Simulate(new SimulateRequest
+                    {
+                        CellType = ProcessCatalog.IsCylinder(method) ? "cylindrical" : "pouch", StackingMethod = method, CathodeMaterial = cathode,
+                    }).Result;
+                    foreach (var pol in new[] { "cathode", "anode" })
+                    {
+                        double loading = r.Steps.First(s => s.StepId == pol + ".coating").Outputs["loading_mg_cm2"].Value;
+                        var o = r.Steps.First(s => s.StepId == pol + ".rs").Outputs;
+                        double dry = r.Steps.First(s => s.StepId == pol + ".coating").Outputs["dry_thickness_um"].Value;
+                        double um = o["thickness_um"].Value;
+                        Assert.AreEqual(loading / o["density_g_cc"].Value * 10.0, um, um * 0.005, $"{method} {cathode} {pol}");
+                        // 눌러도 고체 부피는 그대로: 건조 두께 × 0.5 = 압연 두께 × (1 − 공극률)
+                        Assert.AreEqual(dry * (1 - Consts.Materials[pol].CoatPorosityDry), um * (1 - o["porosity"].Value), um * 0.005, $"{method} {cathode} {pol}");
+                    }
+                }
+        }
+
         /// <summary>전 → 후 그림 두 장이 실제로 그려지고 서로 다르다.</summary>
         [Test]
         public void UT35_BeforeAfterPicturesDiffer()

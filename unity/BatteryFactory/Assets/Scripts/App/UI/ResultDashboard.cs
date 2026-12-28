@@ -169,8 +169,8 @@ namespace BatteryFactory.App
             top.Add(UiKit.Badge(m.Confidence));
             card.Add(top);
             var valRow = UiKit.Box("metric-val-row");
-            valRow.Add(UiKit.Label(UiText.Num(m.Value), "metric-value"));
-            valRow.Add(UiKit.Label(m.Unit ?? "", "metric-unit"));
+            valRow.Add(UiKit.Label(UiText.NumOf(key, m.Value), "metric-value"));
+            valRow.Add(UiKit.Label(UiText.UnitOf(key, m.Unit), "metric-unit"));
             if (prev != null)
             {
                 var (dir, _) = SimEngine.DirectionOf(prev.Value, m.Value, key);
@@ -260,10 +260,10 @@ namespace BatteryFactory.App
             {
                 if (GameSession.Level == Levels.Beginner && d.Metric.StartsWith("design.")) continue;
                 var tr = UiKit.Box("tr");
-                tr.Add(UiKit.Label(d.Label + (string.IsNullOrEmpty(d.Unit) ? "" : $" ({d.Unit})"), "td", "td-name"));
-                tr.Add(UiKit.Label(UiText.Num(d.A), "td"));
-                tr.Add(UiKit.Label(UiText.Num(d.B), "td"));
-                var deltaCell = UiKit.Label(d.Direction == "flat" ? "→" : $"{UiText.Arrow(d.Direction)} {UiText.Signed(d.Delta)}", "td");
+                tr.Add(UiKit.Label(d.Label + (UiText.UnitOf(d.Metric, d.Unit) is { Length: > 0 } unit ? $" ({unit})" : ""), "td", "td-name"));
+                tr.Add(UiKit.Label(UiText.NumOf(d.Metric, d.A), "td"));
+                tr.Add(UiKit.Label(UiText.NumOf(d.Metric, d.B), "td"));
+                var deltaCell = UiKit.Label(d.Direction == "flat" ? "→" : $"{UiText.Arrow(d.Direction)} {UiText.Signed(d.Delta, "", d.Metric)}", "td");
                 if (d.Direction != "flat")
                     deltaCell.AddToClassList((d.Direction == "up") == ResultDashboard.HigherIsBetter(d.Metric) ? "delta-good" : "delta-bad");
                 tr.Add(deltaCell);

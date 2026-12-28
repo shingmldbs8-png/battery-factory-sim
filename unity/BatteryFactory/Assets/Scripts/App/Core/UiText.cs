@@ -103,21 +103,32 @@ namespace BatteryFactory.App
             return v.ToString(fmt, CultureInfo.InvariantCulture);
         }
 
+        /// <summary>엔진은 0~1 비율로 두고 화면에서만 퍼센트로 보여주는 지표 (공극률).</summary>
+        public static bool IsPercentShown(string key) => key != null && key.EndsWith("porosity");
+
+        /// <summary>지표에 맞춘 숫자 글: 공극률은 0.298 → 29.8, 나머지는 유효숫자에 맞춰.</summary>
+        public static string NumOf(string key, double v) =>
+            IsPercentShown(key) ? (v * 100.0).ToString("F1", CultureInfo.InvariantCulture) : Num(v);
+
+        /// <summary>지표에 맞춘 단위: 공극률은 %.</summary>
+        public static string UnitOf(string key, string unit) => IsPercentShown(key) ? "%" : unit ?? "";
+
         /// <summary>결과값 하나를 화면 글로: 등급은 A·B·C, 세는 단위(장·개·바퀴)는 정수로, 나머지는 유효숫자에 맞춰.</summary>
         public static string Value(BatteryFactory.Sim.Metric m, string output = null)
         {
             if (output == "grade") return m.Value >= 2.5 ? "A" : m.Value >= 1.5 ? "B" : "C";
-            string n = m.Unit == "장" || m.Unit == "개" || m.Unit == "바퀴" ? m.Value.ToString("F0", CultureInfo.InvariantCulture) : Num(m.Value);
-            return $"{n} {m.Unit}".Trim();
+            string n = m.Unit == "장" || m.Unit == "개" || m.Unit == "바퀴" ? m.Value.ToString("F0", CultureInfo.InvariantCulture) : NumOf(output, m.Value);
+            return $"{n} {UnitOf(output, m.Unit)}".Trim();
         }
 
         /// <summary>결과 이름. 등급은 글자로 보여주므로 숫자 풀이를 뺀다.</summary>
         public static string OutputLabel(string engineId, string output) =>
             output == "grade" ? "등급" : BatteryFactory.Sim.SimLabels.Metric(engineId + "." + output);
 
-        public static string Signed(double v, string suffix = "")
+        /// <param name="key">지표 이름. 공극률이면 차이도 퍼센트포인트로 보여준다.</param>
+        public static string Signed(double v, string suffix = "", string key = null)
         {
-            var s = Num(Math.Abs(v));
+            var s = NumOf(key, Math.Abs(v));
             return (v > 0 ? "+" : v < 0 ? "-" : "±") + s + suffix;
         }
 

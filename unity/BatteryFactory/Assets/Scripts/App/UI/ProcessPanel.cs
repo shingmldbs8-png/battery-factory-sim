@@ -85,6 +85,7 @@ namespace BatteryFactory.App
     public sealed class BeforeAfterCard
     {
         public const int ImageW = 480, ImageH = 340;
+        const string Porosity = "공극률";
 
         public readonly VisualElement Root;
         readonly Image before, after;
@@ -127,7 +128,7 @@ namespace BatteryFactory.App
             string pol = p.IsAnode ? "anode" : "cathode";
             Metric Out(string step, string key) =>
                 r.Steps.FirstOrDefault(x => x.StepId == step)?.Outputs is { } o && o.TryGetValue(key, out var m) ? m : null;
-            string Val(Metric m) => m == null ? null : UiText.Value(m);
+            string Val(Metric m, string key = null) => m == null ? null : UiText.Value(m, key);
             void Add(string label, string from, Metric to) { if (to != null) list.Add((label, from, to)); }
             switch (p.Def.Id)
             {
@@ -137,7 +138,7 @@ namespace BatteryFactory.App
                     return list;
                 case "press":
                     Add("코팅 두께 (한 면)", Val(Out(pol + ".coating", "dry_thickness_um")), Out(pol + ".rs", "thickness_um"));
-                    Add("공극률", null, Out(pol + ".rs", "porosity"));
+                    Add(Porosity, UiText.Value(new Metric(Consts.Materials[pol].CoatPorosityDry, "", "medium", new string[0]), "porosity"), Out(pol + ".rs", "porosity"));
                     return list;
                 case "filling":
                 case "cyl_fill":
@@ -218,7 +219,7 @@ namespace BatteryFactory.App
                 var row = UiKit.Box("ba-row");
                 row.Add(UiKit.Label(label, "ba-label"));
                 if (from != null) row.Add(UiKit.Label(from + "  →", "ba-from"));
-                row.Add(UiKit.Label(UiText.Value(m, label == "등급" ? "grade" : null), "ba-to"));
+                row.Add(UiKit.Label(UiText.Value(m, label == "등급" ? "grade" : label == Porosity ? "porosity" : null), "ba-to"));
                 row.Add(UiKit.Badge(m.Confidence));
                 rows.Add(row);
             }
