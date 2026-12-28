@@ -13,11 +13,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from sim import engine
-from sim.api.schemas import (CompareRequest, CompareResponse, HealthResponse, PresetsResponse, PreviewRequest,
+from sim.api.schemas import (CellSpec, CompareRequest, CompareResponse, DesignResponse, HealthResponse, PresetsResponse, PreviewRequest,
                              PreviewResponse, SimulateRequest, SimulateResponse, StepsResponse)
 from sim.core.chain import SimError
 
-API_VERSION = "0.3"
+API_VERSION = "0.4"
 ROOT = Path(__file__).resolve().parents[1]
 PRESETS_PATH = ROOT / "sim" / "data" / "presets.json"
 CONTENT_DIR = ROOT / "content"
@@ -73,6 +73,12 @@ def presets(cell_type: str = "pouch"):
 @app.post("/simulate", response_model=SimulateResponse)
 def simulate(req: SimulateRequest, mode: Literal["table", "direct"] = Query("table")):
     return engine.simulate(req.model_dump(), mode)
+
+
+@app.post("/design", response_model=DesignResponse)
+def design(req: CellSpec):
+    from sim.spec_solver import design as run_design
+    return run_design(req.model_dump())
 
 
 @app.post("/preview", response_model=PreviewResponse)

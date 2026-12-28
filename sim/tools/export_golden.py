@@ -9,9 +9,11 @@ import json
 import random
 from pathlib import Path
 
+from sim.core.chain import mass_breakdown, volume_breakdown
 from sim.core.constants import CAN_SIZES, CATHODES, DEFAULT_CATHODE
 from sim.engine import run_full
 from sim.process.registry import CHAINS, build_steps
+from sim.spec_solver import solve
 
 OUT = Path(__file__).resolve().parents[1] / "data" / "golden" / "golden_vectors.json"
 
@@ -47,6 +49,34 @@ def random_request(rng: random.Random, method: str, cathode: str = DEFAULT_CATHO
     if cathode != DEFAULT_CATHODE:
         req["cathode_material"] = cathode
     return req
+
+
+def spec_cases() -> list[dict]:
+    """셀 스펙 → 설계 (21번 IT-162): 기본값, 전압을 좁힌 경우, 닿지 못하는 목표, 규격별."""
+    pouch = [("lami_stack", "nmc811", {}), ("lami_stack", "nmc811", {"target_wh_l": 551, "target_wh": 111, "upper_v": 4.1}),
+             ("azs", "nmc811", {"target_wh_l": 551, "target_wh": 111, "upper_v": 4.0}),
+             ("stack_fold", "nmc811", {"target_wh_l": 520, "target_wh": 90, "lower_v": 3.0}),
+             ("lami_stack", "nmc811", {"target_wh_l": 600, "target_wh": 250}),
+             ("lami_stack", "nmc811", {"target_wh_l": 480, "target_wh": 20}),
+             ("lami_stack", "nmc811", {"target_wh_l": 340, "target_wh": 80, "upper_v": 3.9, "lower_v": 3.2}),
+             ("lami_stack", "lfp", {}), ("azs", "lfp", {"target_wh_l": 370, "target_wh": 100, "upper_v": 3.4}),
+             ("lami_stack", "lfp", {"target_wh_l": 551, "target_wh": 71, "lower_v": 3.0})]
+    out = [{"cell_type": "pouch", "stacking_method": m, "cathode_material": c, **kw} for m, c, kw in pouch]
+    for size, can in CAN_SIZES.items():
+        base = {"cell_type": "cylindrical", "stacking_method": "winding_tabless" if can["tabless"] else "winding", "can_size": size}
+        out.append({**base, "cathode_material": "nmc811", "target_wh_l": 560, "upper_v": 4.15, "lower_v": 2.8})
+        out.append({**base, "cathode_material": "lfp", "target_wh_l": 380})
+    rows = []
+    for i, spec in enumerate(out):
+        r = solve(spec)
+        exp = {k: round(float(v), 8) for k, v in sorted(r["result"]["flat"].items())}
+        exp.update({"solver.style": round(r["style"], 8), "solver.layers": r["layers"] or 0,
+                    "range.wh_l_min": r["ranges"]["wh_l"][0], "range.wh_l_max": r["ranges"]["wh_l"][1],
+                    "range.wh_min": r["ranges"]["wh"][0], "range.wh_max": r["ranges"]["wh"][1]})
+        for kind, parts in (("mass", mass_breakdown(r["result"]["state"])), ("volume", volume_breakdown(r["result"]["state"]))):
+            exp.update({f"{kind}.{k}": round(float(v), 8) for k, v in parts.items()})
+        rows.append({"name": f"spec_{i:02d}", "spec": spec, "limits": r["limits"], "expected": exp})
+    return rows
 
 
 def build(n: int, seed: int = 20261214, n_material: int = 40, n_new: int = 36,
@@ -101,7 +131,7 @@ def build(n: int, seed: int = 20261214, n_material: int = 40, n_new: int = 36,
         c["expected"] = {k: round(v, 8) for k, v in sorted(r["flat"].items())}
         c["expected_curves"] = [{"c_rate": cv["c_rate"], "y": cv["y"]} for cv in r["eval"]["performance"]["curves"]]
     return {"version": "0.1", "seed": seed, "mode": "table", "tolerance_rel": 0.01,
-            "note": "C# 결과가 expected와 상대 1% 이내(0 근처는 절대 0.01)인지 확인", "cases": cases}
+            "note": "C# 결과가 expected와 상대 1% 이내(0 근처는 절대 0.01)인지 확인", "cases": cases, "spec_cases": spec_cases()}
 
 
 def main():

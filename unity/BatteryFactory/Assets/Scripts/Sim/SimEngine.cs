@@ -18,7 +18,7 @@ namespace BatteryFactory.Sim
 
     public sealed class SimEngine
     {
-        public const string ApiVersion = "0.3";
+        public const string ApiVersion = "0.4";
         const double FlatEpsRel = 0.002; // 0.2% 미만 변화는 → (변화 없음)
         const double RiskEps = 0.002;
         static readonly string[] SDesign = { "korthauer2018", "lain2019" };
@@ -33,6 +33,7 @@ namespace BatteryFactory.Sim
 
         public readonly SimDataSet Data;
         readonly Dictionary<string, PerfTableInterpolator> interps = new Dictionary<string, PerfTableInterpolator>();
+        readonly SpecSolver solver;
         int runCounter;
 
         public SimEngine(SimDataSet data)
@@ -40,7 +41,13 @@ namespace BatteryFactory.Sim
             Data = data;
             if (data.Table == null) throw new SimError("data_load_failed", "계산표가 없습니다");
             foreach (var kv in data.Tables) interps[kv.Key] = new PerfTableInterpolator(kv.Value);
+            solver = new SpecSolver(this);
         }
+
+        public SpecSolver Solver => solver;
+
+        /// <summary>셀 스펙(전압·에너지)에 맞는 설계를 찾는다 (21_cell_spec).</summary>
+        public DesignResponse Design(CellSpec spec) => solver.Design(spec);
 
         PerfTableInterpolator InterpFor(string cathode) => interps.TryGetValue(cathode, out var i)
             ? i
@@ -59,7 +66,7 @@ namespace BatteryFactory.Sim
             var chain = new ProcessChainCs(Data, req.CellType, req.StackingMethod, req.CathodeMaterial);
             var state = chain.Run(req.Conditions);
             var design = ProcessChainCs.ToDesign(state);
-            var perf = PerformanceModel.Evaluate(design, state, InterpFor(design.CathodeMaterial));
+            var perf = PerformanceModel.Evaluate(design, state, InterpFor(design.CathodeMaterial), req.VoltageWindow);
             foreach (var step in chain.Steps)
                 if (step is GradingStep g) g.Finish(state, design, perf.Performance.CapacityAh);
             var flat = ProcessChainCs.FlattenState(state);
@@ -74,7 +81,7 @@ namespace BatteryFactory.Sim
             return ToResponse(RunFull(req), sw);
         }
 
-        SimulateResponse ToResponse(RunResult r, Stopwatch sw)
+        internal SimulateResponse ToResponse(RunResult r, Stopwatch sw)
         {
             var resp = new SimulateResponse
             {

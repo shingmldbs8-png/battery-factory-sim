@@ -20,6 +20,7 @@ namespace BatteryFactory.Sim
         Task<StepsResponse> GetSteps(string level, string cellType, string cathodeMaterial = Consts.DefaultCathode);
         Task<PresetsResponse> GetPresets(string cellType);
         Task<SimulateResponse> Simulate(SimulateRequest req);
+        Task<DesignResponse> Design(CellSpec spec);
         Task<PreviewResponse> Preview(PreviewRequest req);
         Task<CompareResponse> Compare(SimulateRequest a, SimulateRequest b, List<string> labels = null);
         Task<ContentResponse> GetContent(string process, string level);
@@ -86,6 +87,8 @@ namespace BatteryFactory.Sim
 
         public Task<SimulateResponse> Simulate(SimulateRequest req) => Task.FromResult(E.Simulate(req));
 
+        public Task<DesignResponse> Design(CellSpec spec) => Task.FromResult(E.Design(spec));
+
         public Task<PreviewResponse> Preview(PreviewRequest req) => Task.FromResult(E.Preview(req));
 
         public Task<CompareResponse> Compare(SimulateRequest a, SimulateRequest b, List<string> labels = null) =>
@@ -148,6 +151,8 @@ namespace BatteryFactory.Sim
 
         public Task<SimulateResponse> Simulate(SimulateRequest req) =>
             Send<SimulateResponse>("POST", "/simulate", req, 10);
+
+        public Task<DesignResponse> Design(CellSpec spec) => Send<DesignResponse>("POST", "/design", spec, 3);
 
         public Task<PreviewResponse> Preview(PreviewRequest req) => Send<PreviewResponse>("POST", "/preview", req, 3);
 

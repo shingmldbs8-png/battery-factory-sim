@@ -16,6 +16,7 @@ from sim.core.state import CellDesign, CellState
 from sim.core.types import Metric
 from .pybamm_model import C_RATES, N_POINTS, solve_curve
 from .table import get_table
+from .voltage_window import cut_curve, lower_cut, resolve, upper_cut
 
 S_DESIGN = ["lain2019", "korthauer2018"]
 S_SEI = ["an2016"]
@@ -91,7 +92,10 @@ def network_factor(net: float, c_rate: float) -> float:
     return min(max(1.0 + NET_GAIN.get(c_rate, 0.0) * math.log(net), 0.85), 1.02)
 
 
-def evaluate(design: CellDesign, state: CellState, mode: str = "table") -> dict:
+WINDOW_NOTE = "전압 범위를 좁혀 방전 곡선의 일부만 사용"
+
+
+def evaluate(design: CellDesign, state: CellState, mode: str = "table", voltage_window: dict | None = None) -> dict:
     arr, clamped, cached = unit_curves(design, mode)
     arr = arr.copy()
     net = conductive_network(state)
@@ -112,18 +116,40 @@ def evaluate(design: CellDesign, state: CellState, mode: str = "table") -> dict:
     if conf == "high" and mat["confidence_cap"] != "high":
         conf, conf_note = mat["confidence_cap"], mat["perf_note"]
 
+    window = resolve(voltage_window, design.cathode_material)
+    skip = upper_cut(window[0], design.np_ratio, design.cathode_material) if window else 0.0
+    conf_high_rate = conf  # 1C·2C 결과의 신뢰도
+    if window:  # 잘라 낸 곡선은 직접 계산과 비교하지 않았으므로 한 단계 낮춘다
+        conf, conf_note, conf_high_rate = "medium", WINDOW_NOTE, "trend"
+    window_out = None
+
     curves, rate_table, caps, energies = [], [], [], []
     for k, c in enumerate(C_RATES):
         cap = float(arr[k, 0]) * q_nom_m2 * scale
         v = arr[k, 1:]
         x = np.linspace(0.0, cap, N_POINTS)
         energy = float(np.trapezoid(v, x)) if cap > 0 else 0.0
+        c_conf = conf if k == 0 else conf_high_rate
+        if window:
+            util = float(arr[k, 0])
+            start = min(1.0, skip / util) if util > 0 else 1.0
+            end = max(start, lower_cut(v, window[1]))
+            if k == 0:
+                window_out = {"upper_v": window[0], "lower_v": window[1], "start_ah": round(start * cap, 4),
+                              "end_ah": round(end * cap, 4),
+                              "full_curve": {"c_rate": c, "x_label": "용량 (Ah)", "y_label": "전압 (V)",
+                                             "x": [round(float(a), 4) for a in x], "y": [round(float(b), 4) for b in v],
+                                             "confidence": conf, "sources": s_perf}}
+            v, mean_v = cut_curve(v, start, end)
+            cap *= end - start
+            x = np.linspace(0.0, cap, N_POINTS)
+            energy = mean_v * cap
         caps.append(cap)
         energies.append(energy)
         curves.append({"c_rate": c, "x_label": "용량 (Ah)", "y_label": "전압 (V)",
                        "x": [round(float(a), 4) for a in x], "y": [round(float(b), 4) for b in v],
-                       "confidence": conf, "sources": s_perf})
-        rate_table.append({"c_rate": c, "capacity_ah": Metric(round(cap, 4), "Ah", conf, s_perf, conf_note)})
+                       "confidence": c_conf, "sources": s_perf})
+        rate_table.append({"c_rate": c, "capacity_ah": Metric(round(cap, 4), "Ah", c_conf, s_perf, conf_note)})
 
     cap02, energy02 = caps[0], energies[0]
     retention = caps[2] / cap02 * 100.0 if cap02 > 0 else 0.0
@@ -153,7 +179,7 @@ def evaluate(design: CellDesign, state: CellState, mode: str = "table") -> dict:
         "wh_per_l": Metric(round(energy02 / (design.cell_volume_cm3 / 1000.0), 2), "Wh/L", "medium",
                            s_perf + S_DESIGN, "원통 외형 부피 기준" if state.cell_type == "cylindrical" else "실링부 포함 외형 부피 기준"),
         "ice_pct": Metric(round(ice * 100.0, 2), "%", "trend", S_SEI),
-        "retention_2c_pct": Metric(round(retention, 3), "%", conf, s_perf, "2C 용량 / 0.2C 용량"),
+        "retention_2c_pct": Metric(round(retention, 3), "%", conf_high_rate, s_perf, "2C 용량 / 0.2C 용량"),
         "dcir_mohm": Metric(round(float(dcir), 4), "mΩ", "medium" if weld == 1.0 and foil == 0.0 else "trend", s_perf,
                              "0.2C·1C 초기 전압 차로 추정" + ("" if weld == 1.0 else ", 탭 용접 경향식 반영")
                              + ("" if foil == 0.0 else ", 호일 저항 더함. 방전 곡선에는 넣지 않음")),
@@ -162,6 +188,7 @@ def evaluate(design: CellDesign, state: CellState, mode: str = "table") -> dict:
         "curves": curves,
         "cycle_trend": {"x_label": "사이클", "y_label": "용량 유지율 (%)", "x": ns, "y": life_y,
                         "confidence": "trend", "sources": s_life},
+        "voltage_window": window_out,
     }
     return {"performance": perf, "warnings": warnings, "cached": cached, "clamped": clamped}
 

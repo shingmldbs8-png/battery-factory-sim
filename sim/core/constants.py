@@ -173,6 +173,17 @@ CYLINDER = {
     "al_resistivity": 1.0 / 36914000.0,  # [Ω·m] PyBaMM Chen2020 집전체 전도도의 역수
     "cu_resistivity": 1.0 / 58411000.0,
 }
+
+# 셀 스펙 조절 범위 (docs/design/21_cell_spec.md 21.4). 충전 상한은 계산표가 있는 전압까지만, 층 수는 파우치 입력의 추천 범위 안
+SPEC = {
+    "voltage": {
+        "nmc811": {"upper_min": 3.9, "upper_max": 4.2, "lower_min": 2.5, "lower_max": 3.2},
+        "lfp": {"upper_min": 3.4, "upper_max": 3.6, "lower_min": 2.5, "lower_max": 3.0},
+    },
+    "layers_min": 10,
+    "layers_max": 30,
+    "layers_default": 20,
+}
 
 SRC_CHEN = ["pybamm_chen2020"]
 SRC_PYBAMM = ["pybamm_sulzer2021", "pybamm_chen2020"]

@@ -37,7 +37,7 @@ def run_full(request: dict, mode: str = "table") -> dict:
                          request.get("cathode_material") or DEFAULT_CATHODE)
     state = chain.run(request.get("conditions"))
     design = chain.to_design(state)
-    ev = evaluate(design, state, mode)
+    ev = evaluate(design, state, mode, request.get("voltage_window"))
     for step in chain.steps:
         if step.after_performance:
             step.finish(state, design, ev["performance"]["capacity_ah"])

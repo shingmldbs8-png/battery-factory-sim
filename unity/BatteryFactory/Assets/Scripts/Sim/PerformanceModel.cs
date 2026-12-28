@@ -51,7 +51,7 @@ namespace BatteryFactory.Sim
         static Metric Mt(double value, int nd, string unit, string conf, string[] src, string note = "") =>
             new Metric(SimMath.Round(value, nd), unit, conf, src, note);
 
-        public static PerfResult Evaluate(CellDesign design, CellState state, PerfTableInterpolator interp)
+        public static PerfResult Evaluate(CellDesign design, CellState state, PerfTableInterpolator interp, VoltageWindowIn voltageWindow = null)
         {
             var arr = interp.Evaluate(design, out bool clamped);
             var cRates = interp.Table.CRates;
@@ -84,6 +84,17 @@ namespace BatteryFactory.Sim
                 confNote = mat.PerfNote;
             }
 
+            bool window = VoltageWindow.Resolve(voltageWindow, design.CathodeMaterial, out double upperV, out double lowerV);
+            double skip = window ? VoltageWindow.UpperCut(upperV, design.NpRatio, design.CathodeMaterial) : 0.0;
+            string confHighRate = conf; // 1C·2C 결과의 신뢰도
+            if (window)
+            {
+                // 잘라 낸 곡선은 직접 계산과 비교하지 않았으므로 한 단계 낮춘다
+                conf = "medium";
+                confNote = "전압 범위를 좁혀 방전 곡선의 일부만 사용";
+                confHighRate = "trend";
+            }
+
             var perf = new Performance();
             var caps = new double[cRates.Length];
             var energies = new double[cRates.Length];
@@ -101,15 +112,37 @@ namespace BatteryFactory.Sim
                 if (cap > 0)
                     for (int i = 0; i < nPoints - 1; i++)
                         energy += (v[i] + v[i + 1]) * 0.5 * (x[i + 1] - x[i]); // np.trapezoid
+                string cConf = k == 0 ? conf : confHighRate;
+                if (window)
+                {
+                    double util = arr[k, 0];
+                    double start = util > 0 ? Math.Min(1.0, skip / util) : 1.0;
+                    double end = Math.Max(start, VoltageWindow.LowerCut(v, lowerV));
+                    if (k == 0)
+                        perf.VoltageWindow = new VoltageWindowOut
+                        {
+                            UpperV = upperV, LowerV = lowerV, StartAh = SimMath.Round(start * cap, 4), EndAh = SimMath.Round(end * cap, 4),
+                            FullCurve = new Curve
+                            {
+                                CRate = cRates[k], XLabel = "용량 (Ah)", YLabel = "전압 (V)",
+                                X = x.Select(a => SimMath.Round(a, 4)).ToList(), Y = v.Select(b => SimMath.Round(b, 4)).ToList(),
+                                Confidence = conf, Sources = sPerf.ToList(),
+                            },
+                        };
+                    v = VoltageWindow.CutCurve(v, start, end, out double meanV);
+                    cap *= end - start;
+                    for (int i = 0; i < nPoints; i++) x[i] = i == nPoints - 1 ? cap : cap / (nPoints - 1) * i;
+                    energy = meanV * cap;
+                }
                 caps[k] = cap;
                 energies[k] = energy;
                 perf.Curves.Add(new Curve
                 {
                     CRate = cRates[k], XLabel = "용량 (Ah)", YLabel = "전압 (V)",
                     X = x.Select(a => SimMath.Round(a, 4)).ToList(), Y = v.Select(b => SimMath.Round(b, 4)).ToList(),
-                    Confidence = conf, Sources = sPerf.ToList(),
+                    Confidence = cConf, Sources = sPerf.ToList(),
                 });
-                perf.RateTable.Add(new RateRow { CRate = cRates[k], CapacityAh = Mt(cap, 4, "Ah", conf, sPerf, confNote) });
+                perf.RateTable.Add(new RateRow { CRate = cRates[k], CapacityAh = Mt(cap, 4, "Ah", cConf, sPerf, confNote) });
             }
 
             double cap02 = caps[0], energy02 = energies[0];
@@ -135,7 +168,7 @@ namespace BatteryFactory.Sim
             perf.WhPerKg = Mt(energy02 / (design.CellMassG / 1000.0), 2, "Wh/kg", "medium", sPerfDesign, "셀 무게는 부품 구성표로 추정");
             perf.WhPerL = Mt(energy02 / (design.CellVolumeCm3 / 1000.0), 2, "Wh/L", "medium", sPerfDesign, state.IsCylinder ? "원통 외형 부피 기준" : "실링부 포함 외형 부피 기준");
             perf.IcePct = Mt(ice * 100.0, 2, "%", "trend", SSei);
-            perf.Retention2CPct = Mt(retention, 3, "%", conf, sPerf, "2C 용량 / 0.2C 용량");
+            perf.Retention2CPct = Mt(retention, 3, "%", confHighRate, sPerf, "2C 용량 / 0.2C 용량");
             perf.DcirMohm = Mt(dcir, 4, "mΩ", weld == 1.0 && foil == 0.0 ? "medium" : "trend", sPerf,
                 "0.2C·1C 초기 전압 차로 추정" + (weld == 1.0 ? "" : ", 탭 용접 경향식 반영")
                 + (foil == 0.0 ? "" : ", 호일 저항 더함. 방전 곡선에는 넣지 않음"));

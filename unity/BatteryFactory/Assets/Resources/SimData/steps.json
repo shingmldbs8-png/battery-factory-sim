@@ -321,6 +321,25 @@
       "overhang_mm": 0.5,
       "al_resistivity": 2.708999295660183e-08,
       "cu_resistivity": 1.712006300183185e-08
+    },
+    "spec": {
+      "voltage": {
+        "nmc811": {
+          "upper_min": 3.9,
+          "upper_max": 4.2,
+          "lower_min": 2.5,
+          "lower_max": 3.2
+        },
+        "lfp": {
+          "upper_min": 3.4,
+          "upper_max": 3.6,
+          "lower_min": 2.5,
+          "lower_max": 3.0
+        }
+      },
+      "layers_min": 10,
+      "layers_max": 30,
+      "layers_default": 20
     }
   },
   "chains": {

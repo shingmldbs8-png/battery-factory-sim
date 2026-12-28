@@ -352,5 +352,63 @@ namespace BatteryFactory.Sim.Tests
             foreach (var p in data.Presets)
                 Assert.Greater(engine.Simulate(p.Request).Performance.CapacityAh.Value, 0, p.Id);
         }
+
+        // ── 21_cell_spec: 셀 스펙 → 설계 ──
+
+        /// <summary>IT-162: 스펙 사례가 Python과 1% 이내로 같다 (용량·에너지·두께·층 수·범위·구성).</summary>
+        [Test]
+        public void SpecCases_MatchPython()
+        {
+            var golden = Golden();
+            double tol = golden["tolerance_rel"].Value<double>();
+            var cases = (JArray)golden["spec_cases"];
+            Assert.GreaterOrEqual(cases.Count, 20);
+            foreach (var c in cases)
+            {
+                var o = engine.Solver.Solve(c["spec"].ToObject<CellSpec>());
+                var got = new Dictionary<string, double>(o.Result.Flat)
+                {
+                    ["solver.style"] = o.Style, ["solver.layers"] = o.Layers,
+                    ["range.wh_l_min"] = o.Ranges.WhL[0], ["range.wh_l_max"] = o.Ranges.WhL[1],
+                    ["range.wh_min"] = o.Ranges.Wh[0], ["range.wh_max"] = o.Ranges.Wh[1],
+                };
+                foreach (var kv in CellParts.Mass(o.Result.State)) got["mass." + kv.Key] = kv.Value;
+                foreach (var kv in CellParts.Volume(o.Result.State)) got["volume." + kv.Key] = kv.Value;
+                CollectionAssert.AreEqual(c["limits"].ToObject<List<string>>(), o.Limits, (string)c["name"]);
+                foreach (var p in ((JObject)c["expected"]).Properties())
+                {
+                    double want = p.Value.Value<double>();
+                    Assert.AreEqual(want, got[p.Name], Math.Max(Math.Abs(want) * tol, 0.01 * tol), $"{c["name"]} {p.Name}");
+                }
+            }
+        }
+
+        /// <summary>UT-160: 전압 범위를 좁히면 용량과 에너지가 늘지 않고, 기본 범위면 지금 결과와 같다.</summary>
+        [Test]
+        public void VoltageWindow_NeverGains([Values("nmc811", "lfp")] string cathode)
+        {
+            var lim = Consts.Spec.Voltage[cathode];
+            Performance P(double up, double lo) => engine.RunFull(new SimulateRequest
+            {
+                CathodeMaterial = cathode, VoltageWindow = new VoltageWindowIn { UpperV = up, LowerV = lo },
+            }).Perf.Performance;
+            var plain = engine.RunFull(new SimulateRequest { CathodeMaterial = cathode }).Perf.Performance;
+            var full = P(lim.UpperMax, lim.LowerMin);
+            Assert.AreEqual(plain.EnergyWh.Value, full.EnergyWh.Value);
+            Assert.IsNull(full.VoltageWindow);
+            double lastUp = full.EnergyWh.Value, lastLo = lastUp;
+            for (int i = 1; i <= 12; i++)
+            {
+                double u = P(lim.UpperMax + (lim.UpperMin - lim.UpperMax) * i / 12, lim.LowerMin).EnergyWh.Value;
+                double l = P(lim.UpperMax, lim.LowerMin + (lim.LowerMax - lim.LowerMin) * i / 12).EnergyWh.Value;
+                Assert.LessOrEqual(u, lastUp + 2e-3);
+                Assert.LessOrEqual(l, lastLo + 2e-3);
+                lastUp = u;
+                lastLo = l;
+            }
+            Assert.Less(lastUp, full.EnergyWh.Value);
+            Assert.Less(lastLo, full.EnergyWh.Value);
+            Assert.Throws<SimError>(() => P(lim.UpperMax + 0.1, lim.LowerMin));
+        }
     }
 }

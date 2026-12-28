@@ -12,12 +12,15 @@ namespace BatteryFactory.Sim
         [JsonProperty("cathode_material")] public string CathodeMaterial = Consts.DefaultCathode;
         [JsonProperty("conditions")] public Dictionary<string, Dictionary<string, object>> Conditions =
             new Dictionary<string, Dictionary<string, object>>();
+        /// <summary>쓰는 전압 범위. 없으면 계산표 전체 (예전 저장 데이터와 호환).</summary>
+        [JsonProperty("voltage_window", NullValueHandling = NullValueHandling.Ignore)] public VoltageWindowIn VoltageWindow;
 
         SimulateRequest Copy()
         {
             var copy = new SimulateRequest
             {
                 CellType = CellType, Level = Level, StackingMethod = StackingMethod, CathodeMaterial = CathodeMaterial,
+                VoltageWindow = VoltageWindow,
             };
             foreach (var kv in Conditions)
                 copy.Conditions[kv.Key] = kv.Value == null ? new Dictionary<string, object>() : new Dictionary<string, object>(kv.Value);
@@ -32,6 +35,7 @@ namespace BatteryFactory.Sim
             var copy = Copy();
             copy.CathodeMaterial = cathode;
             if (cathode == old) return copy;
+            copy.VoltageWindow = null; // 전압 범위는 재료마다 다르다
             foreach (var mat in new[] { Consts.Cathode(old), Consts.Cathode(cathode) })
             foreach (var kv in mat.InputOverrides)
             {
@@ -51,6 +55,54 @@ namespace BatteryFactory.Sim
             d[input] = value;
             return copy;
         }
+    }
+
+    public sealed class VoltageWindowIn
+    {
+        [JsonProperty("upper_v")] public double? UpperV;
+        [JsonProperty("lower_v")] public double? LowerV;
+    }
+
+    /// <summary>셀 스펙: 사용자가 정하는 값의 전부 (docs/api.md CellSpec). 빈 값은 그 재료의 기본값.</summary>
+    public sealed class CellSpec
+    {
+        [JsonProperty("cell_type")] public string CellType = "pouch";
+        [JsonProperty("level")] public string Level = Levels.Beginner;
+        [JsonProperty("stacking_method")] public string StackingMethod;
+        [JsonProperty("cathode_material")] public string CathodeMaterial = Consts.DefaultCathode;
+        [JsonProperty("can_size")] public string CanSize;
+        [JsonProperty("upper_v")] public double? UpperV;
+        [JsonProperty("lower_v")] public double? LowerV;
+        [JsonProperty("target_wh_l")] public double? TargetWhL;
+        [JsonProperty("target_wh")] public double? TargetWh;
+
+        public CellSpec Copy() => (CellSpec)MemberwiseClone();
+    }
+
+    /// <summary>지금 전압에서 닿을 수 있는 최소·최대.</summary>
+    public sealed class DesignRanges
+    {
+        [JsonProperty("wh_l")] public double[] WhL;
+        [JsonProperty("wh")] public double[] Wh;
+    }
+
+    public sealed class Breakdown
+    {
+        [JsonProperty("mass_g")] public Dictionary<string, double> MassG;
+        [JsonProperty("volume_cm3")] public Dictionary<string, double> VolumeCm3;
+    }
+
+    public sealed class DesignResponse
+    {
+        [JsonProperty("spec")] public CellSpec Spec;
+        [JsonProperty("request")] public SimulateRequest Request;
+        [JsonProperty("style")] public double Style;
+        [JsonProperty("layers")] public int? Layers;
+        [JsonProperty("ranges")] public DesignRanges Ranges;
+        /// <summary>목표에 닿지 못한 까닭: density_min · density_max · energy_min · energy_max.</summary>
+        [JsonProperty("limits")] public List<string> Limits = new List<string>();
+        [JsonProperty("breakdown")] public Breakdown Breakdown;
+        [JsonProperty("response")] public SimulateResponse Response;
     }
 
     public sealed class HealthResponse
@@ -110,6 +162,16 @@ namespace BatteryFactory.Sim
         [JsonProperty("capacity_ah")] public Metric CapacityAh;
     }
 
+    /// <summary>전압 범위를 좁혔을 때: 자르기 전 0.2C 곡선과 쓰는 구간의 자리.</summary>
+    public sealed class VoltageWindowOut
+    {
+        [JsonProperty("upper_v")] public double UpperV;
+        [JsonProperty("lower_v")] public double LowerV;
+        [JsonProperty("start_ah")] public double StartAh;
+        [JsonProperty("end_ah")] public double EndAh;
+        [JsonProperty("full_curve")] public Curve FullCurve;
+    }
+
     public sealed class Performance
     {
         [JsonProperty("capacity_ah")] public Metric CapacityAh;
@@ -124,6 +186,7 @@ namespace BatteryFactory.Sim
         [JsonProperty("rate_table")] public List<RateRow> RateTable = new List<RateRow>();
         [JsonProperty("curves")] public List<Curve> Curves = new List<Curve>();
         [JsonProperty("cycle_trend")] public Curve CycleTrend;
+        [JsonProperty("voltage_window")] public VoltageWindowOut VoltageWindow;
 
         /// <summary>perf.* 지표 키 순서 (Python PERF_KEYS).</summary>
         public static readonly string[] Keys =

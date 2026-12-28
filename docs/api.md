@@ -1,6 +1,6 @@
 # API 스키마 (Unity ↔ 시뮬레이션 엔진)
 
-> 상태: 승인·구현됨 · 버전 `0.3` · 개발 서버 주소 `http://localhost:8000`
+> 상태: 승인·구현됨 · 버전 `0.4` · 개발 서버 주소 `http://localhost:8000`
 > 이 문서는 두 곳에서 같은 계약으로 쓴다.
 > 1. **Unity 내부 계약**: `ISimBackend`의 메서드 입출력 (게임 실행 시 `LocalSimBackend`가 오프라인으로 처리)
 > 2. **Python 개발 서버 HTTP API**: 같은 JSON을 HTTP로 주고받음 (에디터에서 결과 대조용 `HttpSimBackend`)
@@ -13,6 +13,7 @@
 | `GetSteps(level, cellType, cathodeMaterial)` | `GET /steps?level=&cell_type=&cathode_material=` |
 | `GetPresets(cellType)` | `GET /presets?cell_type=` |
 | `Simulate(req)` | `POST /simulate` |
+| `Design(spec)` | `POST /design` |
 | `Preview(req)` | `POST /preview` |
 | `Compare(a, b)` | `POST /compare` |
 | `GetContent(process, level)` | `GET /content/{process}?level=` |
@@ -98,12 +99,26 @@
   - 출력: `winding*.cathode_length_mm`·`anode_length_mm`·`cathode_height_mm`·`n_turns`·`roll_diameter_mm`·`overhang_margin_mm`·`foil_resistance_mohm`, `can_assembly.cell_diameter_mm`·`cell_height_mm`·`cell_volume_cm3`·`bead_hold_idx`·`seal_strength_idx`, `aging_degassing.can_gas_idx`(파우치의 `residual_gas_idx` 자리)
   - 새 리스크: `electrode_break`(전극 끊어짐), `can_crack`(캔 균열)
 
+- `voltage_window`(선택, 0.4): `{ "upper_v": 4.1, "lower_v": 2.8 }`. 방전 곡선 가운데 쓰는 구간만 남긴다. 없거나 기본 범위면 0.3과 결과가 같다. 범위는 `steps.json`의 `constants.spec.voltage` (NMC811 상한 3.9~4.2 V · 하한 2.5~3.2 V, LFP 3.4~3.6 V · 2.5~3.0 V). 좁히면 용량·에너지는 `medium`, 1C·2C 값은 `trend`
+
+## 셀 스펙 `CellSpec` (0.4)
+
+게임 화면이 보내는 값의 전부. 장비 조건은 사용자가 정하지 않고 엔진이 채운다 (`docs/design/21_cell_spec.md`).
+
+```json
+{ "cell_type": "pouch", "level": "beginner", "stacking_method": "lami_stack", "cathode_material": "nmc811",
+  "can_size": null, "upper_v": 4.1, "lower_v": 2.5, "target_wh_l": 551, "target_wh": 111 }
+```
+
+- `target_wh_l`(목표 에너지밀도), `target_wh`(목표 셀 에너지, 파우치만)가 없으면 균형형 · 20층
+- `can_size`는 원통형만. 원통형의 셀 에너지는 규격과 에너지밀도로 정해진다
+
 ## 엔드포인트
 
 ### `GET /health`
 
 ```json
-{ "status": "ok", "api_version": "0.3", "engine": "python", "pybamm_version": "26.12.0.0",
+{ "status": "ok", "api_version": "0.4", "engine": "python", "pybamm_version": "26.12.0.0",
   "table_version": "perf_table_v1", "table_validated": true }
 ```
 
@@ -170,6 +185,24 @@
 ```
 
 `{ "Metric": "..." }`는 위 Metric 객체 자리 표시.
+
+`performance.voltage_window`: 전압 범위를 좁혔을 때만 있다. `{ "upper_v", "lower_v", "start_ah", "end_ah", "full_curve" }` — 자르기 전 0.2C 곡선과 쓰는 구간의 자리.
+
+### `POST /design`
+
+요청: `CellSpec` · 응답 `DesignResponse`:
+
+```json
+{ "spec": { "...": "빈 값을 채운 CellSpec" }, "request": { "...": "SimulateRequest" },
+  "style": 0.82, "layers": 18, "ranges": { "wh_l": [442, 561], "wh": [62, 185] },
+  "limits": [], "breakdown": { "mass_g": { "cathode_coat": 210.0 }, "volume_cm3": { "cathode_coat": 70.0 } },
+  "response": { "...": "SimulateResponse" } }
+```
+
+- `style`: −1 고출력형 세트 · 0 기본값 · 1 고에너지형 세트. 이 사이에서만 찾는다
+- `ranges`: 지금 전압에서 닿을 수 있는 최소·최대
+- `breakdown`: 무게(`cathode_coat` · `anode_coat` · `foils` · `separator` · `electrolyte` · `case`)와 부피(전해액 제외, `case`는 외장과 빈 공간). 합은 셀 무게·외형 부피와 같다
+- `limits`: 목표에 닿지 못한 까닭. `density_min` · `density_max` · `energy_min` · `energy_max`
 
 ### `POST /preview`
 

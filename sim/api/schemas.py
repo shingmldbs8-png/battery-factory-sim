@@ -16,6 +16,25 @@ class SimulateRequest(BaseModel):
     stacking_method: str | None = None  # 없으면 형식의 첫 방식 (pouch lami_stack, cylindrical winding)
     cathode_material: str = "nmc811"
     conditions: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    voltage_window: Optional["VoltageWindowIn"] = None  # 없으면 계산표 전체 범위
+
+
+class VoltageWindowIn(BaseModel):
+    upper_v: Optional[float] = None
+    lower_v: Optional[float] = None
+
+
+class CellSpec(BaseModel):
+    """셀 스펙: 사용자가 정하는 값의 전부. 빈 값은 그 재료의 기본값."""
+    cell_type: str = "pouch"
+    level: Level = "beginner"
+    stacking_method: str | None = None
+    cathode_material: str = "nmc811"
+    can_size: str | None = None
+    upper_v: Optional[float] = None
+    lower_v: Optional[float] = None
+    target_wh_l: Optional[float] = None
+    target_wh: Optional[float] = None
 
 
 class MetricModel(BaseModel):
@@ -71,6 +90,15 @@ class PerformanceOut(BaseModel):
     rate_table: list[RateRow]
     curves: list[CurveModel]
     cycle_trend: CurveModel
+    voltage_window: Optional["VoltageWindowOut"] = None
+
+
+class VoltageWindowOut(BaseModel):
+    upper_v: float
+    lower_v: float
+    start_ah: float
+    end_ah: float
+    full_curve: CurveModel
 
 
 class SimulateResponse(BaseModel):
@@ -83,6 +111,27 @@ class SimulateResponse(BaseModel):
     performance: PerformanceOut
     risks: list[RiskModel]
     warnings: list[str]
+
+
+class DesignRanges(BaseModel):
+    wh_l: list[float]
+    wh: list[float]
+
+
+class Breakdown(BaseModel):
+    mass_g: dict[str, float]
+    volume_cm3: dict[str, float]
+
+
+class DesignResponse(BaseModel):
+    spec: CellSpec
+    request: SimulateRequest
+    style: float
+    layers: Optional[int]
+    ranges: DesignRanges
+    limits: list[Literal["density_min", "density_max", "energy_min", "energy_max"]]
+    breakdown: Breakdown
+    response: SimulateResponse
 
 
 class Change(BaseModel):

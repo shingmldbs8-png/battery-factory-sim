@@ -111,40 +111,61 @@ class ProcessChain:
         )
 
 
-def cell_mass_g(state: CellState) -> float:
-    """셀 무게 [g] = 코팅 + 집전체 + 분리막 + 전해액 + 탭 + 파우치."""
+def mass_breakdown(state: CellState) -> dict[str, float]:
+    """셀 무게 구성 [g]. 합이 셀 무게다. case = 외장(파우치·탭, 원통형은 캔·캡·집전판)."""
     c, a, s = state.electrodes["cathode"], state.electrodes["anode"], state.assembly
+    um = 1e-4  # cm
+    area_c = s["sheet_width_mm"] * s["sheet_height_mm"] / 100.0  # cm2
+    area_a = s["anode_width_mm"] * s["anode_height_mm"] / 100.0
+    if state.cell_type == "cylindrical":  # 전극은 양면 띠 한 장씩
+        can = CAN_SIZES[s["can_size"]]
+        n_c = n_a = 1
+        area_s, n_s = s["anode_width_mm"] * s["separator_height_mm"] / 100.0, 2
+        ro = can["diameter_mm"] / 2.0
+        ri = ro - can["wall_mm"]
+        shell = math.pi * (ro ** 2 - ri ** 2) * can["height_mm"] + math.pi * ro ** 2 * can["base_mm"]  # mm3
+        discs = math.pi * (s["roll_diameter_mm"] / 2.0) ** 2 * can["disc_mm"] * (CELL["al_density"] + CELL["cu_density"]) / 1000.0
+        case = shell * CYLINDER["can_density"] / 1000.0 + can["cap_g"] + discs
+    else:
+        n_c, n_a = s["n_layers"], s["n_layers"] + 1
+        area_s, n_s = area_a, 2 * n_c + 2
+        pouch_area = s["cell_width_mm"] * s["cell_length_mm"] / 100.0
+        case = CELL["tab_mass_g_per_cm2_sheet"] * area_c + 2 * pouch_area * CELL["pouch_foil_mm"] / 10.0 * CELL["pouch_density"]
+    return {
+        "cathode_coat": c["loading_mg_cm2"] * area_c * 2 * n_c / 1000.0,
+        "anode_coat": a["loading_mg_cm2"] * area_a * 2 * n_a / 1000.0,
+        "foils": (CELL["al_foil_um"] * um * CELL["al_density"] * area_c * n_c
+                  + CELL["cu_foil_um"] * um * CELL["cu_density"] * area_a * n_a),
+        "separator": CELL["separator_um"] * um * (1 - CELL["separator_porosity"]) * CELL["separator_density"] * area_s * n_s,
+        "electrolyte": state.activation["electrolyte_g"],
+        "case": case,
+    }
+
+
+def volume_breakdown(state: CellState) -> dict[str, float]:
+    """셀 외형 부피 구성 [cm3]. case = 외장과 빈 공간(나머지). 전해액은 전극과 분리막의 구멍 안에 있어 따로 세지 않는다."""
+    c, a, s = state.electrodes["cathode"], state.electrodes["anode"], state.assembly
+    um = 1e-4
+    area_c = s["sheet_width_mm"] * s["sheet_height_mm"] / 100.0
+    area_a = s["anode_width_mm"] * s["anode_height_mm"] / 100.0
     if state.cell_type == "cylindrical":
-        return cylinder_mass_g(state)
-    n = s["n_layers"]
-    area_c = s["sheet_width_mm"] * s["sheet_height_mm"] / 100.0  # cm2
-    area_a = s["anode_width_mm"] * s["anode_height_mm"] / 100.0
-    um = 1e-4  # cm
-    coat = (c["loading_mg_cm2"] * area_c * 2 * n + a["loading_mg_cm2"] * area_a * 2 * (n + 1)) / 1000.0
-    foils = (CELL["al_foil_um"] * um * CELL["al_density"] * area_c * n
-             + CELL["cu_foil_um"] * um * CELL["cu_density"] * area_a * (n + 1))
-    sep = CELL["separator_um"] * um * (1 - CELL["separator_porosity"]) * CELL["separator_density"] * area_a * (2 * n + 2)
-    tabs = CELL["tab_mass_g_per_cm2_sheet"] * area_c
-    pouch_area = s["cell_width_mm"] * s["cell_length_mm"] / 100.0
-    pouch = 2 * pouch_area * CELL["pouch_foil_mm"] / 10.0 * CELL["pouch_density"]
-    return coat + foils + sep + state.activation["electrolyte_g"] + tabs + pouch
+        n_c = n_a = 1
+        area_s, n_s = s["anode_width_mm"] * s["separator_height_mm"] / 100.0, 2
+    else:
+        n_c, n_a = s["n_layers"], s["n_layers"] + 1
+        area_s, n_s = area_a, 2 * n_c + 2
+    out = {
+        "cathode_coat": c["thickness_um"] * um * area_c * 2 * n_c,
+        "anode_coat": a["thickness_um"] * um * area_a * 2 * n_a,
+        "foils": CELL["al_foil_um"] * um * area_c * n_c + CELL["cu_foil_um"] * um * area_a * n_a,
+        "separator": CELL["separator_um"] * um * area_s * n_s,
+    }
+    out["case"] = s["cell_volume_cm3"] - sum(out.values())
+    return out
 
 
-def cylinder_mass_g(state: CellState) -> float:
-    """원통형 셀 무게 [g] = 코팅 + 집전체 + 분리막 + 전해액 + 캔 + 캡 + 집전판(탭리스). 전극은 양면 띠 한 장씩."""
-    c, a, s = state.electrodes["cathode"], state.electrodes["anode"], state.assembly
-    can = CAN_SIZES[s["can_size"]]
-    area_c = s["sheet_width_mm"] * s["sheet_height_mm"] / 100.0  # cm2
-    area_a = s["anode_width_mm"] * s["anode_height_mm"] / 100.0
-    area_s = s["anode_width_mm"] * s["separator_height_mm"] / 100.0
-    um = 1e-4  # cm
-    coat = 2 * (c["loading_mg_cm2"] * area_c + a["loading_mg_cm2"] * area_a) / 1000.0
-    foils = (CELL["al_foil_um"] * um * CELL["al_density"] * area_c + CELL["cu_foil_um"] * um * CELL["cu_density"] * area_a)
-    sep = 2 * CELL["separator_um"] * um * (1 - CELL["separator_porosity"]) * CELL["separator_density"] * area_s
-    r = can["diameter_mm"] / 2.0
-    shell = math.pi * (r ** 2 - (r - can["wall_mm"]) ** 2) * can["height_mm"] + math.pi * r ** 2 * can["base_mm"]  # mm3
-    discs = math.pi * (s["roll_diameter_mm"] / 2.0) ** 2 * can["disc_mm"] * (CELL["al_density"] + CELL["cu_density"]) / 1000.0
-    return coat + foils + sep + state.activation["electrolyte_g"] + shell * CYLINDER["can_density"] / 1000.0 + can["cap_g"] + discs
+def cell_mass_g(state: CellState) -> float:
+    return sum(mass_breakdown(state).values())
 
 
 def flatten_state(state: CellState) -> dict[str, float]:

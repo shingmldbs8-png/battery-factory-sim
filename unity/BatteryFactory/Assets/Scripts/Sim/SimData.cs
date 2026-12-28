@@ -73,6 +73,23 @@ namespace BatteryFactory.Sim
         public double RollDiameterMm => DiameterMm - 2 * WallMm - 2 * GapMm;
     }
 
+    /// <summary>셀 스펙 조절 범위 (steps.json constants.spec, 21_cell_spec).</summary>
+    public sealed class SpecConst
+    {
+        public sealed class VoltageLimit
+        {
+            [JsonProperty("upper_min")] public double UpperMin;
+            [JsonProperty("upper_max")] public double UpperMax;
+            [JsonProperty("lower_min")] public double LowerMin;
+            [JsonProperty("lower_max")] public double LowerMax;
+        }
+
+        [JsonProperty("voltage")] public Dictionary<string, VoltageLimit> Voltage;
+        [JsonProperty("layers_min")] public int LayersMin;
+        [JsonProperty("layers_max")] public int LayersMax;
+        [JsonProperty("layers_default")] public int LayersDefault;
+    }
+
     /// <summary>재료·셀 상수 (steps.json constants). 엔진 전체가 같은 값을 쓴다.</summary>
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class Consts
@@ -84,6 +101,7 @@ namespace BatteryFactory.Sim
         public static Dictionary<string, double[]> SheetSizes;
         public static Dictionary<string, CanConst> CanSizes;
         public static Dictionary<string, double> Cylinder;
+        public static SpecConst Spec;
         public static bool Loaded => Chen != null;
         public const string DefaultCathode = "nmc811";
         public static Dictionary<string, CathodeConst> Cathodes;
@@ -108,6 +126,7 @@ namespace BatteryFactory.Sim
             Cell = constants["cell"].ToObject<Dictionary<string, double>>();
             Cathodes = constants["cathodes"].ToObject<Dictionary<string, CathodeConst>>();
             CanSizes = constants["can_sizes"].ToObject<Dictionary<string, CanConst>>();
+            Spec = constants["spec"].ToObject<SpecConst>();
             Cylinder = constants["cylinder"].ToObject<Dictionary<string, double>>();
             SheetSizes = constants["sheet_sizes"].ToObject<Dictionary<string, double[]>>();
         }
