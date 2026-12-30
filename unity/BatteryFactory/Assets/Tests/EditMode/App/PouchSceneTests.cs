@@ -162,7 +162,7 @@ namespace BatteryFactory.App.Tests
                 foreach (float t in Samples)
                 {
                     Show(w,id,tag,t,new VisualParams { Laser=t>=.4f });
-                    Assert.AreEqual(18,view.Cam.farClipPlane,.001f);
+                    Assert.AreEqual(30,view.Cam.farClipPlane,.001f);
                     int frames=0, rods=0;
                     foreach (var f in Active)
                     {
@@ -250,7 +250,7 @@ namespace BatteryFactory.App.Tests
                     var center = (a+b+c)/3;
                     if (Vector3.Dot(Vector3.Cross(b-a,c-a),eye-center)<=0) continue;
                     var uv = view.Cam.WorldToViewportPoint(center);
-                    if (uv.z<.1f || uv.z>18 || uv.x<.015f || uv.x>.985f || uv.y<.015f || uv.y>.985f) continue;
+                    if (uv.z<.1f || uv.z>30 || uv.x<.015f || uv.x>.985f || uv.y<.015f || uv.y>.985f) continue;
                     if (!all.Any(o=>o!=f && Blocks(o,eye,center))) return;
                 }
             }
@@ -318,7 +318,7 @@ namespace BatteryFactory.App.Tests
                     var center=(a+b+c)/3;
                     if (Vector3.Dot(Vector3.Cross(b-a,c-a),eye-center)<=0) continue;
                     var uv=view.Cam.WorldToViewportPoint(center);
-                    if(uv.z<.1f || uv.z>18 || uv.x<.015f || uv.x>.985f || uv.y<.015f || uv.y>.985f) continue;
+                    if(uv.z<.1f || uv.z>30 || uv.x<.015f || uv.x>.985f || uv.y<.015f || uv.y>.985f) continue;
                     if(!all.Any(o=>o!=f && Blocks(o,eye,center))) return;
                 }
             }
@@ -344,6 +344,7 @@ namespace BatteryFactory.App.Tests
                 return;
             }
             if (tag=="wet") { See("wetTile"); return; }
+            if (tag=="shut" || tag=="pump" || tag=="open") See("주머니 위");
             if (tag=="charge" || id=="cycling")
             {
                 CellVisible(Active.Where(f=>f.transform.parent.name=="확대" && f.transform.localScale.x<.09f &&
@@ -396,6 +397,10 @@ namespace BatteryFactory.App.Tests
             Assert.AreEqual(start,Part("sheetFace").transform.localScale.x,.0001f);
             Assert.IsTrue(Active.Any(f=>f.name=="piston"));
             Show(w,"notching","notch",.145f,v);
+            Assert.AreEqual(start,Part("sheetFace").transform.localScale.x,.0001f);   // 탭을 딸 때는 아직 이어져 있다
+            Show(w,"notching","cut",MachineCycle.Of("notching").Tools[0].Touch-.02f,v);
+            Assert.AreEqual(start,Part("sheetFace").transform.localScale.x,.0001f);
+            Show(w,"notching","cut",MachineCycle.Of("notching").Tools[0].Hold,v);
             Assert.Less(Part("sheetFace").transform.localScale.x,start);
             v.Laser = true;
             Show(w,"notching","notch",.125f,v);
@@ -708,7 +713,7 @@ namespace BatteryFactory.App.Tests
                     Show(w,id,stage.Tag,.6f,null,0,pose.Tag);
                     var cam=view.Cam;
                     var back=RootNamed("cellBase").Find("cyf_pzbase");
-                    Assert.Less(cam.WorldToViewportPoint(back.TransformPoint(new Vector3(0,0,3.31f))).z,18,id);
+                    Assert.Less(cam.WorldToViewportPoint(back.TransformPoint(new Vector3(0,0,3.31f))).z,30,id);
                     if (stage.Tag=="insert" || stage.Tag=="load" || stage.Tag=="vacuum" ||
                         stage.Tag=="evacuate" || stage.Tag=="degas" || stage.Tag=="trim")
                     {

@@ -252,7 +252,7 @@ namespace BatteryFactory.App
         // 실링: 파우치 두 장이 실링 바에 눌려 붙음. 온도가 낮으면 틈(누액 위험)
         void DrawSeal(Painter2D p, Rect r)
         {
-            float close = StageTag == "seal" || StageTag == "reseal" || StageTag == "close" ? T : StageTag == "trim" || StageTag == "edge" ? 1f : StageTag == "form" ? 0f : 0.3f;
+            float close = StageTag == "seal" || StageTag == "reseal" || StageTag == "close" ? T : StageTag == "trim" || StageTag == "edge" || StageTag == "exit" || StageTag == "open" ? 1f : StageTag == "form" ? 0f : 0.3f;
             float mid = r.center.y;
             float gap = Mathf.Lerp(30f, 2f, close);
             Fill(p, new Rect(r.x + 20, mid - gap - 6, r.width - 40, 6), new Color(0.75f, 0.72f, 0.62f));
@@ -340,8 +340,8 @@ namespace BatteryFactory.App
             var cell = new Rect(r.x + 10, r.y + 10, r.width * 0.65f, r.height - 20);
             Fill(p, cell, new Color(0.75f, 0.72f, 0.62f));
             Fill(p, pocket, new Color(0.65f, 0.62f, 0.55f));
-            float collected = StageTag == "hot" ? 0.3f + 0.7f * T : 1f;
-            float vented = StageTag == "degas" ? T : StageTag == "age" || StageTag == "hot" ? 0f : 1f;
+            float collected = StageTag == "shelve" ? 0.3f : StageTag == "hot" ? 0.3f + 0.7f * T : 1f;
+            float vented = StageTag == "degas" ? T : StageTag == "reseal" || StageTag == "open" ? 1f : 0f;
             int bubbles = Params.ShowDefect ? 14 : 8;
             for (int i = 0; i < bubbles; i++)
             {

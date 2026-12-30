@@ -17,7 +17,8 @@ namespace BatteryFactory.App.Tests
         {
             ("wetting","wet"),("formation","load"),("formation","charge"),
             ("hot_aging","hot"),("rt_aging","age"),("cycling","discharge"),
-            ("cycling","recharge"),("grading","grade"),("inspection","check")
+            ("cycling","recharge"),("grading","grade"),("inspection","check"),
+            ("wetting","shelve"),("hot_aging","shelve"),("rt_aging","move"),("rt_aging","leave")
         };
         WorkpieceView view;
         bool previous;
@@ -140,7 +141,7 @@ namespace BatteryFactory.App.Tests
             {
                 var corner=bounds.center+Vector3.Scale(bounds.extents,new Vector3((i&1)*2-1,(i&2)-1,(i&4)/2-1));
                 var uv=view.Cam.WorldToViewportPoint(f.transform.TransformPoint(corner));
-                if (uv.x<0 || uv.x>1 || uv.y<0 || uv.y>1 || uv.z<.1f || uv.z>18)
+                if (uv.x<0 || uv.x>1 || uv.y<0 || uv.y>1 || uv.z<.1f || uv.z>30)
                     Assert.Fail(stage+"/"+f.name+" 잘림 "+uv);
             }
         }

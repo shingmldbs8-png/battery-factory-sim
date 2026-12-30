@@ -241,6 +241,7 @@ namespace BatteryFactory.App
         {
             ReleaseTarget();
             foreach (var m in new[] { upper, lower, bagUp, bagLow, fUp, fLow }) m?.Dispose();
+            store?.Dispose();
             DisposePress();
             DisposeCylinder();
             DisposeCylinderScenes();
@@ -375,6 +376,7 @@ namespace BatteryFactory.App
                 case "slit/rewind": return new Pose(.01f,1.23f,0,11,21,8.62f);
                 case "notching/feed": return new Pose(-1.92f,.04f,0,-12,32,4.70f+2.15f*sheet);
                 case "notching/notch": return new Pose(-.72f,.31f,.07f,-12,30,4.61f+2.13f*sheet);
+                case "notching/cut": return new Pose(-.7f,.52f,.07f,-20,27,6.3f+2.2f*sheet,1.3f);
                 case "notching/transfer": return new Pose(.36f,.34f,.07f,-10,34,6.2f+1.53f*sheet,1.4f);
                 case "vacuum_dry/dry": return new Pose(2.21f,.59f,.07f,-9,18,4.29f+1.53f*sheet);
                 case "lami/lami": return new Pose(0,.24f,-.15f,-58,16,3.62f+1.45f*sheet);
@@ -396,6 +398,7 @@ namespace BatteryFactory.App
                 case "filling/inject": return new Pose(.53f,.45f,-.04f,24,38,3.66f+1.19f*len);
                 case "vacuum_seal/evacuate":
                 case "vacuum_seal/close": return new Pose(.36f,.43f,0,22,42,3.37f+1.24f*len);
+                case "wetting/shelve": return new Pose(-.55f*w.CellW*CellScale,-.10f,-.42f*len,-24,27,5.9f+1.9f*len,1.3f);
                 case "wetting/wet": return new Pose(.24f,.16f,0,8,62,1.85f+1.69f*len);
                 case "formation/load":
                     float rise = Mathf.Clamp01((CellThick(w)-.22f)/.38f);
@@ -403,12 +406,19 @@ namespace BatteryFactory.App
                 case "formation/charge": return new Pose(.06f,.81f,0,-7,18,7.56f,1.45f);
                 case "cycling/discharge":
                 case "cycling/recharge": return new Pose(.06f,1.45f,0,-6,12,7.94f,1.45f);
-                case "hot_aging/hot": return new Pose(.22f,.42f,0,-26,35,3.04f+1.31f*len);
-                case "rt_aging/age": return new Pose(.16f,1.26f,-.03f,-14,21,5.73f+.81f*len);
+                case "hot_aging/shelve": return new Pose(-.45f*w.CellW*CellScale,.05f,-.42f*len,-24,22,6.0f+1.9f*len,1.3f);
+                case "hot_aging/hot": return new Pose(-.45f*w.CellW*CellScale,.38f,0,-20,13,5.3f+1.05f*len,1.3f);
+                case "rt_aging/move": return new Pose(.35f*w.CellW*CellScale,.25f,-.36f*len,-16,24,7.3f+1.9f*len,1.45f);
+                case "rt_aging/age": return new Pose(-.3f*w.CellW*CellScale,.95f,0,-14,12,7.2f+.81f*len,1.35f);
+                case "rt_aging/leave": return new Pose(-.3f*w.CellW*CellScale,.45f,-.36f*len,-18,21,6.9f+1.75f*len,1.35f);
+                case "degassing/shut":
+                case "degassing/open": return new Pose(.30f,1.02f,0,24,18,6.1f+1.0f*len);
+                case "degassing/pump": return new Pose(.30f,.72f,0,26,22,4.7f+1.1f*len);
                 case "degassing/degas":
                 case "degassing/reseal": return new Pose(.32f,.43f,0,30,31,3.14f+1.19f*len);
                 case "trimming/trim": return new Pose(.62f,.29f,0,26,34,3.31f+1.18f*len);
                 case "trimming/edge": return new Pose(0,.20f,0,3,28,2.22f+1.08f*len);
+                case "trimming/exit": return new Pose(-.55f*w.CellW*CellScale,.10f,0,8,34,3.6f+1.2f*len,1.3f);
                 case "grading/grade": return new Pose(.08f,.29f,0,-23,37,2.82f+1.35f*len);
                 case "inspection/check": return new Pose(.17f,.36f,-.07f,-16,41,3.24f+1.31f*len);
                 default: return new Pose(0.35f, 0.3f, 0, 20, 36, 4.6f + len);

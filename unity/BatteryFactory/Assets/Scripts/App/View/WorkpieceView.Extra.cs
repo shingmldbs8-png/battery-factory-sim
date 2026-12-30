@@ -252,11 +252,12 @@ namespace BatteryFactory.App
             }
 
             // 전압 그래프: 상온 에이징은 안정되는 모습(그림), 충방전은 계산한 0.2C 방전 곡선
-            if (tag == "age")
+            if (kind == "rt_aging")
             {
-                DrawCurve(true, new Vector3(B * 0.4f, 2.15f, L * 0.5f + 0.2f), 2.6f, 0.8f, s[Ce.Days],
+                float high = StorageTop(T) + 0.59f;
+                DrawCurve(true, new Vector3(B * 0.4f, high, L * 0.5f + 0.2f), 2.6f, 0.8f, s[Ce.Days],
                     u => 0.45f + 0.45f * Mathf.Exp(-4f * u) + 0.10f * Mathf.Exp(-3f * u) * Mathf.Sin(u * 30f), PassGreen);
-                Labels.Add(("전압이 안정되는 모습 (그림)", new Vector3(B * 0.4f, 2.65f, L * 0.5f + 0.2f)));
+                if (tag == "age") Labels.Add(("전압이 안정되는 모습 (그림)", new Vector3(B * 0.4f, high + 0.5f, L * 0.5f + 0.2f)));
             }
             else if (kind == "cycling")
             {

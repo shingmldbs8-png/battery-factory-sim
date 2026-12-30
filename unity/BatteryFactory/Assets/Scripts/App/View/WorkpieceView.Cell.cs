@@ -75,6 +75,8 @@ namespace BatteryFactory.App
             R.SetPropertyBlock(mpb);
         }
 
+        public Mesh Mesh => mesh;
+
         public bool On { set { if (T.gameObject.activeSelf != value) T.gameObject.SetActive(value); } }
 
         public void Dispose() => FactoryLine.Kill(mesh);
@@ -321,6 +323,26 @@ namespace BatteryFactory.App
             BuildCellRigs(g);
         }
 
+        /// <summary>선반이나 벨트로 옮긴 거리. 무대 원점이 설비 안의 제자리다 (화면용 값).</summary>
+        static Vector3 CellSlide(WorkpieceState s, string kind, float W, float L)
+        {
+            if (kind == "trimming") return Vector3.left * (OutfeedStep(W) * Ease(s[Ce.Exit]));
+            if (kind != "wetting" && kind != "hot_aging" && kind != "rt_aging") return Vector3.zero;
+            float into = 1f - Ease(s[Ce.Shelf]), side = 0f;
+            if (kind == "rt_aging")
+            {
+                // 따뜻한 방에서 앞으로 나와 옆으로 간 뒤 상온 선반으로 들어간다
+                float r = s[Ce.Room];
+                into = Mathf.Max(into, Ease(Phase(r, 0f, 0.34f)) - Ease(Phase(r, 0.66f, 1f)));
+                side = WarmStep(W) * (1f - Ease(Phase(r, 0.34f, 0.66f)));
+            }
+            return new Vector3(side, 0, -DockStep(L) * into);
+        }
+
+        static float DockStep(float length) => length + 0.95f;
+        static float WarmStep(float width) => 1.5f * width + 0.64f;
+        static float OutfeedStep(float width) => width + 0.35f;
+
         static float CellThick(WorkpieceSpec w) => Mathf.Clamp(w.CellT * CellScale * 2.2f, 0.07f, 0.62f);
 
         /// <summary>전극이 들어가는 컵 영역 안에서만 볼록한 높이.</summary>
@@ -356,7 +378,9 @@ namespace BatteryFactory.App
             // 실링한 뒤 공기가 남아 헐렁하다가 진공 실링에서 스택에 달라붙는다
             float puff = 1f + 0.55f * sealed_ * (1f - evac) * (1f - 0.35f * vac);
             microMix = micro ? 1f : 0f;
-            cellRoot.localPosition = new Vector3(micro ? -1.65f : 0f, half + 0.02f, 0);
+            // 트레이에 실려 선반을 드나드는 만큼, 그리고 벨트로 나가는 만큼 옮긴다
+            var slide = CellSlide(s, kind, W, L);
+            cellRoot.localPosition = new Vector3(micro ? -1.65f : 0f, half + 0.02f, 0) + slide;
             cellRoot.localScale = Vector3.one * (micro ? Mathf.Min(0.62f, 1.7f / L) : 1f);
 
             // 필름 두 장
@@ -376,7 +400,7 @@ namespace BatteryFactory.App
             upper.Paint(clear ? FilmGlass : Film, WithAlpha(silver, clear ? 0.30f : 1f), 11, gloss);
 
             // 가스 주머니 (오른쪽): 주액 통로이자 포메이션 가스가 모이는 곳. 마지막에 잘려 나간다
-            float open = 0.05f * cup * (1f - 0.8f * evac) + 0.10f * fill * (1f - wet) + 0.24f * gas - 0.04f * vac * (1f - fill);
+            float open = 0.05f * cup * (1f - 0.8f * evac) + 0.10f * fill * (1f - wet) + 0.24f * gas * (1f + 0.35f * s[Ce.Draw]) - 0.04f * vac * (1f - fill);
             open = Mathf.Max(0.004f, open);
             for (int i=0;i<2;i++)
             {
@@ -441,9 +465,9 @@ namespace BatteryFactory.App
             punch.Put(new Vector3(0, mid + 0.12f + 0.9f * (1f - down) - T * 0.5f * Ease(cup), zMid), If(tag == "form", new Vector3(w.SheetW * CellScale, 0.24f, w.SheetH * CellScale)));
             DrawFilling(s, w, kind, tag, t, W, L, B, T, zMid, mid);
             DrawFormation(s, kind, tag, W, L, T, mid, v);
-            DrawAging(s, w, tag, t, W, L, B, mid);
+            DrawAging(s, w, kind, tag, t, W, L, B, mid);
             DrawExtras(s, w, kind, tag, W, L, B, T, mid);
-            DrawCellRigs(s,w,kind,tag,t,v,W,L,T,mid,seal,hot);
+            DrawCellRigs(s,w,kind,tag,t,v,W,L,T,mid,seal,hot,slide);
 
             if (tag == "form" && cup > 0.6f) Labels.Add(("눌러 만든 컵", new Vector3(0, mid, zMid)));
             if (tag == "insert" && insert < 0.9f) Labels.Add(("전극 스택", new Vector3(0, mid + 1.5f * (1f - Ease(insert)) + T * 0.6f, 0)));
@@ -522,7 +546,7 @@ namespace BatteryFactory.App
             }
         }
 
-        void DrawAging(WorkpieceState s, WorkpieceSpec w, string tag, float t, float W, float L, float B, float mid)
+        void DrawAging(WorkpieceState s, WorkpieceSpec w, string kind, string tag, float t, float W, float L, float B, float mid)
         {
             float gas = s[Ce.Gas], re = s[Ce.Reseal], trim = s[Ce.Trim];
             bool age = tag == "age" || tag == "hot";
@@ -530,7 +554,7 @@ namespace BatteryFactory.App
             var hole = new Vector3(W * 0.5f + B * 0.55f, mid, 0);
             float dph = MachineCycle.StagePhase("degassing", "degas", t);
             float n = degas ? MachineCycle.Tool01("degassing", dph) : 0f;
-            needle.Put(hole + Vector3.up * (0.45f + 0.8f * (1f - Ease(n))), If(degas || tag=="reseal", new Vector3(0.07f, 0.45f, 0.07f)));
+            needle.Put(hole + Vector3.up * (0.45f + 0.8f * (1f - Ease(n))), If(kind == "degassing", new Vector3(0.07f, 0.45f, 0.07f)));
             for (int i = 0; i < gasBalls.Length; i++)
             {
                 float q = Mathf.Repeat(Hash(i) + Clock * 0.6f, 1f);

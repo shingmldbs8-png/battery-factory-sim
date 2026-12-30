@@ -287,30 +287,20 @@ namespace BatteryFactory.App
             b.Close();
         }
 
-        // 대표 구성. 왼쪽 보관실과 오른쪽 가스 제거 칸의 문과 창.
+        // 대표 구성. 앞을 모두 덮는 유리문 두 짝과 천장.
         void StorageDoors(EquipmentNode n)
         {
             var b = new FrameBoxes(n);
-            foreach (float x in new[] {-1.19f,.42f})
+            foreach (float x in new[] {-1.19f,.18f,1.55f})
             {
                 b.Add(x,1.42f,-.78f,.092f,1.76f,.078f);
                 b.Add(x,2.25f,0,.092f,.10f,1.58f);
             }
-            b.Add(-.385f,2.17f,-.75f,1.63f,.25f,.14f);
-            b.Add(-.385f,2.28f,0,1.70f,.08f,1.56f);
-            b.Add(1.04f,1.695f,.09f,1.19f,.072f,1.10f);
-            foreach (float x in new[] {.48f,1.60f})
-                b.Add(x,1.105f,-.448f,.05f,1.14f,.05f);
+            b.Add(.18f,2.17f,-.75f,2.83f,.25f,.14f);
+            b.Add(.18f,2.28f,0,2.83f,.08f,1.56f);
             n.AddCover(b.Finish("pstoreDoor_white",Enamel));
 
-            b.Add(-.38f,1.31f,-.78f,1.54f,1.53f,.018f);
-            b.Add(1.05f,1.10f,-.449f,1.15f,1.12f,.016f);
-            foreach (float x in new[] {.48f,1.60f})
-            {
-                b.Add(x,.72f,.09f,.016f,.36f,1.08f);
-                b.Add(x,1.48f,.09f,.016f,.44f,1.08f);
-            }
-            b.Add(1.05f,1.10f,.62f,1.15f,1.12f,.016f);
+            foreach (float x in new[] {-.505f,.865f}) b.Add(x,1.31f,-.78f,1.28f,1.53f,.018f);
             b.Finish("pstoreDoor_glass",ClearPane);
             b.Close();
         }

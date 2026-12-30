@@ -287,7 +287,7 @@ namespace BatteryFactory.App
 
         void DrawNotch(WorkpieceState s, WorkpieceSpec w, string tag, float t, VisualParams v)
         {
-            float strip = s[Ce.Strip], notch = s[Ce.Notch], sheets = s[Ce.Sheets], dried = s[Ce.Dried];
+            float strip = s[Ce.Strip], notch = s[Ce.Notch], slice = s[Ce.Slice], sheets = s[Ce.Sheets], dried = s[Ce.Dried];
             float pw = Mathf.Max(0.36f, w.SheetW * 0.0066f), ph = Mathf.Clamp(w.SheetH * 0.0055f, 0.5f, 1.6f);
             const float margin = 0.3f, th = 0.05f, trayX = 2.3f;
             float total = pw * NotchPieces;
@@ -306,12 +306,12 @@ namespace BatteryFactory.App
                     int k = row * NotchPieces + i;
                     float x = slide - total * 0.5f + pw * (i + 0.5f);
                     float q = head - i;
-                    float cut = MachineCycle.DeformOnce("notching", q);
                     // 낱장 이송: 오른쪽 것부터 들려서 트레이에 쌓인다
                     int turn = NotchPieces - 1 - i;
                     float mv = Ease(Phase(sheets, (float)turn / NotchPieces, (turn + 1f) / NotchPieces));
                     var pos = Vector3.Lerp(new Vector3(x, 0.06f, z0), new Vector3(trayX, 0.07f + turn * (th + 0.03f), z0), mv) + Vector3.up * (0.7f * Bell(mv));
-                    float cw = (pw - 0.035f * cut) * big;
+                    // 이어져 있다가 낱장 자르기에서 칼날 폭만큼 벌어진다
+                    float cw = (pw - 0.035f * slice) * big;
                     if (tag=="feed")
                     {
                         float hidden = Mathf.Clamp(start-(x-cw*.5f),0,cw);
@@ -356,8 +356,13 @@ namespace BatteryFactory.App
             // 금형: 사이클대로 내려와 닿는 순간 자른다 · 레이저: 빔이 칸을 가로질러 탭 윤곽을 따라감
             float punch = 1f - MachineCycle.Tool01("notching", Mathf.Min(cq, 0.9999f));
             float trace = Phase(cq, 0.35f, 0.6f);
+            if (tag == "cut")
+            {
+                punch = 1f - MachineCycle.Tool01("notching", Mathf.Min(t, 0.9999f));
+                if (slice > 0.5f) Labels.Add(("한 장씩 떨어진 전극", new Vector3(slide, 0.3f, frontZ)));
+            }
             DrawNdFrame(tag,pw,ph,slide,sheets,frontZ,backZ,cx,trace,
-                Mathf.Clamp01((punch-.15f)/.85f),dried,v);
+                tag == "cut" ? punch : Mathf.Clamp01((punch-.15f)/.85f),dried,v);
             for (int i = 0; i < droplets.Length; i++)
             {
                 float from = i * 0.8f / droplets.Length;

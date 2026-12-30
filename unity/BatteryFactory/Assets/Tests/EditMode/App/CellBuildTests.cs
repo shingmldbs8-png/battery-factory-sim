@@ -77,7 +77,7 @@ namespace BatteryFactory.App.Tests
         [Test]
         public void UT25_DetailCoversAllStepsByDefault()
         {
-            foreach (var (method, seconds) in new[] { ("lami_stack", 162f), ("stack_fold", 164.5f), ("azs", 164.5f) })
+            foreach (var (method, seconds) in new[] { ("lami_stack", 184.5f), ("stack_fold", 187f), ("azs", 187f) })
             {
                 var chain = Chain(method);
                 var segs = ProductionTimeline.Build(chain, ViewMode.Detail);
@@ -265,7 +265,7 @@ namespace BatteryFactory.App.Tests
                         node.SetOpened(false);
                         Assert.AreEqual(closed, Colors(node.gameObject), node.StepId);
                     }
-                    foreach (var id in new[] { "vacuum_seal", "formation", "aging_degassing" })
+                    foreach (var id in new[] { "vacuum_seal", "formation", "aging_degassing", "degas_seal" })
                         Assert.Greater(line.Find(id).CoverCount, 0, id + " 덮개 없음");
                 }
             }

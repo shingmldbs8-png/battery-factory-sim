@@ -138,12 +138,12 @@ namespace BatteryFactory.App
             Slab("음극 구역", new Vector3(-8f, -0.04f, AnodeZ), new Vector3(20f, 0.08f, 5f), AnodeZone);
             Slab("조립 구역", new Vector3(9.4f, -0.04f, 0f), new Vector3(13.2f, 0.08f, 6f), AssemblyZone);
             Slab("조립 구역 2", new Vector3(11.6f, -0.04f, ActivationZ), new Vector3(8.2f, 0.08f, 5.5f), AssemblyZone);
-            Slab("활성화 구역", new Vector3(-0.6f, -0.04f, ActivationZ), new Vector3(15.6f, 0.08f, 5.5f), ActivationZone);
+            Slab("활성화 구역", new Vector3(-2.2f, -0.04f, ActivationZ), new Vector3(18.8f, 0.08f, 5.5f), ActivationZone);
             ZoneLabels.Add(("양극 라인", L(-12f, 0.2f, CathodeZ - 2.2f), "zone-cathode"));
             ZoneLabels.Add(("음극 라인", L(-12f, 0.2f, AnodeZ - 3f), "zone-anode"));
             ZoneLabels.Add(("조립", L(8.5f, 0.2f, -2.9f), "zone-assembly"));
             ZoneLabels.Add(("조립 (주액·실링)", L(11.6f, 0.2f, ActivationZ - 2.9f), "zone-assembly"));
-            ZoneLabels.Add(("활성화", L(-0.6f, 0.2f, ActivationZ - 2.9f), "zone-activation"));
+            ZoneLabels.Add(("활성화", L(-2.2f, 0.2f, ActivationZ - 2.9f), "zone-activation"));
 
             // 전극 라인 (양극·음극 같은 설비, 집전체 색만 다름)
             foreach (var (pol, z) in new[] { ("cathode", CathodeZ), ("anode", AnodeZ) })
@@ -179,21 +179,27 @@ namespace BatteryFactory.App
             Conveyor(LineGoods.Kind.TabStack, 1, 1f, new Vector3(12.2f, 0, 0), new Vector3(13.0f, 0, 0));
 
             // 아래 줄은 오른쪽 → 왼쪽으로 (U자 배치, 화면을 넓게 씀)
-            // 조립 2: 주액 → 진공 실링, 활성화: 에이징실(함침·고온·상온·디개싱) → 충방전기 → 등급·검사
+            // 조립 2: 주액 → 진공 실링, 활성화: 에이징실(함침·고온·상온) → 충방전기 → 디개싱 → 트리밍 → 등급·검사
             LineCabinet(Node("filling", "주액기", new Vector3(13.6f, 0, ActivationZ)));
             var vacuum = Node("vacuum_seal", "진공 실링기", new Vector3(9.8f, 0, ActivationZ));
             PouchCase(vacuum, "pvac", -1.08f, 1.08f, 1.04f);
             VacuumLid(vacuum);
-            var aging = Node("aging_degassing", "에이징실·디개싱", new Vector3(5.2f, 0, ActivationZ));
+            var aging = Node("aging_degassing", "에이징실", new Vector3(5.4f, 0, ActivationZ));
             PouchCase(aging, "pstore", -1.28f, 1.64f, .96f);
             StorageDoors(aging);
-            LineCabinet(Node("formation", "충방전기 (포메이션)", new Vector3(0.6f, 0, ActivationZ)), "charge", 2.20f, .18f, 2.60f, 1.60f);
-            PouchCase(Node("grading", "등급·품질검사기", new Vector3(-4.4f, 0, ActivationZ)), "ptest", -1.5f, 1.5f, .88f);
+            LineCabinet(Node("formation", "충방전기 (포메이션)", new Vector3(1.6f, 0, ActivationZ)), "charge", 2.20f, .18f, 2.60f, 1.60f);
+            var degas = Node("degas_seal", "디개싱·진공 실링기", new Vector3(-2.2f, 0, ActivationZ));
+            PouchCase(degas, "pvac", -1.08f, 1.08f, 1.04f);
+            VacuumLid(degas);
+            PouchCase(Node("trimmer", "트리밍·접기", new Vector3(-6.0f, 0, ActivationZ)), "pz", -1.22f, 1.92f);
+            PouchCase(Node("grading", "등급·품질검사기", new Vector3(-9.6f, 0, ActivationZ)), "ptest", -1.5f, 1.5f, .88f);
             Conveyor(LineGoods.Kind.GasPouch, 5, 1f, new Vector3(15.4f, 0, 0), new Vector3(16.3f, 0, 0), new Vector3(16.3f, 0, ActivationZ), new Vector3(14.8f, 0, ActivationZ));
             Conveyor(LineGoods.Kind.GasPouch, 2, 1f, new Vector3(12.4f, 0, ActivationZ), new Vector3(11.1f, 0, ActivationZ));
-            Conveyor(LineGoods.Kind.GasPouch, 2, 1f, new Vector3(8.5f, 0, ActivationZ), new Vector3(7.2f, 0, ActivationZ));
-            Conveyor(LineGoods.Kind.Cell, 2, 1f, new Vector3(3.8f, 0, ActivationZ), new Vector3(1.9f, 0, ActivationZ));
-            Conveyor(LineGoods.Kind.Cell, 2, 1f, new Vector3(-0.7f, 0, ActivationZ), new Vector3(-3.0f, 0, ActivationZ));
+            Conveyor(LineGoods.Kind.GasPouch, 2, 1f, new Vector3(8.5f, 0, ActivationZ), new Vector3(7.4f, 0, ActivationZ));
+            Conveyor(LineGoods.Kind.GasPouch, 1, 1f, new Vector3(3.9f, 0, ActivationZ), new Vector3(2.9f, 0, ActivationZ));
+            Conveyor(LineGoods.Kind.GasPouch, 2, 1f, new Vector3(0.3f, 0, ActivationZ), new Vector3(-0.9f, 0, ActivationZ));
+            Conveyor(LineGoods.Kind.GasPouch, 1, 1f, new Vector3(-3.4f, 0, ActivationZ), new Vector3(-3.95f, 0, ActivationZ));
+            Conveyor(LineGoods.Kind.Cell, 1, 1f, new Vector3(-7.35f, 0, ActivationZ), new Vector3(-7.95f, 0, ActivationZ));
         }
 
         void BuildCylinderLine(string method)

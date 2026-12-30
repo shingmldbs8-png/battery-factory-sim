@@ -1,7 +1,7 @@
 {
   "Assets\\Resources\\SimData\\steps.json": {
     "source": "sim\\data\\steps.json",
-    "sha256": "a73300d4dbd246ea6de06b9393eb611646a6cdf511a2af27abd5a6be28b446cf"
+    "sha256": "f805fd99f863f1fb67e84261f1a108fe6af27f9a5fc0f40b06fd46992dc25d37"
   },
   "Assets\\Resources\\SimData\\presets.json": {
     "source": "sim\\data\\presets.json",
@@ -9,7 +9,7 @@
   },
   "Assets\\Resources\\SimData\\process_map.json": {
     "source": "sim\\data\\process_map.json",
-    "sha256": "d1f15e6ef1c0af6a4c398448be394e2a7c0d334f398a82dff7b7487e5ca5f2ec"
+    "sha256": "ea24dfa8724d7b8357540cdbae2a712f9a034892ffb64513f5631fd3c3f9b830"
   },
   "Assets\\Resources\\SimData\\perf_table_v1.meta.json": {
     "source": "sim\\data\\tables\\perf_table_v1.meta.json",

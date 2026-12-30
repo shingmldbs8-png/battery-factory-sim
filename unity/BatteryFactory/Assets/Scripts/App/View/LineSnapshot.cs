@@ -138,7 +138,8 @@ namespace BatteryFactory.App
             int i = steps.FindIndex(s => s.NodeId == node.StepId);
             if (i < 0) return;
             string id = steps[i].Key;
-            view.Show(WorkpieceTimeline.At(ProcessCatalog.Keys(spec.Method),i,0,0),spec,id,DetailCatalog.For(id)[0].Tag,0,look(steps[i].EngineId),0);
+            int stage = DetailCatalog.RestStage(id);
+            view.Show(WorkpieceTimeline.At(ProcessCatalog.Keys(spec.Method),i,stage,0),spec,id,DetailCatalog.For(id)[stage].Tag,0,look(steps[i].EngineId),0);
             var group = view.ShownGroup;
             var fit = LineMirror.Fit(node,id,spec);
             var move = Matrix4x4.TRS(fit.Position,fit.Rotation,Vector3.one*fit.Scale)*group.worldToLocalMatrix;

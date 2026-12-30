@@ -159,8 +159,8 @@ namespace BatteryFactory.App.Tests
                 var q=n.Interior;
                 Assert.IsTrue(q.Contains(LineMirror.Fit(n,id,spec).Focus),id+" 카메라가 보는 자리");
                 var room=new Bounds();
-                // 건조기의 문과 에이징 트레이만 작업대 앞으로 나온다.
-                bool door=id=="vacuum_dry" || id=="hot_aging" || id.StartsWith("cyl_dry");
+                // 건조기의 문과 에이징실의 문·트레이만 작업대 앞으로 나온다.
+                bool door=id=="vacuum_dry" || id=="wetting" || id=="hot_aging" || id=="rt_aging" || id.StartsWith("cyl_dry");
                 room.SetMinMax(new Vector3(q.min.x-Slack,q.min.y-Slack,door ? -99 : q.min.z-Slack),new Vector3(q.max.x+Slack,q.max.y+Slack,q.max.z+Slack));
                 foreach (var r in Live(root))
                 {
@@ -260,6 +260,8 @@ namespace BatteryFactory.App.Tests
         [TestCase("lami_stack","insert_seal","seal","sealFace0Lift",1)]
         [TestCase("lami_stack","insert_seal","seal","sealFace1Lift",1)]
         [TestCase("lami_stack","insert_seal","seal","sealFace2Lift",1)]
+        // 네 칼날이 한 틀에 매달려 한 번만 내려온다.
+        [TestCase("lami_stack","notching","cut","sliceLift",1)]
         // 첫 장은 집은 채로 시작하고, 나머지 세 장을 집으러 내려온다.
         [TestCase("lami_stack","notching","transfer","cyf_pzpad",3)]
         public void IT151_StrokeCount(string size,string id,string tag,string tool,int most)

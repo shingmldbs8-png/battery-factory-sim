@@ -187,7 +187,7 @@ namespace BatteryFactory.App
         }
 
         // 노칭. 시작 위치가 풀림 롤 왼쪽에 있는 동안에는 롤에서 나온 구간만 보인다.
-        MachineRig feedFrame, dieFrame, laserFrame, moveFrame, dryFrame;
+        MachineRig feedFrame, sliceFrame, dieFrame, laserFrame, moveFrame, dryFrame;
         readonly Nest[] ndNest = new Nest[2];
         readonly Picker[] ndPick = new Picker[2];
         readonly CatchBox[] ndBin = new CatchBox[2];
@@ -199,8 +199,10 @@ namespace BatteryFactory.App
             ndTrack = new P[2], ndAxis = new P[2], ndRail = new P[2], ndWebRoll = new P[2];
         readonly P[] ndPosts = new P[4], ndKnee = new P[4], ndHubs = new P[4];
         P ndRay, dieBridge;
-        Gate dieGate;
-        Lift dieDrive;
+        Gate dieGate, sliceGate;
+        Lift dieDrive, sliceDrive;
+        P sliceBridge, sliceHolder;
+        P[] sliceBlades;
         Transform ndDoor, ndDial, ndOven, ndVac;
         P ndShelf, ndSkid, ndLine, ndRiser, ndGaugePipe;
         readonly P[] ndHeat = new P[2];
@@ -214,6 +216,13 @@ namespace BatteryFactory.App
             dieFrame = new MachineRig(g,"dieFrame");
             laserFrame = new MachineRig(g,"laserFrame");
             dryFrame = new MachineRig(g,"dryFrame");
+            // 낱장 자르기. 네 칼날이 한 틀에 매달려 한 번만 내려온다.
+            sliceFrame = new MachineRig(g,"sliceFrame");
+            sliceGate = new Gate(sliceFrame);
+            sliceDrive = new Lift(sliceFrame,"sliceLift");
+            sliceBridge = Bar(sliceFrame);
+            sliceHolder = Shoe(sliceFrame);
+            sliceBlades = Many(NotchPieces,()=>Stock(sliceFrame.Root,"blade",SteelBright));
             dieGate = new Gate(dieFrame);
             dieDrive = new Lift(dieFrame,"punchLift");
             dieBridge = Bar(dieFrame);
@@ -287,6 +296,7 @@ namespace BatteryFactory.App
             feedFrame.Show(!dry);
             laserFrame.Show(laser);
             dieFrame.Show(cutting && !laser);
+            sliceFrame.Show(tag=="cut");
             moveFrame.Show(tag=="transfer");
             dryFrame.Show(dry);
             float left = -.6f-2*pw, reel = left-.99f, mid = (front+back)*.5f;
@@ -304,6 +314,17 @@ namespace BatteryFactory.App
                 Join(ndLine,new Vector3(3.89f,.81f,.56f),new Vector3(3.41f,.81f,.56f),.079f);
                 Join(ndGaugePipe,new Vector3(3.74f,1.06f,-.41f),new Vector3(3.89f,.79f,-.41f),.06f);
                 ndDial.localRotation = Quaternion.Euler(0,0,108-213*dried);
+            }
+            if (tag=="cut")
+            {
+                // 칼날 끝은 닿았을 때 시트 아래 면까지 내려간다. 틀은 위로 띄워 전극이 보이게 한다.
+                float tip = .03f+.72f*punch, span = 2*half-.36f;
+                sliceGate.Fit(-.6f,mid,2*pw+.24f,half+.33f,1.75f,-.6f,DeckY);
+                sliceDrive.Fit(new Vector3(-.6f,tip+.62f,mid),1.77f,.129f);
+                sliceBridge.Put(new Vector3(-.6f,tip+.60f,mid),new Vector3(4*pw+.1f,.07f,.3f));
+                sliceHolder.Put(new Vector3(-.6f,tip+.53f,mid),new Vector3(4*pw+.05f,.07f,.22f));
+                for (int i=0;i<NotchPieces;i++)
+                    sliceBlades[i].Put(new Vector3(-.6f+pw*(i-2),tip+.25f,mid),new Vector3(.02f,.5f,span));
             }
             if (cutting && !laser)
             {

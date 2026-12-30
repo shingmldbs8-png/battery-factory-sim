@@ -32,7 +32,9 @@ namespace BatteryFactory.App
 
         sealed class RoundStorage
         {
-            readonly MachineRig oven, spare, vent;
+            readonly MachineRig oven, spare, vent, stand;
+            readonly P dock;
+            readonly P[] glides;
             readonly P basePlate, tray, back, gauge, temp, roof, glass;
             readonly P[] posts, rails, frame, edge, coils, shelves, cells, caps;
             readonly Transform fan, door, grip;
@@ -64,25 +66,31 @@ namespace BatteryFactory.App
                 glass=Window(panel);
                 spare=new MachineRig(rig.Root,"sideRack");
                 screen=new Monitor(spare);
+                stand=new MachineRig(rig.Root,"dock");
+                dock=Shoe(stand); glides=Many(2,()=>Bar(stand));
                 shelves=Many(4,()=>Shoe(spare));
                 cells=Many(2,()=>Cyl(spare.Root,CanSteel));
                 caps=Many(2,()=>Tube(spare));
             }
 
-            public void Fit(string tag,float half,float r,float pitch,float t,float warm,Color hot,bool tabless)
+            public void Fit(string kind,string tag,float half,float r,float pitch,float t,float warm,Color hot,bool tabless,Vector3 slide)
             {
-                bool wet=tag=="wet", age=tag=="age";
+                bool wet=kind=="wetting", age=kind=="rt_aging";
+                bool moving=tag=="shelve" || tag=="move" || tag=="leave";
+                stand.Show(moving);
                 vent.Show(wet);
                 oven.Show(!wet);
                 spare.Show(age);
                 float x=wet ? half+.105f : half+.43f, front=wet ? -.62f:-.73f;
                 float z=wet ? 1.20f:1.04f, h=wet ? 1.83f:2.03f;
-                basePlate.Span(-x,x,DeckY,-.11f-DeckY,(front+z)*.5f,z-front);
-                tray.Span(-x-.05f,x+.05f,-.11f,.085f,(front+z)*.5f,z-front+.08f).Paint(HousingPaint,.48f);
-                back.Span(-x,x,-.025f,h+.025f,z+.075f,.16f).Paint(DarkSteel,.48f,.65f);
+                // 상온 선반 오른쪽에는 셀이 나온 따뜻한 방 한 칸이 붙어 있다.
+                float end=age ? x+CanDoor(r):x;
+                basePlate.Span(-x,end,DeckY,-.11f-DeckY,(front+z)*.5f,z-front);
+                tray.Span(-x-.05f,end+.05f,-.11f,.085f,(front+z)*.5f,z-front+.08f).Paint(HousingPaint,.48f);
+                back.Span(-x,end,-.025f,h+.025f,z+.075f,.16f).Paint(DarkSteel,.48f,.65f);
                 for (int i=0;i<2;i++)
                 {
-                    float side=i==0 ? -x:x;
+                    float side=i==0 ? -x:end;
                     Post(posts[i],side,z,h,.125f,-.04f);
                     Along(rails[i],side,.018f,front,z,.087f,.10f);
                 }
@@ -90,24 +98,38 @@ namespace BatteryFactory.App
                 gauge.Put(new Vector3(x-.23f,h-.52f,z-.08f),new Vector3(.19f,.73f,.18f));
                 temp.Put(new Vector3(x-.23f,h-.52f,z-.18f),new Vector3(.096f,.59f,.031f))
                     .Paint(wet || age ? ToolBlue:Color.Lerp(PzInk,hot,warm),.36f);
+                if (moving)
+                {
+                    // 셀을 내주고 받는 받침대. 라인에서는 운반 대차가 서는 자리다.
+                    float at=-(CanDock+r);
+                    dock.Put(new Vector3(slide.x,(DeckY-.07f)*.5f,at),new Vector3(2*r+.40f,-.07f-DeckY,2*r+.40f));
+                    for(int i=0;i<2;i++)
+                        glides[i].Put(new Vector3(slide.x+(i==0 ? -1:1)*(r+.10f),-.048f,at),new Vector3(.06f,.046f,2*r+.44f));
+                }
                 if (wet) return;
 
                 // 문을 옆으로 열어도 손잡이와 창은 한 몸으로 남는다.
-                roof.Span(-x-.07f,x+.07f,h-.05f,.10f,z-.16f,.45f);
-                door.localPosition=new Vector3(-x,0,front-.079f);
-                door.localRotation=Quaternion.Euler(0,age ? 0:98*Ease(Phase(t,.94f,1)),0);
+                // 고온은 선반 전체를, 상온은 오른쪽 따뜻한 방 한 칸만 감싼다. 상온 쪽 문은 셀이 왼쪽으로 가도록 오른쪽에 단다.
+                float a=age ? x:-x, width=end-a, turn=age ? -1:1;
+                roof.Span(a-.07f,end+.07f,h-.05f,.10f,z-.16f,.45f);
+                door.localPosition=new Vector3(age ? end:a,0,front-.079f);
+                float open=age ? tag=="move" ? 1-Ease(Phase(t,.42f,.72f)):0 :
+                    tag=="shelve" ? 1-Ease(Phase(t,.74f,1)) : Ease(Phase(t,.94f,1));
+                door.localRotation=Quaternion.Euler(0,turn*(age ? 90:98)*open,0);
                 for (int i=0;i<2;i++)
                 {
                     float sign=2*i-1;
-                    coils[i].T.parent.localPosition=new Vector3(sign*pitch*.5f,1.12f,z-.058f);
+                    coils[i].T.parent.localPosition=new Vector3(age ? (a+end)*.5f:sign*pitch*.5f,1.12f,z-.058f);
                     coils[i].Paint(Color.Lerp(DarkSteel,hot,warm),.46f);
-                    Post(frame[i],sign*x,front,h,.094f,-.03f);
-                    Along(frame[i+2],sign*x,h,front,z,.108f,.099f);
-                    edge[i].Span(0,2*x,i==0 ? -.026f:h-.049f,.052f,0,.068f);
-                    Post(edge[i+2],2*x*i,0,h,.065f,-.026f);
+                    float px=i==0 ? a:end;
+                    Post(frame[i],px,front,h,.094f,-.03f);
+                    Along(frame[i+2],px,h,front,z,.108f,.099f);
+                    edge[i].Span(Mathf.Min(0,turn*width),Mathf.Max(0,turn*width),i==0 ? -.026f:h-.049f,.052f,0,.068f);
+                    Post(edge[i+2],turn*width*i,0,h,.065f,-.026f);
                 }
-                grip.localPosition=new Vector3(2*x-.025f,1,-.02f);
-                glass.Put(new Vector3(x,h*.5f,0),new Vector3(2*x,h,.014f));
+                coils[1].T.parent.gameObject.SetActive(!age);
+                grip.localPosition=new Vector3(turn*(width-.025f),1,-.02f);
+                glass.Put(new Vector3(turn*width*.5f,h*.5f,0),new Vector3(width,h,.014f));
                 if (!age) return;
                 screen.Fit(0,.95f,2.17f,3.27f,2.90f);
                 float left=-x-2*r-.24f;

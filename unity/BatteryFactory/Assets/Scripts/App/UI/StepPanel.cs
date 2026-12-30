@@ -99,9 +99,9 @@ namespace BatteryFactory.App
             var all = ProcessCatalog.Steps();
             int at = all.FindIndex(x => x.Key == Process.Key);
             var zone = ProcessCatalog.Zone(Process.Def.Zone);
-            var inZone = ProcessCatalog.OfZone(zone.Id).Select(x => x.No).Distinct().ToList();
+            var inZone = ProcessCatalog.OfZone(zone.Id);
             var nav = UiKit.Box("card-nav");
-            nav.Add(UiKit.Label($"{zone.Name} {inZone.IndexOf(Process.No) + 1} / {inZone.Count}", "card-zone", "card-zone-" + zone.Id));
+            nav.Add(UiKit.Label($"{zone.Name} {inZone.FindIndex(x => x.Key == Process.Key) + 1} / {inZone.Count}", "card-zone", "card-zone-" + zone.Id));
             nav.Add(UiKit.Box("spacer"));
             var prev = UiKit.Button("‹ 이전", () => ProcessRequested?.Invoke(all[at - 1].Key), "btn", "btn-nav");
             prev.SetEnabled(at > 0);

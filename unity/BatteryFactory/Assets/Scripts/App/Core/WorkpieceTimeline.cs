@@ -17,7 +17,9 @@ namespace BatteryFactory.App
     {
         Strip, Notch, Sheets, Dried, Lami, Lay, Stack, Compress, Tabs, Weld, Cup, Insert, Lid, Seal,
         Vacuum, Fill, Evac, Close, Wet, Tray, Charge, Sei, Gas, Hot, Days, Pierce, Reseal, Trim, Edge,
-        Measure, Grade, Check, Count,
+        Measure, Grade, Check,
+        /// <summary>낱장으로 자름 · 선반에 들어감 · 상온 선반으로 옮김 · 챔버 닫힘 · 챔버 진공 · 벨트로 나감 (22_flow_match).</summary>
+        Slice, Shelf, Room, Chamber, Draw, Exit, Count,
     }
 
     public sealed class WorkpieceState
@@ -73,6 +75,7 @@ namespace BatteryFactory.App
 
                 case "notching/feed": C(Ce.Strip, 1, t); break;
                 case "notching/notch": C(Ce.Notch, 1, t); break;
+                case "notching/cut": C(Ce.Slice, 1, MachineCycle.DeformOnce("notching", t)); break;   // 칼날이 지나간 만큼만 벌어진다
                 case "notching/transfer": C(Ce.Sheets, 1, t); break;
                 case "vacuum_dry/dry": C(Ce.Dried, 1, t); break;
 
@@ -95,13 +98,19 @@ namespace BatteryFactory.App
                 case "filling/inject": C(Ce.Fill, 1, t); break;
                 case "vacuum_seal/evacuate": C(Ce.Evac, 1, t); break;
                 case "vacuum_seal/close": C(Ce.Close, 1, MachineCycle.DeformOnce("vacuum_seal", t)); break;
+                case "wetting/shelve":
+                case "hot_aging/shelve": C(Ce.Shelf, 1, t); break;
                 case "wetting/wet": C(Ce.Wet, 1, t); break;
 
-                case "formation/load": C(Ce.Tray, 1, t); break;
+                case "formation/load": C(Ce.Tray, 1, t); C(Ce.Shelf, 0, t); break;
                 case "formation/charge": C(Ce.Charge, 1, t); C(Ce.Sei, 1, t); C(Ce.Gas, 0.7f, t); break;
 
                 case "hot_aging/hot": C(Ce.Hot, 1, t); C(Ce.Gas, 1, t); break;
+                case "rt_aging/move": C(Ce.Room, 1, t); break;
                 case "rt_aging/age": C(Ce.Days, 1, t); break;
+                case "rt_aging/leave": C(Ce.Shelf, 0, t); break;
+                case "degassing/shut": C(Ce.Chamber, 1, t); break;
+                case "degassing/pump": C(Ce.Draw, 1, t); break;
                 case "degassing/degas":
                 {
                     float ph = MachineCycle.StagePhase("degassing", "degas", t);
@@ -110,8 +119,11 @@ namespace BatteryFactory.App
                     break;
                 }
                 case "degassing/reseal": C(Ce.Reseal, 1, t); break;
+                // 공기를 채운 뒤에 창이 올라간다
+                case "degassing/open": C(Ce.Draw, 0, Phase(t, 0f, 0.4f)); C(Ce.Chamber, 0, Phase(t, 0.4f, 1f)); break;
                 case "trimming/trim": C(Ce.Trim, 1, t >= 1f ? 1f : Phase(MachineCycle.StagePhase("trimming", "trim", t), 0.38f, 0.7f)); break;
                 case "trimming/edge": C(Ce.Edge, 1, t); break;
+                case "trimming/exit": C(Ce.Exit, 1, t); break;
 
                 case "cycling/discharge": C(Ce.Charge, 0.05f, t); C(Ce.Measure, 1, t); break;
                 case "cycling/recharge": C(Ce.Charge, 1, t); break;
@@ -170,6 +182,7 @@ namespace BatteryFactory.App
                 case "slit/rewind": return p + " 전극 롤 2개";
                 case "notching/feed": return "양극·음극 시트";
                 case "notching/notch": return "탭 모양을 따는 전극";
+                case "notching/cut": return "한 장씩 잘리는 전극";
                 case "notching/transfer": return "낱장 전극";
                 case "vacuum_dry/dry": return "마르는 중인 낱장 전극";
                 case "lami/lami": return "붙인 전극 묶음 (단위 셀)";
@@ -188,15 +201,23 @@ namespace BatteryFactory.App
                 case "filling/inject": return "전해액을 넣는 셀";
                 case "vacuum_seal/evacuate": return "달라붙는 파우치";
                 case "vacuum_seal/close": return "완전히 닫힌 셀";
+                case "wetting/shelve": return "선반에 올리는 셀";
                 case "wetting/wet": return "전해액이 스며드는 셀";
                 case "formation/load": return "충방전기에 꽂은 셀";
                 case "formation/charge": return "처음 충전되는 셀";
+                case "hot_aging/shelve": return "따뜻한 방에 넣는 셀";
                 case "hot_aging/hot": return "따뜻한 방의 셀";
+                case "rt_aging/move": return "상온 선반으로 옮기는 셀";
                 case "rt_aging/age": return "상온에서 쉬는 셀";
+                case "rt_aging/leave": return "선반에서 꺼내는 셀";
+                case "degassing/shut": return "챔버에 넣은 셀";
+                case "degassing/pump": return "진공 속에서 부푸는 셀";
+                case "degassing/open": return "가스를 다 뺀 셀";
                 case "degassing/degas": return "가스를 빼는 셀";
                 case "degassing/reseal": return "다시 붙인 셀";
                 case "trimming/trim": return "주머니를 자르는 셀";
                 case "trimming/edge": return "가장자리를 접는 셀";
+                case "trimming/exit": return "크기가 정해진 셀";
                 case "cycling/discharge": return "방전하며 용량을 재는 셀";
                 case "cycling/recharge": return "다시 충전하는 셀";
                 case "grading/grade": return "등급을 받는 셀";
@@ -232,6 +253,7 @@ namespace BatteryFactory.App
                 case "cycling/recharge": return "충전 " + Pct(s[Ce.Charge]);
                 case "hot_aging/hot": return w.HotDays <= 0f ? "0일 (건너뜀)" : $"{s[Ce.Hot] * w.HotDays:0.0} / {w.HotDays:0.#}일 · {w.HotTemp:0} °C";
                 case "rt_aging/age": return $"{s[Ce.Days] * w.AgingDays:0.0} / {w.AgingDays:0.#}일 · {w.AgingTemp:0} °C";
+                case "degassing/pump": return "공기 빼는 중 " + Pct(s[Ce.Draw]);
                 case "trimming/trim": return s[Ce.Trim] > 0.9f ? $"셀 폭 {w.CellW:0} mm" : "";
                 case "cycling/discharge": return w.CapacityAh > 0f ? $"나온 용량 {s[Ce.Measure] * w.CapacityAh:0.0} / {w.CapacityAh:0.0} Ah" : "";
                 case "grading/grade": return s[Ce.Grade] > 0.6f ? $"등급 {w.GradeName} (학습용 기준)" : "";

@@ -104,6 +104,7 @@ namespace BatteryFactory.App
             {
                 new DetailStage("feed", "시트 공급", "전극 롤을 노칭기로 보내요", new Vector3(-0.8f, 1.0f, 0), 2.0f, "notch"),
                 new DetailStage("notch", "노칭", "레이저나 금형으로 탭 모양을 따내요", new Vector3(0, 1.6f, 0), 1.8f, "notch"),
+                new DetailStage("cut", "낱장 자르기", "칼날 네 개가 한 번에 내려와 이어진 띠를 낱장으로 잘라요", new Vector3(0, 1.6f, 0), 1.8f, "notch"),
                 new DetailStage("transfer", "낱장 이송", "잘린 전극 낱장을 집어 옮겨요", new Vector3(0.8f, 1.2f, 0), 2.0f, "notch"),
             },
             ["vacuum_dry"] = new[]
@@ -239,6 +240,7 @@ namespace BatteryFactory.App
             },
             ["wetting"] = new[]
             {
+                new DetailStage("shelve", "트레이 넣기", "셀을 트레이에 담아 에이징실 선반에 올려요", new Vector3(0, 1.2f, -1.0f), 2.2f, "wetting"),
                 new DetailStage("wet", "함침", "전해액이 전극 구멍 속으로 스며들 때까지 상온에서 기다려요", new Vector3(0, 1.2f, -1.0f), 2.2f, "wetting"),
             },
             ["formation"] = new[]
@@ -248,21 +250,28 @@ namespace BatteryFactory.App
             },
             ["hot_aging"] = new[]
             {
+                new DetailStage("shelve", "트레이 넣기", "첫 충전을 마친 셀을 따뜻한 방에 넣고 문을 닫아요", new Vector3(0, 1.2f, -1.0f), 2.2f, "gas"),
                 new DetailStage("hot", "고온 보관", "따뜻한 방에 두어 함침과 보호막 안정을 앞당겨요", new Vector3(0, 1.2f, -1.0f), 2.2f, "gas"),
             },
             ["rt_aging"] = new[]
             {
+                new DetailStage("move", "상온 선반으로", "따뜻한 방에서 꺼낸 셀을 상온 선반으로 옮겨요", new Vector3(0, 1.2f, -1.0f), 2.2f, "gas"),
                 new DetailStage("age", "상온 보관", "상온에 며칠 두고 전압이 안정되는지 지켜보며 불량을 걸러요", new Vector3(0, 1.2f, -1.0f), 2.2f, "gas"),
+                new DetailStage("leave", "꺼내기", "다 쉰 셀을 선반에서 꺼내 다음 설비로 보내요", new Vector3(0, 1.2f, -1.0f), 2.2f, "gas"),
             },
             ["degassing"] = new[]
             {
-                new DetailStage("degas", "디개싱", "포메이션 때 생긴 가스 주머니를 뚫어 가스를 빼요", new Vector3(1.6f, 0.6f, 0.4f), 1.8f, "gas"),
-                new DetailStage("reseal", "재실링", "가스를 뺀 뒤 셀 본체 쪽을 다시 붙여요", new Vector3(0.8f, 1.0f, 0), 2.0f, "seal"),
+                new DetailStage("shut", "챔버 닫기", "셀을 넣고 앞 창을 내려 챔버를 닫아요", new Vector3(0.8f, 1.0f, 0), 2.0f, "gas"),
+                new DetailStage("pump", "공기 빼기", "챔버의 공기를 빼 진공으로 만들어요. 바깥 압력이 줄어 가스 주머니가 더 부풀어요", new Vector3(0.8f, 1.0f, 0), 2.0f, "gas"),
+                new DetailStage("degas", "디개싱", "진공 속에서 바늘로 가스 주머니를 뚫어 가스를 빼요", new Vector3(1.6f, 0.6f, 0.4f), 1.8f, "gas"),
+                new DetailStage("reseal", "재실링", "진공인 채로 셀 본체 쪽을 다시 붙여요. 공기가 되돌아 들어가지 않아요", new Vector3(0.8f, 1.0f, 0), 2.0f, "seal"),
+                new DetailStage("open", "챔버 열기", "공기를 다시 채우고 앞 창을 올려요", new Vector3(0.8f, 1.0f, 0), 2.0f, "seal"),
             },
             ["trimming"] = new[]
             {
                 new DetailStage("trim", "주머니 자르기", "할 일을 마친 가스 주머니를 잘라내요", new Vector3(0.8f, 1.0f, 0), 2.0f, "seal"),
                 new DetailStage("edge", "가장자리 접기", "양옆 실링 부분을 접어 셀 폭을 줄여요", new Vector3(0.8f, 1.0f, 0), 1.8f, "seal"),
+                new DetailStage("exit", "내보내기", "크기가 정해진 셀을 벨트에 실어 내보내요", new Vector3(0.8f, 1.0f, 0), 1.8f, "seal"),
             },
             ["cycling"] = new[]
             {
@@ -333,6 +342,9 @@ namespace BatteryFactory.App
             return Array.Empty<string>();
         }
 
+        /// <summary>쉬는 설비에 보여 줄 단계. 에이징실은 트레이가 선반에 들어간 모습이다.</summary>
+        public static int RestStage(string key) => KindOf(key) == "wetting" ? 1 : 0;
+
         /// <summary>전 → 후 그림에 쓸 두 순간: (단계 번호, 진행률). 변화가 잘 보이는 때를 고른다 (R-54).</summary>
         public static ((int stage, float t) before, (int stage, float t) after) Moments(string key)
         {
@@ -342,12 +354,15 @@ namespace BatteryFactory.App
                 case "mixing": return ((0, 1f), (3, 1f));      // 가루 → 기포를 뺀 슬러리
                 case "coating": return ((0, 1f), (2, 1f));     // 맨 호일 → 마른 코팅
                 case "press": return ((0, 1f), (1, 1f));
-                case "notching": return ((0, 1f), (2, 1f));
+                case "notching": return ((0, 1f), (3, 1f));
                 case "fold": return ((0, 1f), (1, 1f));
                 case "zfold": return ((0, 0.3f), (1, 1f));
                 case "formation": return ((1, 0f), (1, 1f));
+                case "wetting": return ((1, 0f), (1, 1f));
                 case "hot_aging":
-                case "rt_aging": return ((0, 0f), (0, 0.9f));
+                case "rt_aging": return ((1, 0f), (1, 0.9f));
+                case "degassing": return ((0, 0f), (4, 1f));
+                case "trimming": return ((0, 0f), (1, 1f));
                 case "cycling": return ((0, 0f), (0, 1f));
                 case "cyl_wind": return ((0, 1f), (2, 1f));     // 심에 물린 띠 → 다 감은 젤리롤
                 case "cyl_disc": return ((0, 0f), (1, 1f));     // 선 끝단 → 집전판을 붙인 끝

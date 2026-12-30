@@ -105,7 +105,8 @@ namespace BatteryFactory.App.Tests
                 var chain=ProcessCatalog.Keys(spec.Method);
                 foreach (var id in chain)
                 {
-                    view.Show(WorkpieceTimeline.At(chain,chain.IndexOf(id),0,0),spec,id,DetailCatalog.For(id)[0].Tag,0,Look(id),0);
+                    int rest=DetailCatalog.RestStage(id);
+                    view.Show(WorkpieceTimeline.At(chain,chain.IndexOf(id),rest,0),spec,id,DetailCatalog.For(id)[rest].Tag,0,Look(id),0);
                     foreach (var f in view.ShownGroup.GetComponentsInChildren<MeshFilter>())
                         if (f.sharedMesh!=null) Assert.IsTrue(f.sharedMesh.isReadable,id+"/"+f.sharedMesh.name);
                 }
@@ -227,7 +228,8 @@ namespace BatteryFactory.App.Tests
                 string id=chain.First(k => ProcessCatalog.Find(k).NodeId==n.StepId);
                 var to=n.transform.worldToLocalMatrix;
                 Assert.IsTrue(n.Rest.gameObject.activeInHierarchy);
-                view.Show(WorkpieceTimeline.At(chain,chain.IndexOf(id),0,0),spec,id,DetailCatalog.For(id)[0].Tag,0,Look(id),0);
+                int rest0=DetailCatalog.RestStage(id);   // 에이징실은 함침 중인 모습으로 쉰다
+                view.Show(WorkpieceTimeline.At(chain,chain.IndexOf(id),rest0,0),spec,id,DetailCatalog.For(id)[rest0].Tag,0,Look(id),0);
                 line.MirrorWorkpiece(view,spec,id);
                 Assert.IsFalse(n.Rest.gameObject.activeInHierarchy,id+" 비추는 동안에는 숨긴다");
                 var live=new HashSet<Vector3Int>();

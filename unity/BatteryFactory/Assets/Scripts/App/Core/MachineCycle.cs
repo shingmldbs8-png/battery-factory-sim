@@ -170,7 +170,7 @@ namespace BatteryFactory.App
             {
                 case "trimming/trim": return Mathf.Min(t * 0.7f, end);
                 case "trimming/edge": return Mathf.Min(0.7f + 0.3f * t, end);
-                case "degassing/degas": return Mathf.Min(t * 0.8f, end);
+                case "degassing/degas": return Mathf.Min(0.2f + 0.6f * t, end);   // 챔버를 닫는 일은 앞 단계가 맡는다
                 case "degassing/reseal": return Mathf.Min(0.8f + 0.2f * t, end);
             }
             if (pieces > 1) return t >= 1f ? end : Mathf.Repeat(t * pieces, 1f);

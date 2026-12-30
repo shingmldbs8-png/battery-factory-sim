@@ -25,7 +25,7 @@ namespace BatteryFactory.App.Tests
                 Assert.AreEqual(26, steps.Count, method);
                 Assert.AreEqual(steps.Count, steps.Select(s => s.Key).Distinct().Count(), "이름표 중복");
                 CollectionAssert.AreEqual(new[] { "electrode", "assembly", "activation" }, steps.Select(s => s.Def.Zone).Distinct().ToList());
-                CollectionAssert.AreEqual(new[] { 4, 9, 9 }, ProcessCatalog.Zones.Select(z => ProcessCatalog.CountOf(z.Id)).ToList());
+                CollectionAssert.AreEqual(new[] { 8, 9, 9 }, ProcessCatalog.Zones.Select(z => ProcessCatalog.CountOf(z.Id)).ToList());
                 // 엔진이 실제로 계산하는 공정과 정확히 같다
                 var engine = GameSession.Backend.Simulate(GameSession.Clone(GameSession.Request)).Result.Steps.Select(s => s.StepId).ToList();
                 CollectionAssert.AreEquivalent(engine, GameSession.ChainIds(), method);

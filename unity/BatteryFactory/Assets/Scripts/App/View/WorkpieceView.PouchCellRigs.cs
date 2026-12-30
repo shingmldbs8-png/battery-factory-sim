@@ -391,25 +391,93 @@ namespace BatteryFactory.App
             }
         }
 
-        // 대표 구성. 방열 구멍과 온도 표시가 있는 보관실 한 칸
+        // 선반과 보관실의 높이. 위 선반은 셀이 두꺼울수록 올라간다.
+        const float LowShelf = -.79f;
+        static float HighShelf(float thick) => thick+.42f;
+        internal static float StorageTop(float thick) => HighShelf(thick)+thick+.62f;
+
+        // 선반에 먼저 들어와 쉬는 셀. 움직이지 않고, 볼록한 필름 한 장과 상자로 줄여 그린다.
+        sealed class RestingCells
+        {
+            readonly MachineRig root;
+            readonly FilmMesh film;
+            readonly P[] tops, bodies, leads;
+            public RestingCells(MachineRig r,int count)
+            {
+                root=new MachineRig(r.Root,"restingCells");
+                film=new FilmMesh(root.Root,"restFilm0",Film,18,14);
+                tops=new P[count];
+                tops[0]=new P { T=film.T,R=film.R };
+                for(int i=1;i<count;i++)
+                {
+                    var go=new GameObject("restFilm"+i);
+                    go.transform.SetParent(root.Root,false);
+                    go.AddComponent<MeshFilter>().sharedMesh=film.Mesh;
+                    tops[i]=new P { T=go.transform,R=go.AddComponent<MeshRenderer>() };
+                    tops[i].R.sharedMaterial=Film;
+                }
+                bodies=Many(count,()=>Box(root.Root,CellSilver,.62f,.25f));
+                foreach(var b in bodies) b.R.sharedMaterial=Film;
+                leads=Many(2*count,()=>FoilPlate(root.Root));
+            }
+
+            public void Shape(WorkpieceSpec w,float thick,float puff)
+            {
+                float W=w.CellW*CellScale,L=w.CellL*CellScale,seal=w.SealMm*CellScale,half=thick*.5f;
+                float end=L*.5f-seal-w.TabSpaceMm*CellScale;
+                film.Shape(new Vector4(W,L,half,puff),seal,-W*.5f,W,-L*.5f,L*.5f,(x,z)=>
+                {
+                    if (x<=W*.5f) return CupHeight(x,z,W*.5f-seal,-end,end,half);
+                    float u=Mathf.Clamp01((x-W*.5f)/(W*.5f)),q=Mathf.Clamp01((z+L*.5f)/L);
+                    return puff*Mathf.Sin(Mathf.PI*u)*Mathf.Sqrt(Mathf.Max(0,Mathf.Sin(Mathf.PI*q)));
+                });
+            }
+
+            public void Put(int i,WorkpieceSpec w,float x,float floor,float thick,bool on)
+            {
+                var p=tops[i];
+                p.On=on;
+                float W=w.CellW*CellScale,L=w.CellL*CellScale,mid=floor+thick*.5f+.012f;
+                if (on)
+                {
+                    p.T.localPosition=new Vector3(x,mid,0);
+                    p.Paint(CellSilver,.62f,.25f);
+                }
+                bodies[i].Put(new Vector3(x,floor+thick*.25f+.006f,0),If(on,new Vector3(W*.8f,thick*.5f,L*.8f)));
+                for(int j=0;j<2;j++)
+                {
+                    float inner=w.SheetH*CellScale*.5f,outer=L*.5f+.3f;
+                    leads[2*i+j].Put(new Vector3(x,mid,TabSide(j==0)*(inner+outer)*.5f),If(on,new Vector3(W*TabWidth,.022f,outer-inner)))
+                        .Paint(FoilLook.Metal(j==0)*(j==0 ? .78f:1),.62f,1);
+                }
+            }
+
+            public void Dispose() => film.Dispose();
+        }
+
+        // 대표 구성. 세 층 선반. 지금 셀은 오른쪽 칸의 가운데 층으로 드나든다.
+        // 고온에는 유리문과 히터가 선반을 감싸고, 상온에는 열린 선반 옆에 따뜻한 방이 있다.
         sealed class Storage
         {
-            readonly P[] rail, pillars, rim, spare;
+            readonly P[] rail, posts, rim, shelves, glides;
             readonly Transform[] locks=new Transform[2];
-            readonly P back, roof, heat, temp, window, duct, hinge, lintel;
+            readonly P back, warmBack, duct, temp, heat, roof, hinge, lintel, side, pane, jamb, window, dock;
             readonly Transform fan, door, grip;
-            readonly MachineRig room, next;
+            readonly MachineRig room, next, stand;
             readonly Monitor monitor;
+            readonly RestingCells cells;
             public Storage(MachineRig r)
             {
                 for(int i=0;i<2;i++) locks[i]=r.Mount("pzlock",Vector3.zero);
-                pillars=Many(2,()=>Bar(r)); rail=Many(2,()=>Bar(r)); back=Bar(r);
+                posts=Many(6,()=>Bar(r)); rail=Many(4,()=>Bar(r)); shelves=Many(5,()=>Shoe(r)); back=Bar(r); warmBack=Bar(r);
                 fan=r.Mount("pzfan",Vector3.zero);
                 duct=Shoe(r); temp=Stock(r.Root,"temperature",ToolBlue,true);
+                cells=new RestingCells(r,7);
                 room=new MachineRig(r.Root,"room");
                 var coil=room.Mount("heater",Vector3.zero).Find("cyf_heater_red");
                 heat=new P { T=coil,R=coil.GetComponentInChildren<Renderer>(true) };
-                hinge=Bar(room); lintel=Bar(room);
+                hinge=Bar(room); lintel=Bar(room); side=Bar(room); jamb=Bar(room);
+                pane=Window(room);
                 roof=Stock(room.Root,"canopy",PzWhite,true);
                 door=MachineRig.Child(room.Root,"door");
                 var panel=new MachineRig(door,"panel");
@@ -417,50 +485,98 @@ namespace BatteryFactory.App
                 grip=panel.Mount("pzhandle",Vector3.zero);
                 grip.localRotation=Quaternion.Euler(0,180,0);
                 next=new MachineRig(r.Root,"spare");
-                spare=Many(5,()=>Shoe(next));
                 monitor=new Monitor(next);
+                stand=new MachineRig(r.Root,"dock");
+                dock=Shoe(stand); glides=Many(2,()=>Bar(stand));
             }
-            public void Fit(string tag,float w,float l,float t,float warm,Color hot)
+
+            public void Fit(WorkpieceSpec spec,string kind,string tag,float w,float l,float thick,float t,float warm,Color hot,float puff,Vector3 slide)
             {
-                bool wet=tag=="wet", age=tag=="age";
-                room.Show(!wet); next.Show(age);
-                float x0=-w*.5f-.32f,x1=w+.32f,z=l*.5f+.4f,h=wet ? .73f : 1.56f;
-                float top=age ? 2.99f:h;
-                back.Span(x0,x1,0,top,z+.1f,.159f).Paint(DarkSteel,.45f,.61f);
-                for(int i=0;i<2;i++)
+                bool wet=kind=="wetting", ambient=kind=="rt_aging";
+                room.Show(!wet); next.Show(ambient);
+                bool moving=tag=="shelve" || tag=="move" || tag=="leave";
+                stand.Show(moving);
+                float column=1.5f*w+.14f, x0=-w*.5f-.32f, x1=w+.32f, left=x0-column;
+                float x2=ambient ? x1+WarmStep(w) : x1, z=l*.5f+.4f;
+                float high=HighShelf(thick), h=StorageTop(thick);
+                back.Span(left,x1,DeckY,h-DeckY,z+.1f,.159f).Paint(DarkSteel,.45f,.61f);
+                warmBack.On=ambient;
+                if (ambient) warmBack.Span(x1,x2,DeckY,h-DeckY,z+.1f,.159f).Paint(DarkSteel,.45f,.61f);
+                for(int i=0;i<3;i++)
                 {
-                    float x=i==0 ? x0:x1;
-                    Post(pillars[i],x,z,top,.13f);
-                    locks[i].localPosition=new Vector3(x,.068f,-z);
-                    Along(rail[i],x,.018f,-z,z,.086f,.097f);
+                    float x=i==0 ? left : i==1 ? x1 : x2;
+                    bool on=i<2 || ambient;
+                    posts[i].Put(new Vector3(x,(h+DeckY)*.5f,z),If(on,new Vector3(.13f,h-DeckY,.13f)));
+                    posts[i+3].Put(new Vector3(x,(h+DeckY)*.5f,-z),If(on,new Vector3(.074f,h-DeckY,.074f)));
                 }
-                fan.localPosition=new Vector3(x0+.39f,h*.55f,z-.049f);
-                duct.Put(new Vector3(x1-.29f,h*.53f,z-.07f),new Vector3(.187f,.568f,.195f));
-                temp.Put(new Vector3(x1-.29f,h*.53f,z-.177f),new Vector3(.096f,.456f,.026f))
-                    .Paint(wet || age ? ToolBlue : Color.Lerp(PzInk,hot,warm),.36f);
-                if(wet) return;
-                heat.T.parent.localPosition=new Vector3(w*.17f,.77f,z-.039f);
+                for(int i=0;i<4;i++)
+                {
+                    // 지금 셀의 트레이가 미끄러지는 레일. 뒤 두 개는 따뜻한 방에 있다.
+                    float x=i==0 ? x0 : i==1 ? x1-.05f : i==2 ? x1+.05f : x2;
+                    if(i<2) locks[i].localPosition=new Vector3(i==0 ? x0:x1,.068f,-z);
+                    rail[i].Put(new Vector3(x,-.09f,0),If(i<2 || ambient,new Vector3(.086f,.05f,2*z)));
+                }
+                // 아래 선반은 한 장, 가운데는 왼쪽 칸만, 위는 함침 때 지금 셀 위를 비워 젖는 모습이 보이게 한다.
+                // 따뜻한 방은 벽으로 나뉜 다른 방이라 선반도 따로 있다.
+                for(int i=3;i<5;i++) shelves[i].On=ambient;
+                if (ambient)
+                {
+                    shelves[3].Span(x1,x2,LowShelf-.05f,.05f,0,2*z);
+                    shelves[4].Span(x1,x2,high-.045f,.045f,0,2*z);
+                }
+                shelves[0].Span(left,x1,LowShelf-.05f,.05f,0,2*z);
+                shelves[1].Span(left,x0-.05f,-.05f,.05f,0,2*z);
+                shelves[2].Span(left,wet ? x0:x1,high-.045f,.045f,0,2*z);
+                cells.Shape(spec,thick,puff);
+                cells.Put(0,spec,-column,0,thick,true);
+                cells.Put(1,spec,-column,high,thick,true);
+                cells.Put(2,spec,-column,LowShelf,thick,true);
+                cells.Put(3,spec,0,LowShelf,thick,true);
+                cells.Put(4,spec,0,high,thick,!wet);
+                cells.Put(5,spec,WarmStep(w),LowShelf,thick,ambient);
+                cells.Put(6,spec,WarmStep(w),high,thick,ambient);
+
+                float band=h-.31f;
+                fan.localPosition=new Vector3(left+.45f,band,z-.049f);
+                duct.Put(new Vector3(x1-.29f,band,z-.07f),new Vector3(.187f,.50f,.195f));
+                temp.Put(new Vector3(x1-.29f,band,z-.177f),new Vector3(.096f,.40f,.026f))
+                    .Paint(wet || ambient ? ToolBlue : Color.Lerp(PzInk,hot,warm),.36f);
+                if (moving)
+                {
+                    // 트레이를 내주고 받는 받침대. 라인에서는 운반 대차가 서는 자리다.
+                    float at=-DockStep(l), sx=.25f*w+slide.x;
+                    dock.Put(new Vector3(sx,(DeckY-.13f)*.5f,at),new Vector3(1.5f*w+.3f,-.13f-DeckY,l*.86f));
+                    for(int i=0;i<2;i++)
+                        glides[i].Put(new Vector3(sx+(i==0 ? -.55f:.55f)*w,-.105f,at),new Vector3(.07f,.05f,l*.9f));
+                }
+                if (ambient) monitor.Fit(w*.2f,l*.5f+.25f,h+.04f,h+1.14f,2.9f);
+                if (wet) return;
+
+                float a=ambient ? x1:left, d=x2-WarmStep(w), width=x2-d;
+                heat.T.parent.localPosition=new Vector3((d+x2)*.5f-.2f,h-.60f,z-.039f);
                 heat.Paint(Color.Lerp(DarkSteel,hot,warm),.46f);
-                roof.Span(x0,x1,h-.033f,.078f,z-.099f,.37f);
-                Post(hinge,x0,-z,h,.092f);
-                Along(lintel,x0,h,-z,z,.094f,.091f);
-                door.localPosition=new Vector3(x0,0,-z);
-                door.localRotation=Quaternion.Euler(0,age ? 0 : 102*Ease(Phase(t,.94f,1)),0);
-                float width=x1-x0;
+                roof.Span(a,x2,h-.033f,.078f,z-.099f,.37f);
+                Post(hinge,x2,-z,h,.092f);
+                Along(lintel,x2,h,-z,z,.094f,.091f);
+                Along(side,a,h,-z,z,.094f,.091f);
+                Post(jamb,d,-z,h,.074f);
+                pane.Put(new Vector3((a+d)*.5f,(h+DeckY)*.5f,-z),If(d-a>.1f,new Vector3(d-a,h-DeckY,.012f)));
+                float open=ambient ? tag=="move" ? 1-Ease(Phase(t,.42f,.72f)):0 :
+                    tag=="shelve" ? 1-Ease(Phase(t,.74f,1)) : Ease(Phase(t,.94f,1));
+                door.localPosition=new Vector3(x2,0,-z);
+                door.localRotation=Quaternion.Euler(0,-90*open,0);
+                const float low=DeckY+.06f;
                 for (int i=0;i<2;i++)
                 {
-                    rim[i].Span(0,width,i==0 ? 0:h-.047f,.047f,0,.052f);
-                    Post(rim[i+2],i*width,0,h,.063f,0);
+                    rim[i].Span(-width,0,i==0 ? low:h-.047f,.047f,0,.052f);
+                    Post(rim[i+2],-i*width,0,h,.063f,low);
                 }
-                grip.localPosition=new Vector3(width-.019f,h*.5f,-.026f);
-                window.Put(new Vector3(width*.5f,h*.5f,0),new Vector3(width,h,.013f))
+                grip.localPosition=new Vector3(-width+.019f,h*.5f,-.026f);
+                window.Put(new Vector3(-width*.5f,(h+low)*.5f,0),new Vector3(width,h-low,.013f))
                     .Paint(Color.Lerp(CellGlass,new Color(.96f,.83f,.69f,.045f),warm),.8f);
-                if (!age) return;
-                monitor.Fit(w*.2f,l*.5f+.25f,1.60f,2.70f,2.9f);
-                for(int i=0;i<3;i++) spare[i].Span(x0-1.48f,x0,i*.746f,.076f,.38f,2.42f);
-                Post(spare[3],x0-1.48f,-.81f,1.58f,.093f);
-                Post(spare[4],x0-1.48f,1.55f,1.58f,.093f);
             }
+
+            public void Dispose() => cells.Dispose();
         }
 
         // 대표 구성. 접촉 핀은 탭을 향하고 누름판 한가운데는 열어 둔다.
@@ -568,14 +684,14 @@ namespace BatteryFactory.App
             readonly CellArm needleArm;
             readonly SealHead bar;
             readonly Transform port, hand, car;
-            readonly P support, glassBack, glassSide, pipe, outlet, chuck, riser;
+            readonly P support, pipe, outlet, chuck, riser;
             public DegasStation(MachineRig r)
             {
                 rail=new CellRail(r); needleArm=new CellArm(r,"needleDrive",.21f);
                 bar=new SealHead(r,"resealFace");
                 port=r.Mount("pzhood",Vector3.zero); hand=Dial(r);
                 car=r.Mount("pzslide",Vector3.zero);
-                support=Bar(r); glassBack=Window(r); glassSide=Window(r);
+                support=Bar(r);
                 pipe=Tube(r); outlet=Tube(r); chuck=Shoe(r); riser=Tube(r);
             }
             public void Fit(P needle,float w,float l,float mid,float seal,float press,float gas,Color heat,float raise)
@@ -598,8 +714,6 @@ namespace BatteryFactory.App
                 bar.Fit(tip,.16f,l+.2f,mid,heat,seat,top-.19f);
                 car.localPosition=new Vector3(x,top,rear-.16f);
                 Along(support,x,top,seat.z,rear-.16f,.126f,.104f);
-                glassBack.Span(-w*.5f-.31f,w+.49f,0,top,rear,.016f);
-                Along(glassSide,w+.49f,top*.5f,-l*.5f,rear,.016f,top);
             }
         }
 
@@ -634,6 +748,30 @@ namespace BatteryFactory.App
                 Along(bridge,x,top,-l*.45f,rear,.152f,.09f);
                 bin.Fit(w*.75f+1.48f,0,w*.5f+.73f,l+.32f,-.18f);
                 chute.Put(new Vector3(w*.5f+.6f,-.124f,0),new Vector3(1.12f,.051f,l+.1f)).Rot(0,0,-8);
+            }
+        }
+
+        // 접기를 마친 셀을 받아 내보내는 짧은 벨트
+        sealed class Outfeed
+        {
+            readonly P belt, body;
+            readonly P[] rollers, rails;
+            public Outfeed(MachineRig r)
+            {
+                belt=Shoe(r); body=Bar(r);
+                rollers=Many(2,()=>Tube(r)); rails=Many(2,()=>Bar(r));
+            }
+            public void Fit(float w,float l)
+            {
+                float right=-w*.5f-.03f, left=-1.5f*w-.41f, z=l*.5f+.12f;
+                belt.Span(left+.08f,right-.08f,-.06f,.066f,0,2*z-.06f);
+                body.Span(left+.1f,right-.1f,DeckY,-.14f-DeckY,0,2*z-.1f);
+                for(int i=0;i<2;i++)
+                {
+                    float x=i==0 ? left+.09f:right-.09f;
+                    Join(rollers[i],new Vector3(x,-.075f,-z),new Vector3(x,-.075f,z),.15f);
+                    rails[i].Span(left,right,-.13f,.09f,i==0 ? -z:z,.06f);
+                }
             }
         }
 
@@ -742,7 +880,7 @@ namespace BatteryFactory.App
         }
 
         MachineRig cupRig, insertRig, heatRig, vacRig, doseRig, closeRig, storeRig, chargeRig,
-            gasRig, trimRig, hemRig, exitRig;
+            gasRig, trimRig, hemRig, outRig, exitRig;
         Transform cabinetIron, cabinetBlack;
         P plainDeck, cellBed, mat;
         CupStation cupStation;
@@ -755,6 +893,7 @@ namespace BatteryFactory.App
         Charger charger;
         DegasStation exhaust;
         TrimStation trimmer;
+        Outfeed outfeed;
         HemRoll leftHem, rightHem;
         ExitStation tester;
 
@@ -777,32 +916,34 @@ namespace BatteryFactory.App
             charger=new Charger(chargeRig=new MachineRig(g,"charger"));
             exhaust=new DegasStation(gasRig=new MachineRig(g,"gas"));
             trimmer=new TrimStation(trimRig=new MachineRig(g,"trimmer"));
+            outfeed=new Outfeed(outRig=new MachineRig(g,"outfeed"));
             hemRig=new MachineRig(g,"hem");
             leftHem=new HemRoll(hemRig,"leftHem"); rightHem=new HemRoll(hemRig,"rightHem");
             tester=new ExitStation(exitRig=new MachineRig(g,"exit"));
         }
 
         void DrawCellRigs(WorkpieceState s,WorkpieceSpec w,string kind,string tag,float t,VisualParams v,
-            float width,float length,float thick,float mid,float seal,Color heat)
+            float width,float length,float thick,float mid,float seal,Color heat,Vector3 slide)
         {
             bool filling=kind=="filling", closing=kind=="vacuum_seal", micro=microMix>0;
-            bool storage=tag=="hot" || tag=="age" || tag=="wet";
+            bool storage=kind=="wetting" || kind=="hot_aging" || kind=="rt_aging";
             bool charge=kind=="formation" || kind=="cycling", exit=tag=="grade" || tag=="check";
-            bool cut=tag=="trim", edge=tag=="edge", gas=kind=="degassing";
+            bool cut=tag=="trim", leaving=kind=="trimming" && tag=="exit", edge=tag=="edge" || leaving, gas=kind=="degassing";
             cupRig.Show(tag=="form"); insertRig.Show(tag=="insert"); heatRig.Show(tag=="seal");
-            vacRig.Show(filling || closing); doseRig.Show(filling); closeRig.Show(closing);
+            vacRig.Show(filling || closing || gas); doseRig.Show(filling); closeRig.Show(closing);
             storeRig.Show(storage); chargeRig.Show(charge); gasRig.Show(gas);
-            trimRig.Show(cut); hemRig.Show(edge); exitRig.Show(exit);
+            trimRig.Show(cut); hemRig.Show(edge && !leaving); outRig.Show(kind=="trimming" && !cut); exitRig.Show(exit);
             // 두 화면에서는 보이지 않는 발과 뒤판 이면을 빼고 바닥을 같은 크기의 판으로 그린다.
             if (cabinetIron.gameObject.activeSelf==micro) cabinetIron.gameObject.SetActive(!micro);
             if (cabinetBlack!=null && cabinetBlack.gameObject.activeSelf==micro) cabinetBlack.gameObject.SetActive(!micro);
             plainDeck.Put(new Vector3(0,-.92f,-.25f),If(micro,new Vector3(10.56f,.14f,7.08f)));
             bool bed=tag!="form" && !exit && !charge;
             float x=edge || cut ? 0 : width*.25f;
-            float span=edge ? width-2*seal-.042f : cut ? width : 1.5f*width+(storage ? .67f:.46f);
-            float depth=length+(edge ? 0:storage ? .84f:.69f);
-            mat.Put(new Vector3(x,-.036f,0),If(bed,new Vector3(span,.088f,depth)));
-            cellBed.Put(new Vector3(x,(DeckY-.068f)*.5f,0),If(bed,new Vector3(span-.035f,-DeckY-.068f,depth-.053f)));
+            float span=edge ? width-2*seal-.042f : cut ? width : 1.5f*width+(storage ? .36f:.46f);
+            float depth=length+(edge ? 0:storage ? .5f:.69f);
+            // 선반에서는 받침이 트레이가 되어 셀과 함께 움직인다.
+            mat.Put(new Vector3(x,-.036f,0)+(storage ? slide:Vector3.zero),If(bed,new Vector3(span,.088f,depth)));
+            cellBed.Put(new Vector3(x,(DeckY-.068f)*.5f,0),If(bed && !storage,new Vector3(span-.035f,-DeckY-.068f,depth-.053f)));
             if (tag=="form") cupStation.Fit(punch,width,length,mid);
             if (tag=="insert") lidStation.Fit(width,length,mid,thick,packRoot.localPosition.y,upper.T.localPosition.y,s[Ce.Lid]);
             if (tag=="seal")
@@ -818,22 +959,37 @@ namespace BatteryFactory.App
                 if (filling) dosing.Fit(nozzle,width,length,s[Ce.Fill],h);
                 else lastSeal.Fit(width,length,seal,mid,h,tag=="close" ? MachineCycle.Tool01("vacuum_seal",Mathf.Min(t,.9999f)):0,heat);
             }
-            if (storage) store.Fit(tag,width,length,t,tag=="hot" && w.HotDays>0 ? Phase(t,0,.3f):0,FactoryLine.HeatColor(v.HotHeat));
+            if (storage)
+            {
+                // 고온은 데워지고, 셀이 상온으로 나간 뒤에는 식는다.
+                float warm=w.HotDays<=0 ? 0 : tag=="hot" ? Phase(t,0,.3f) : tag=="move" ? 1-Phase(t,.4f,1) : 0;
+                store.Fit(w,kind,tag,width,length,thick,t,warm,FactoryLine.HeatColor(v.HotHeat),kind=="wetting" ? .02f:.24f,slide);
+                if (tag=="move") Labels.Add(("상온 선반",new Vector3(-width*.5f,StorageTop(thick),-length*.5f)));
+                if (tag=="move" || (kind=="hot_aging" && tag=="shelve"))
+                    Labels.Add(("따뜻한 방",new Vector3(tag=="move" ? WarmStep(width)+width*.3f:width*.3f,StorageTop(thick),-length*.5f)));
+            }
             if (charge) charger.Fit(tray,clamps,width,length,cellRoot.localScale.x,mid,micro,kind=="cycling");
             if (gas)
             {
                 float re=s[Ce.Reseal];
                 float press=tag=="reseal" && re<1 ? MachineCycle.Tool01("degassing",MachineCycle.StagePhase("degassing","reseal",re),1):0;
                 // 뚫는 동안에는 바를 더 올려 바늘 끝이 보이게 하고, 단계 끝에 대기 높이로 내린다
-                float raise=tag=="degas" ? .8f*(1-Ease(Phase(t,.86f,1))) : 0;
+                float raise=tag=="shut" || tag=="pump" ? .8f : tag=="degas" ? .8f*(1-Ease(Phase(t,.86f,1))) : 0;
+                float closed=Ease(s[Ce.Chamber]);
+                vacStation.Fit(width+.2f,length,mid+2.55f,1-closed,s[Ce.Draw]);
+                if (tag=="shut" || tag=="open") Labels.Add((closed>.98f ? "닫힌 챔버" : tag=="shut" ? "내려오는 앞 창":"올라가는 앞 창",
+                    new Vector3(width*.25f,1.3f+1-closed,-length*.5f-.45f)));
+                if (tag=="pump") Labels.Add(("빠지는 공기",new Vector3(width*1.2f,.9f,length*.3f)));
                 exhaust.Fit(needle,width,length,mid,seal,press,s[Ce.Gas],heat,raise);
             }
+            if (kind=="trimming" && !cut) outfeed.Fit(width,length);
             if (cut) trimmer.Fit(knife,width,length,mid);
-            if (edge)
+            if (edge && !leaving)
             {
                 leftHem.Fit(seals[2],mid,length,-1);
                 rightHem.Fit(seal4,mid,length,1);
             }
+            if (leaving) Labels.Add(("다 접은 셀",slide+new Vector3(0,mid+thick*.5f+.1f,0)));
             if (exit) tester.Fit(tag=="check",width,length,mid,thick,sticker,s[Ce.Grade],s[Ce.Check]);
         }
     }

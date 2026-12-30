@@ -47,7 +47,7 @@ namespace BatteryFactory.App.Tests
                 var steps = ProcessCatalog.Steps();
                 Assert.AreEqual(25, steps.Count, method);
                 CollectionAssert.AreEqual(new[] { "electrode", "assembly", "activation" }, steps.Select(s => s.Def.Zone).Distinct().ToList());
-                CollectionAssert.AreEqual(new[] { 4, 10, 7 }, ProcessCatalog.Zones.Select(z => ProcessCatalog.CountOf(z.Id)).ToList());
+                CollectionAssert.AreEqual(new[] { 8, 10, 7 }, ProcessCatalog.Zones.Select(z => ProcessCatalog.CountOf(z.Id)).ToList());
                 CollectionAssert.AreEqual(Enumerable.Range(1, 21).ToList(), steps.Select(s => s.No).Distinct().OrderBy(x => x).ToList(), "번호는 1부터 빠짐없이");
                 var engine = GameSession.Backend.Simulate(GameSession.Clone(GameSession.Request)).Result.Steps.Select(s => s.StepId).ToList();
                 CollectionAssert.AreEquivalent(engine, GameSession.ChainIds(), method);

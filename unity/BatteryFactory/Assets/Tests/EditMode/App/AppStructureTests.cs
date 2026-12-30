@@ -198,7 +198,7 @@ namespace BatteryFactory.App.Tests
                 foreach (var method in ProcessCatalog.Methods)
                 {
                     line.Build(method);
-                    Assert.AreEqual(15, line.Nodes.Count, method);
+                    Assert.AreEqual(17, line.Nodes.Count, method);
                     GameSession.Request = new SimulateRequest { StackingMethod = method };
                     CollectionAssert.AreEquivalent(ProcessCatalog.Steps().Select(x => x.NodeId).Distinct().ToList(), line.Nodes.Select(n => n.StepId).ToList(), "모든 공정에 설비가 있고 남는 설비가 없음");
                     var cam = camGo.GetComponent<Camera>();

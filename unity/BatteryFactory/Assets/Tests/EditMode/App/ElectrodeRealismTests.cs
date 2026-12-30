@@ -219,7 +219,7 @@ namespace BatteryFactory.App.Tests
         {
             var point = view.transform.TransformPoint(local);
             var screen = view.Cam.WorldToViewportPoint(point);
-            Assert.That(screen.z,Is.InRange(.1f,18f),tag);
+            Assert.That(screen.z,Is.InRange(.1f,30f),tag);
             Assert.That(screen.x,Is.InRange(.01f,.99f),tag);
             Assert.That(screen.y,Is.InRange(.01f,.99f),tag);
             var rig = view.GetComponentsInChildren<Transform>().Single(t => t.name == "cyf_coater");
@@ -310,7 +310,7 @@ namespace BatteryFactory.App.Tests
                 var point = target.transform.TransformPoint(
                     (vertices[indices[3*i]]+vertices[indices[3*i+1]]+vertices[indices[3*i+2]])/3);
                 var screen = camera.WorldToViewportPoint(point);
-                if (screen.z<.1f || screen.z>18 || screen.x<.015f || screen.x>.985f || screen.y<.015f || screen.y>.985f) continue;
+                if (screen.z<.1f || screen.z>30 || screen.x<.015f || screen.x>.985f || screen.y<.015f || screen.y>.985f) continue;
                 if (!obstacles.Any(r => Blocks(r,camera.transform.position,point)) && ++visible>=3) return;
             }
             Assert.Fail(tag+"/"+target.name+" 가림");

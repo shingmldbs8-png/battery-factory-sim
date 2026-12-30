@@ -12,7 +12,7 @@ namespace BatteryFactory.App
         /// <summary>URP_PC의 두 번째 렌더러 (틈새 그림자 있음, StageSetup이 만든다).</summary>
         public const int StageRenderer = 1;
         /// <summary>그림자 해상도를 무대에 몰아주려고 카메라가 보는 거리를 줄인다.</summary>
-        const float StageFar = 18f, PlainFar = 60f;
+        const float StageFar = 30f, PlainFar = 60f;
 
         /// <summary>장면 묶음 아래에 조명을 둔다. 묶음이 꺼지면 함께 꺼진다.</summary>
         public static void BuildLights(Transform group)

@@ -49,7 +49,7 @@ namespace BatteryFactory.App
         public string EngineId;
         /// <summary>라인에서 이 공정을 하는 설비 id.</summary>
         public string NodeId;
-        /// <summary>화면에 쓰는 번호. 파우치는 공정표 번호, 원통형은 순서대로 다시 매긴 번호 (양극·음극은 같은 번호).</summary>
+        /// <summary>화면에 쓰는 번호. 이 방식에서 나오는 순서대로 1부터 (양극·음극은 같은 번호).</summary>
         public int No;
 
         public bool IsAnode => Key.StartsWith("anode");
@@ -114,7 +114,7 @@ namespace BatteryFactory.App
                     list.Add(Make(d, pol + "." + d.Id, pol + "." + d.Engine));
             foreach (var d in defs.Where(x => !x.Polar))
                 list.Add(Make(d, d.Id, d.Engine == "stack" ? method : d.Engine));
-            foreach (var s in list) s.No = IsCylinder(method) ? defs.IndexOf(s.Def) + 1 : s.Def.No;
+            foreach (var s in list) s.No = defs.IndexOf(s.Def) + 1;
             return steps[method] = list;
         }
 
@@ -130,6 +130,9 @@ namespace BatteryFactory.App
                 case "vacuum_seal": return "vacuum_seal";
                 case "wetting": return "aging_degassing";
                 case "cycling": return "formation";
+                // 가스 빼기와 자르기는 에이징실과 다른 설비에서 한다 (22_flow_match)
+                case "degassing": return "degas_seal";
+                case "trimming": return "trimmer";
                 // 원통형 조립 설비 (FactoryLine.Cylinder.cs)
                 case "cyl_tab":
                 case "cyl_notch": return "cyl_prep";
@@ -163,8 +166,8 @@ namespace BatteryFactory.App
 
         public static ZoneDef Zone(string id) => Data.Zones.Find(z => z.Id == id);
 
-        /// <summary>구간 탭에 쓰는 공정 수 (전극은 양극·음극을 한 번만 센다).</summary>
-        public static int CountOf(string zone) => OfZone(zone).Select(s => s.No).Distinct().Count();
+        /// <summary>구간의 공정 수. 전극은 양극과 음극을 따로 센다 (제작 화면과 같은 수).</summary>
+        public static int CountOf(string zone) => OfZone(zone).Count;
 
         /// <summary>설비가 쓰는 조건·결과의 엔진 공정 id (진공 실링기는 파우치 실링과 같은 조건).</summary>
         public static string EngineOfNode(string nodeId)
@@ -172,6 +175,9 @@ namespace BatteryFactory.App
             switch (nodeId)
             {
                 case "vacuum_seal": return "pkg";
+                // 에이징의 위험은 "덜 스며듦"뿐이라 에이징실에만 표시한다
+                case "degas_seal":
+                case "trimmer": return null;
                 case "cyl_prep": return FirstOfNode(nodeId)?.EngineId ?? "tab_weld";
                 case "cyl_disc": return "tab_weld";
                 case "cyl_insert":

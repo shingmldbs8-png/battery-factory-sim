@@ -40,6 +40,22 @@ namespace BatteryFactory.App
             cyExit = new RoundExit(cyExitRig = new MachineRig(g,"roundExit"));
         }
 
+        // 화면용 값. 따뜻한 방 한 칸의 폭과 받침대까지의 거리.
+        static float CanDoor(float r) => 2*r+.62f;
+        const float CanDock = 1.62f;
+        static Vector3 CanSlide(WorkpieceState s,string kind,float half,float r)
+        {
+            if (kind!="wetting" && kind!="hot_aging" && kind!="rt_aging") return Vector3.zero;
+            float into=1-Ease(s[Ce.Shelf]), side=0;
+            if (kind=="rt_aging")
+            {
+                float room=s[Ce.Room];
+                into=Mathf.Max(into,Ease(Phase(room,0,.34f))-Ease(Phase(room,.66f,1)));
+                side=(half+.43f+CanDoor(r)*.5f)*(1-Ease(Phase(room,.34f,.66f)));
+            }
+            return new Vector3(side,0,-(CanDock+r)*into);
+        }
+
         // 화면용 값. 가운데 셀과 이웃 셀에 같은 자리를 쓴다.
         static int RoundSlot(int i) => i==0 ? 0 : i%2==0 ? i/2 : -(i+1)/2;
 
@@ -49,7 +65,7 @@ namespace BatteryFactory.App
             if (microRoot.parent != here) microRoot.SetParent(here, false);
             if (extrasRoot.parent != here) extrasRoot.SetParent(here, false);
 
-            bool wet = tag=="wet", load = tag=="load", room = tag=="hot" || tag=="age";
+            bool wet = kind=="wetting", load = tag=="load", room = kind=="hot_aging" || kind=="rt_aging";
             bool curve = kind=="cycling", micro = tag=="charge" || curve;
             bool qc = tag=="check", exit = qc || tag=="grade";
             cyStorageRig.Show(wet || room);
@@ -68,9 +84,12 @@ namespace BatteryFactory.App
             float z=load ? -1.04f*(1-Ease(Phase(s[Ce.Tray],0,.5f))) : 0;
             float floor=load ? .38f : micro ? .205f : exit ? 0 : .04f;
             float spin=qc ? 360*Phase(s[Ce.Check],.05f,.95f) : 0;
-            var at=new Vector3(micro ? -1.55f:0,floor,z);
+            var home=new Vector3(micro ? -1.55f:0,floor,z);
+            // 지금 셀만 선반을 드나든다. 이웃 셀은 제자리에 있다.
+            var slide=CanSlide(s,kind,half,r);
+            var at=home+slide;
             var look=CanLook.Of(s,w);
-            look.Cut=wet ? 130:0;
+            look.Cut=wet ? 130*Ease(Phase(s[Ce.Shelf],.7f,1)):0;
             look.DryCore=w.Defect("aging_degassing")=="poor_wetting" || w.Defect("filling")!=null;
             if (!wet)
             {
@@ -85,7 +104,7 @@ namespace BatteryFactory.App
             for (int i=0;i<5;i++)
             {
                 bool on=i<count;
-                var pos=at+new Vector3(RoundSlot(i)*pitch,0,wet && i>0 ? .58f:0);
+                var pos=(i==0 ? at:home)+new Vector3(RoundSlot(i)*pitch,0,wet && i>0 ? .58f:0);
                 if (i>0)
                 {
                     cyNeighbors[i-1].Put(pos+Vector3.up*.75f,If(on,new Vector3(2*r,.75f,2*r)))
@@ -110,9 +129,14 @@ namespace BatteryFactory.App
             DrawMicro(s,micro,v);
             if (room || wet)
             {
-                float warm=tag=="hot" && w.HotDays>0 ? Phase(t,0,.3f):0;
-                cyStorage.Fit(tag,half,r,pitch,t,warm,FactoryLine.HeatColor(v.HotHeat),w.Tabless);
-                if (tag=="hot") Labels.Add(("따뜻한 방",new Vector3(-half-.18f,1.88f,-.73f)));
+                float warm=w.HotDays<=0 ? 0 : tag=="hot" ? Phase(t,0,.3f) : tag=="move" ? 1-Phase(t,.4f,1) : 0;
+                cyStorage.Fit(kind,tag,half,r,pitch,t,warm,FactoryLine.HeatColor(v.HotHeat),w.Tabless,slide);
+                if (kind=="hot_aging") Labels.Add(("따뜻한 방",new Vector3(-half-.18f,1.88f,-.73f)));
+                if (tag=="move")
+                {
+                    Labels.Add(("따뜻한 방",new Vector3(half+.43f+CanDoor(r)*.5f,2.05f,-.73f)));
+                    Labels.Add(("상온 선반",new Vector3(0,2.05f,.9f)));
+                }
             }
             DrawCylinderChecks(s,w,contact,r,spin,exit,qc);
 
@@ -121,15 +145,15 @@ namespace BatteryFactory.App
                 DrawCurve(true, new Vector3(1.15f, 2.45f, 0.25f), 2.8f, 1.05f, w.Discharge.Count > 0 ? s[Ce.Measure] : 0f, u => SampleCurve(w.Discharge, u), Warn);
                 Labels.Add(("방전 전압 곡선 (0.2C)", new Vector3(1.15f, 3.05f, 0.25f)));
             }
-            else if (tag == "age")
+            else if (kind == "rt_aging")
             {
                 DrawCurve(true, new Vector3(0, 2.72f, 0.9f), 2.6f, 0.8f, s[Ce.Days],
                     u => 0.45f + 0.45f * Mathf.Exp(-4f * u) + 0.10f * Mathf.Exp(-3f * u) * Mathf.Sin(u * 30f), PassGreen);
-                Labels.Add(("전압이 안정되는 모습 (그림)", new Vector3(0, 3.22f, 0.9f)));
+                if (tag == "age") Labels.Add(("전압이 안정되는 모습 (그림)", new Vector3(0, 3.22f, 0.9f)));
             }
             else DrawCurve(false, Vector3.zero, 1f, 1f, 0f, u => 0f, Warn);
 
-            if (wet)
+            if (tag=="wet")
             {
                 float reach=s[Ce.Wet];
                 if (reach>.15f) Labels.Add(("위아래 끝부터 젖어요",new Vector3(r+.16f,1.24f,-r*.5f)));
@@ -181,6 +205,9 @@ namespace BatteryFactory.App
         {
             switch (tag)
             {
+                case "shelve": return kind=="wetting" ? new Pose(0,.62f,-.6f,-16,17,7.0f,1.3f) : new Pose(0,.85f,-.6f,-16,17,8.4f,1.45f);
+                case "move": return new Pose(.35f,.95f,-.5f,-12,17,9.6f,1.55f);
+                case "leave": return new Pose(-.35f,1.25f,-.4f,-14,15,9.0f,1.4f);
                 case "wet": return new Pose(-.012f,.79f,0,-8,12,4.35f,1.12f);
                 case "load": return new Pose(.18f,1.10f,-.24f,-8,4,6.35f,1.54f);
                 case "charge": return new Pose(.23f,1,0,-6,8,6.8f,1.46f);
