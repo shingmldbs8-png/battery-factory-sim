@@ -81,13 +81,15 @@ namespace BatteryFactory.App.Tests
             {
                 var chain = Chain(method);
                 var segs = ProductionTimeline.Build(chain, ViewMode.Detail);
-                Assert.IsTrue(segs.All(s => s.Stage != null), "모든 장면이 세부 단계");
+                var acts = segs.Where(s => !s.IsMove).ToList();
+                Assert.IsTrue(acts.All(s => s.Stage != null), "모든 장면이 세부 단계");
                 CollectionAssert.AreEqual(chain, segs.Select(s => s.StepId).Distinct().ToList(), "공정 순서대로");
-                Assert.AreEqual(seconds, ProductionTimeline.TotalSeconds(segs), 1e-3f, method);
+                Assert.AreEqual(seconds, ProductionTimeline.TotalSeconds(acts), 1e-3f, method);
+                float all = seconds + segs.Count(s => s.IsMove) * DetailCatalog.MoveSeconds(ViewMode.Detail);
                 var d = new ProductionDirector(segs);
                 d.Start();
                 d.SetSpeed(4f);
-                Assert.AreEqual(seconds / 4f, d.Remaining, 1e-3f, "4배속 길이");
+                Assert.AreEqual(all / 4f, d.Remaining, 1e-3f, "4배속 길이");
             }
             Assert.AreEqual(DetailCatalog.KeyStageSeconds, DetailCatalog.SecondsOf("anode.coating", "dry"));
             Assert.AreEqual(DetailCatalog.StageSeconds, DetailCatalog.SecondsOf("anode.coating", "die"));

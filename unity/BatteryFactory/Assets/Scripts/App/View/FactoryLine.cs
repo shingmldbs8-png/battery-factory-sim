@@ -102,6 +102,11 @@ namespace BatteryFactory.App
             var old = goods;
             goods = new LineGoods(spec);
             foreach (var m in movers) m.Fill(goods);
+            if (loadKind != null)
+            {
+                loadKind = null;
+                if (ByCart) Load(GoodsFor(moveKey.Split('>')[0]));
+            }
             old?.Dispose();
         }
 
@@ -142,8 +147,8 @@ namespace BatteryFactory.App
             ZoneLabels.Add(("양극 라인", L(-12f, 0.2f, CathodeZ - 2.2f), "zone-cathode"));
             ZoneLabels.Add(("음극 라인", L(-12f, 0.2f, AnodeZ - 3f), "zone-anode"));
             ZoneLabels.Add(("조립", L(8.5f, 0.2f, -2.9f), "zone-assembly"));
-            ZoneLabels.Add(("조립 (주액·실링)", L(11.6f, 0.2f, ActivationZ - 2.9f), "zone-assembly"));
-            ZoneLabels.Add(("활성화", L(-2.2f, 0.2f, ActivationZ - 2.9f), "zone-activation"));
+            ZoneLabels.Add(("조립 (주액·실링)", L(11.6f, 0.2f, ActivationZ - 3.5f), "zone-assembly"));
+            ZoneLabels.Add(("활성화", L(-2.2f, 0.2f, ActivationZ - 3.5f), "zone-activation"));
 
             // 전극 라인 (양극·음극 같은 설비, 집전체 색만 다름)
             foreach (var (pol, z) in new[] { ("cathode", CathodeZ), ("anode", AnodeZ) })
@@ -161,6 +166,7 @@ namespace BatteryFactory.App
             if (ProcessCatalog.IsCylinder(stackingMethod)) BuildCylinderLine(stackingMethod);
             else BuildPouchLine(stackingMethod);
             foreach (var n in Nodes) n.BuildCollider();
+            BuildCart();
             FillBelts(new WorkpieceSpec { Method = stackingMethod });
         }
 

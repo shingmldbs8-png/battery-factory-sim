@@ -271,6 +271,11 @@
 .cross-view { width: 340px; height: 170px; border-width: 1px; border-color: var(--line); margin-right: 14px; border-radius: 6px; flex-shrink: 0; }
 .prod-right { flex-grow: 1; flex-shrink: 1; }
 .prod-caption { color: var(--text2); font-size: 17px; white-space: normal; }
+.prod-actions { flex-direction: row; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+.prod-action { font-size: 15px; padding: 3px 8px; border-radius: 6px; color: var(--muted); background-color: var(--bg3); white-space: nowrap; }
+.prod-action.done { color: rgb(28, 84, 134); background-color: var(--accent-soft); }
+.prod-action.now { color: var(--on-accent); background-color: var(--accent); }
+.prod-action-gap { font-size: 15px; color: var(--muted); margin: 0 3px; }
 .prod-warn { color: rgb(126, 76, 4); font-size: 16px; white-space: normal; margin-top: 4px; }
 .prod-values { flex-direction: row; flex-wrap: wrap; margin-top: 6px; }
 .prod-card { background-color: var(--bg3); border-radius: 6px; padding: 6px 10px; margin-right: 8px; margin-top: 4px; min-width: 170px; }

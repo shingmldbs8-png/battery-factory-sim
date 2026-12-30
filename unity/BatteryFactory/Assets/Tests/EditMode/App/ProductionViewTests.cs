@@ -155,17 +155,17 @@ namespace BatteryFactory.App.Tests
             GameSession.Request = new SimulateRequest();
             var chain = ProcessCatalog.Keys();
             var follow = ProductionTimeline.Build(chain, ViewMode.Follow, null);
-            Assert.AreEqual(26, follow.Count, "양극 4 + 음극 4 + 조립 9 + 활성화 9");
-            Assert.AreEqual(78f, ProductionTimeline.TotalSeconds(follow), 1e-3);
-            CollectionAssert.AreEqual(chain, follow.Select(x => x.StepId).ToList(), "공정 순서대로");
+            Assert.AreEqual(26, follow.Count(x => !x.IsMove), "양극 4 + 음극 4 + 조립 9 + 활성화 9");
+            CollectionAssert.AreEqual(chain, follow.Where(x => !x.IsMove).Select(x => x.StepId).ToList(), "공정 순서대로");
 
             var overview = ProductionTimeline.Build(chain, ViewMode.Overview, null);
-            Assert.AreEqual(ProductionTimeline.OverviewSeconds, ProductionTimeline.TotalSeconds(overview), 1e-3);
+            Assert.AreEqual(26, overview.Count(x => !x.IsMove));
+            Assert.Less(ProductionTimeline.TotalSeconds(overview), ProductionTimeline.TotalSeconds(follow));
 
             var detail = ProductionTimeline.Build(chain, ViewMode.Detail, new HashSet<string> { "cathode.coating" });
             var stages = DetailCatalog.For("cathode.coating");
-            Assert.AreEqual(25 + stages.Length, detail.Count);
-            var coat = detail.Where(x => x.StepId == "cathode.coating").ToList();
+            Assert.AreEqual(25 + stages.Length, detail.Count(x => !x.IsMove));
+            var coat = detail.Where(x => x.StepId == "cathode.coating" && !x.IsMove).ToList();
             CollectionAssert.AreEqual(stages.Select(x => x.Tag).ToList(), coat.Select(x => x.Stage.Tag).ToList());
             Assert.IsTrue(coat.All(x => x.StageCount == stages.Length && Mathf.Approximately(x.Duration, DetailCatalog.SecondsOf(x.StepId, x.Stage.Tag))));
 

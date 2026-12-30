@@ -39,6 +39,11 @@ namespace BatteryFactory.App
         public float Duration;
         /// <summary>공정 순서 (진행 막대 칸).</summary>
         public int StepIndex;
+        /// <summary>공정 하나를 한 장면으로 볼 때 동작마다의 초. 세부 단계 장면이면 null.</summary>
+        public float[] Parts;
+        /// <summary>옮기기 장면이면 다음 공정의 이름표. StepId는 방금 끝난 공정이다.</summary>
+        public string MoveTo;
+        public bool IsMove => MoveTo != null;
     }
 
     public static class DetailCatalog
@@ -67,6 +72,18 @@ namespace BatteryFactory.App
             if (k == "cyl_wind/wind") return WindSeconds;
             return keyStages.Contains(k) ? KeyStageSeconds : StageSeconds;
         }
+
+        /// <summary>보기마다 동작 하나의 1배속 초 (22_flow_match 22.4).</summary>
+        public static float ActionSeconds(ViewMode mode, string stepId, string tag)
+        {
+            if (mode == ViewMode.Detail) return SecondsOf(stepId, tag);
+            string k = KindOf(stepId) + "/" + tag;
+            bool key = keyStages.Contains(k) || k == "formation/charge" || k == "cyl_wind/wind";
+            return mode == ViewMode.Overview ? key ? 1.8f : 1.2f : key ? 2.6f : 1.6f;
+        }
+
+        /// <summary>설비에서 설비로 옮기는 장면의 1배속 초.</summary>
+        public static float MoveSeconds(ViewMode mode) => mode == ViewMode.Detail ? 1.2f : 0.8f;
 
         /// <summary>공정 id에서 양극/음극 접두어를 뗀 종류 (mixing, coating …).</summary>
         public static string KindOf(string stepId) =>
@@ -375,11 +392,6 @@ namespace BatteryFactory.App
 
     public static class ProductionTimeline
     {
-        /// <summary>공정 따라가기: 공정 하나당 1배속 초.</summary>
-        public const float FollowSeconds = 3f;
-        /// <summary>전체 흐름: 라인 전체 1배속 초.</summary>
-        public const float OverviewSeconds = 32f;
-
         /// <param name="detailSteps">공정 상세에서 세부 단계로 볼 공정. null이면 전부 (R-40).</param>
         /// <param name="only">이 번호의 공정만 (구간 재생 R-55). null이면 전부. StepIndex는 전체 순서 번호 그대로.</param>
         public static List<Segment> Build(IList<string> chain, ViewMode mode, ICollection<string> detailSteps = null, ICollection<int> only = null)
@@ -389,6 +401,11 @@ namespace BatteryFactory.App
             {
                 if (only != null && !only.Contains(i)) continue;
                 var id = chain[i];
+                if (i > 0 && (only == null || only.Contains(i - 1)) && NeedsMove(chain[i - 1], id))
+                    list.Add(new Segment
+                    {
+                        StepId = chain[i - 1], StepIndex = i - 1, MoveTo = id, Duration = DetailCatalog.MoveSeconds(mode),
+                    });
                 var stages = DetailCatalog.For(id);
                 if (mode == ViewMode.Detail && (detailSteps == null || detailSteps.Contains(id)) && stages.Length > 0)
                 {
@@ -400,13 +417,23 @@ namespace BatteryFactory.App
                         });
                     continue;
                 }
-                list.Add(new Segment
-                {
-                    StepId = id, StepIndex = i,
-                    Duration = mode == ViewMode.Overview ? OverviewSeconds / Math.Max(1, chain.Count) : FollowSeconds,
-                });
+                // 공정 상세에서 짧게 볼 공정은 따라가기 시간을 쓴다
+                var parts = new float[stages.Length];
+                float total = 0f;
+                for (int k = 0; k < parts.Length; k++)
+                    total += parts[k] = DetailCatalog.ActionSeconds(mode == ViewMode.Detail ? ViewMode.Follow : mode, id, stages[k].Tag);
+                list.Add(new Segment { StepId = id, StepIndex = i, Parts = parts, Duration = Math.Max(1f, total) });
             }
             return list;
+        }
+
+        /// <summary>두 공정의 설비가 다르면 옮긴다. 양극 라인에서 음극 라인으로 넘어갈 때는 옮기는 물건이 없다.</summary>
+        public static bool NeedsMove(string from, string to)
+        {
+            if (from.StartsWith("cathode.") && to.StartsWith("anode.")) return false;
+            var a = ProcessCatalog.Find(from);
+            var b = ProcessCatalog.Find(to);
+            return a != null && b != null && a.NodeId != b.NodeId;
         }
 
         /// <summary>공정 하나만 세부 단계로 (작동 과정 보기).</summary>

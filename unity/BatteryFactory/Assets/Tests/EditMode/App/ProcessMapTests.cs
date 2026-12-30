@@ -64,6 +64,8 @@ namespace BatteryFactory.App.Tests
                     Assert.IsTrue(segs.All(x => steps[x.StepIndex].Key == x.StepId), "번호는 전체 순서 그대로");
                     sum += ProductionTimeline.TotalSeconds(segs);
                 }
+                // 구간과 구간 사이의 옮기기(전극 → 조립 → 활성화) 두 번만 빠진다
+                sum += 2 * DetailCatalog.MoveSeconds(ViewMode.Detail);
                 Assert.AreEqual(ProductionTimeline.TotalSeconds(ProductionTimeline.Build(ProcessCatalog.Keys(), ViewMode.Detail)), sum, 1e-2f);
             }
         }

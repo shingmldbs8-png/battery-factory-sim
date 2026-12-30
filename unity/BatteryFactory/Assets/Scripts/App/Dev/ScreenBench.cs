@@ -8,6 +8,8 @@
 //   [-benchview overview]  제작 보기 방식 (overview, follow, detail. 없으면 detail)
 //   [-benchspec]  셀 설계 탭을 난이도·재료·한계별로 찍고, 막대를 움직일 때 반응 시간을 잰다 (21_cell_spec ST-161)
 //   [-benchmobile]  Windows에서 태블릿처럼 실행한다 (휴대용 화질, 큰 글자·버튼, 터치 안내 문구)
+//   [-benchtour activation]  제작 화면을 이 구간(electrode, assembly, activation)의 장면마다 멈춰 찍고, 이름표와 동작 이름 줄이 잘리는지 본다 (22_flow_match ST-164·166)
+//   [-benchstep build]  제작을 1배속으로 재생하는 동안의 평균 fps를 잰다. -benchview로 보기, -benchtour로 시작 구간을 고른다 (ST-165)
 // 저장(이어하기)은 건드리지 않는다.
 using System;
 using System.Collections;
@@ -25,7 +27,7 @@ namespace BatteryFactory.App
         string dir;
         float seconds = 30f;
         bool shots, play, spec;
-        string size, step, method, view;
+        string size, step, method, view, tour;
         int errors;
         readonly StringBuilder report = new StringBuilder();
 
@@ -61,6 +63,7 @@ namespace BatteryFactory.App
             b.step = After("-benchstep");
             b.method = After("-benchmethod");
             b.view = After("-benchview");
+            b.tour = After("-benchtour");
             GameSession.Persist = false;
             if (After("-benchsec") is string sec) float.TryParse(sec, NumberStyles.Float, CultureInfo.InvariantCulture, out b.seconds);
         }
@@ -127,8 +130,15 @@ namespace BatteryFactory.App
             }
             if (spec) yield return SpecTour(f);
             if (play) yield return PlayAll(f);
+            if (tour != null && step != "build") yield return Tour(f);
             string slit = step ?? ProcessCatalog.Keys().Find(k => DetailCatalog.KindOf(k) == "slit");
-            if (slit != "line")
+            if (slit == "build")
+            {
+                yield return Begin(f);
+                f.Director.SetSpeed(1f);
+                if (tour != null) f.Director.Jump(f.Director.Segments.FindIndex(s => ProcessCatalog.Find(s.StepId).Def.Zone == tour));
+            }
+            else if (slit != "line")
             {
                 f.WatchStep(slit);
                 f.Director.Paused = false;
@@ -251,6 +261,79 @@ namespace BatteryFactory.App
             scroll.scrollOffset = Vector2.zero;
         }
 
+        IEnumerator Begin(FactoryController f)
+        {
+            GameSession.ViewMode = Enum.TryParse(view, true, out ViewMode mode) ? mode : ViewMode.Detail;
+            f.Build();
+            float limit = Time.realtimeSinceStartup + 10f;
+            while (!f.Producing && Time.realtimeSinceStartup < limit) yield return null;
+        }
+
+        /// <summary>한 구간의 동작마다 멈춰 찍는다.</summary>
+        IEnumerator Tour(FactoryController f)
+        {
+            yield return Begin(f);
+            var d = f.Director;
+            var root = FindAnyObjectByType<UnityEngine.UIElements.UIDocument>().rootVisualElement;
+            int cut = 0, count = 0;
+            for (int k = 0; k < d.Segments.Count; k++)
+            {
+                var seg = d.Segments[k];
+                if (ProcessCatalog.Find(seg.MoveTo ?? seg.StepId).Def.Zone != tour) continue;
+                var stages = DetailCatalog.For(seg.StepId);
+                int acts = seg.Parts == null ? 1 : seg.Parts.Length;
+                for (int a = 0; a < acts; a++)
+                {
+                    float at = 0.55f;
+                    if (seg.Parts != null)
+                    {
+                        float before = 0f;
+                        for (int i = 0; i < a; i++) before += seg.Parts[i];
+                        at = (before + seg.Parts[a] * 0.55f) / seg.Duration;
+                    }
+                    if (a == 0) d.Jump(k);
+                    d.Paused = false;
+                    d.SetSpeed(2f);
+                    float guard = Time.realtimeSinceStartup + 12f;
+                    while (d.Index == k && d.SegmentProgress < at && Time.realtimeSinceStartup < guard) yield return null;
+                    d.Paused = true;
+                    yield return new WaitForSecondsRealtime(0.75f);
+                    string tag = seg.IsMove ? "move_" + seg.MoveTo : (seg.Stage ?? stages[a]).Tag;
+                    string bad = Clipped(root);
+                    if (bad != null) { cut++; report.AppendLine($"잘림 {seg.StepId}/{tag}: {bad}"); }
+                    string wrong = f.SceneMismatch();
+                    if (wrong != null) { cut++; report.AppendLine("설명과 다름 " + wrong); }
+                    yield return Shot($"{count++:00}_{seg.StepId.Replace('.', '_')}_{tag}");
+                }
+            }
+            report.AppendLine($"장면 {count}개, 잘리거나 다른 장면 {cut}개");
+            d.Paused = false;
+            d.Skip();
+            yield return null;
+            f.CloseFinished(false);
+        }
+
+        /// <summary>동작 이름 줄이 막대 밖으로 나가거나, 제작 중인 설비의 이름표가 화면이나 옆 창에 가리면 그 이름.</summary>
+        static string Clipped(UnityEngine.UIElements.VisualElement root)
+        {
+            var hud = UnityEngine.UIElements.UQueryExtensions.Q(root, className: "prod-hud").worldBound;
+            var line = UnityEngine.UIElements.UQueryExtensions.Q(root, "line-view").worldBound;
+            foreach (var l in UnityEngine.UIElements.UQueryExtensions.Query<UnityEngine.UIElements.Label>(root, className: "prod-action").ToList())
+            {
+                var b = l.worldBound;
+                if (b.width < 1f || b.xMin < hud.xMin || b.xMax > hud.xMax || b.yMin < hud.yMin || b.yMax > hud.yMax) return "동작 이름 " + l.text;
+            }
+            var names = UnityEngine.UIElements.UQueryExtensions.Query<UnityEngine.UIElements.Label>(root, className: "node-label").ToList();
+            var now = names.Find(x => x.text.Contains(" · "));
+            if (now == null) return null;
+            var n = now.worldBound;
+            if (n.xMin < line.xMin || n.xMax > line.xMax || n.yMin < line.yMin) return "이름표 화면 밖 " + now.text;
+            if (n.Overlaps(hud)) return "이름표가 막대에 가림 " + now.text;
+            foreach (var x in names)
+                if (x != now && x.resolvedStyle.visibility == UnityEngine.UIElements.Visibility.Visible && x.worldBound.Overlaps(n)) return now.text + " 겹침 " + x.text;
+            return null;
+        }
+
         /// <summary>제작을 처음부터 끝까지 재생한다. 끝나면 완성품, 결과, 파우치와의 비교 화면을 찍는다.</summary>
         IEnumerator PlayAll(FactoryController f)
         {
@@ -263,6 +346,7 @@ namespace BatteryFactory.App
             int frames = 0, last = d.Index;
             float t0 = Time.realtimeSinceStartup, worst = 0f;
             var seen = new System.Collections.Generic.HashSet<int> { last };
+            var wrong = new System.Collections.Generic.HashSet<string>();
             limit = t0 + 150f;
             while (f.Producing && Time.realtimeSinceStartup < limit)
             {
@@ -270,9 +354,12 @@ namespace BatteryFactory.App
                 frames++;
                 worst = Mathf.Max(worst, Time.unscaledDeltaTime);
                 if (d.Index >= 0 && d.Index < d.Segments.Count) seen.Add(d.Index);
+                string bad = f.SceneMismatch();
+                if (bad != null) wrong.Add(bad);
             }
             float sec = Time.realtimeSinceStartup - t0;
-            report.AppendLine($"전체 재생 {size ?? method ?? "파우치"}: {(f.Producing ? "시간 초과" : "완주")}, 단계 {seen.Count}/{d.Segments.Count}, {sec:F0}초, 평균 {frames / sec:F1} fps, 가장 느린 프레임 {worst * 1000f:F0} ms, 오류 {errors}개");
+            report.AppendLine($"전체 재생 {size ?? method ?? "파우치"}: {(f.Producing ? "시간 초과" : "완주")}, 단계 {seen.Count}/{d.Segments.Count}, {sec:F0}초, 평균 {frames / sec:F1} fps, 가장 느린 프레임 {worst * 1000f:F0} ms, 오류 {errors}개, 설명과 다른 순간 {wrong.Count}개");
+            foreach (var x in wrong) report.AppendLine("  " + x);
             yield return new WaitForSecondsRealtime(2f);
             yield return Shot("50_built");
             f.CloseFinished(true);

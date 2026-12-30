@@ -148,11 +148,27 @@ namespace BatteryFactory.App
             return s;
         }
 
+        /// <summary>장면의 지금 동작과 그 진행률. 옮기는 동안에는 방금 끝난 동작의 끝에 머문다.</summary>
+        public static (int stage, float t) Locate(Segment seg, float progress) =>
+            seg.IsMove ? (Mathf.Max(0, DetailCatalog.For(seg.StepId).Length - 1), 1f) : Locate(seg.StepId, seg.StageIndex, progress, seg.Parts);
+
         /// <summary>세부 단계가 없는 장면(전체 흐름·따라가기)은 공정 진행률을 단계들로 나눠 압축해 보여준다.</summary>
-        public static (int stage, float t) Locate(string stepId, int stageIndex, float progress)
+        /// <param name="parts">동작마다의 초. 없으면 똑같이 나눈다.</param>
+        public static (int stage, float t) Locate(string stepId, int stageIndex, float progress, float[] parts = null)
         {
             int n = DetailCatalog.For(stepId).Length;
             if (stageIndex >= 0 || n == 0) return (Mathf.Max(0, stageIndex), Mathf.Clamp01(progress));
+            if (parts != null && parts.Length == n)
+            {
+                float left = 0f;
+                foreach (var p in parts) left += p;
+                left *= Mathf.Clamp01(progress);
+                for (int i = 0; i < n; i++)
+                {
+                    if (left < parts[i] || i == n - 1) return (i, Mathf.Clamp01(left / Mathf.Max(0.001f, parts[i])));
+                    left -= parts[i];
+                }
+            }
             float x = Mathf.Clamp01(progress) * n;
             int k = Mathf.Min(n - 1, (int)x);
             return (k, Mathf.Clamp01(x - k));

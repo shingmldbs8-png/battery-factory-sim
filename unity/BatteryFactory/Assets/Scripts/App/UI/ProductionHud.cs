@@ -10,7 +10,7 @@ namespace BatteryFactory.App
     {
         public readonly VisualElement Root;
         readonly Label counter, title, caption, note, timeLeft, warn;
-        readonly VisualElement values, fill, ticks, zones, modeHost;
+        readonly VisualElement values, fill, ticks, zones, modeHost, actions;
         readonly List<int> tickIndex = new List<int>();
         readonly CrossSectionView cross;
         readonly Button pauseBtn, skipBtn;
@@ -50,6 +50,8 @@ namespace BatteryFactory.App
             warn = UiKit.Label("", "prod-warn");
             values = UiKit.Box("prod-values");
             right.Add(caption);
+            actions = UiKit.Box("prod-actions");
+            right.Add(actions);
             right.Add(warn);
             right.Add(values);
             body.Add(right);
@@ -130,6 +132,7 @@ namespace BatteryFactory.App
             Root.style.display = DisplayStyle.Flex;
             skipBtn.text = watch ? "닫기" : zoneOnly ? "구간 재생 끝내기" : "건너뛰고 완성품 보기 »";
             modeHost.style.display = watch ? DisplayStyle.None : DisplayStyle.Flex;
+            actions.style.display = watch ? DisplayStyle.None : DisplayStyle.Flex;   // 작동 과정 보기는 아래 칸이 동작이다
             zones.style.display = watch || zoneOnly ? DisplayStyle.None : DisplayStyle.Flex;
             UiKit.SelectSegment(modeHost, ModeId(GameSession.ViewMode));
         }
@@ -152,6 +155,38 @@ namespace BatteryFactory.App
                 int index = i;
                 tickIndex.Add(i);
                 ticks.Add(UiKit.Button(name.Replace(" (", "\n("), () => JumpRequested?.Invoke(index), "prod-tick"));
+            }
+        }
+
+        readonly List<Label> actionLabels = new List<Label>();
+        string actionKey;
+        /// <summary>동작 이름 줄에서 지금 켜진 이름.</summary>
+        public string ActionNow { get; private set; }
+
+        /// <summary>동작 이름 줄 (세 보기 공통). "챔버 닫기 › 공기 빼기 › …"</summary>
+        public void SetActions(IList<string> names)
+        {
+            string key = string.Join("|", names);
+            if (key == actionKey) return;
+            actionKey = key;
+            actions.Clear();
+            actionLabels.Clear();
+            for (int i = 0; i < names.Count; i++)
+            {
+                if (i > 0) actions.Add(UiKit.Label("›", "prod-action-gap"));
+                var l = UiKit.Label(names[i], "prod-action");
+                actions.Add(l);
+                actionLabels.Add(l);
+            }
+        }
+
+        public void LightAction(int now)
+        {
+            ActionNow = now >= 0 && now < actionLabels.Count ? actionLabels[now].text : null;
+            for (int i = 0; i < actionLabels.Count; i++)
+            {
+                actionLabels[i].EnableInClassList("done", i < now);
+                actionLabels[i].EnableInClassList("now", i == now);
             }
         }
 

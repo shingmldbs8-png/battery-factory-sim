@@ -413,6 +413,9 @@ namespace BatteryFactory.App
             workpiece.Visible = true;
             line.SetAllSpeed(EquipmentAnimator.IdleSpeed);
             director.SetSpeed(playSpeed);
+            // 전체 흐름은 공장 전체를 한 번 보여 준 뒤 구간으로 다가간다
+            intro = kind == PlayKind.Build && GameSession.ViewMode == ViewMode.Overview && startStepIndex == 0;
+            line.ParkCart();
             director.Start();
             if (startStepIndex > 0)
             {
@@ -461,7 +464,8 @@ namespace BatteryFactory.App
             // 연출 중에 바꾸면 지금 공정부터 새 방식으로 이어서
             if (Producing && !watchMode && director.Current != null)
             {
-                int stepIdx = director.Current?.StepIndex ?? 0;
+                // 옮기는 중이면 앞 공정은 끝났으니 다음 공정부터
+                int stepIdx = director.Current.StepIndex + (director.Current.IsMove ? 1 : 0);
                 float sp = director.Speed;
                 director.SegmentChanged -= OnScene;
                 director.Finished -= OnProductionFinished;
@@ -553,20 +557,57 @@ namespace BatteryFactory.App
             StartProduction(PlayKind.Build, null);
         }
 
+        // 화면용 값. 전체 흐름을 시작할 때 공장 전체를 보여 주는 시간
+        const float IntroSeconds = 1.6f;
+        bool intro;
+        EquipmentNode nowNode;
+        ProcessStep nowStep;
+
         void DrawWorkpiece(Segment seg, VisualParams vp, float hudHeight)
         {
-            var (stage, t) = WorkpieceTimeline.Locate(seg.StepId, seg.StageIndex, director.SegmentProgress);
+            var (stage, t) = WorkpieceTimeline.Locate(seg, director.SegmentProgress);
             var stages = DetailCatalog.For(seg.StepId);
             string tag = stages[stage].Tag;
             var state = WorkpieceTimeline.At(ProcessCatalog.Keys(), seg.StepIndex, stage, t);
             float dt = director.Paused ? 0f : Time.deltaTime * director.Speed;
             workpiece.Show(state, spec, seg.StepId, tag, t, vp, dt);
-            line.MirrorWorkpiece(workpiece, spec, seg.StepId);
+            if (seg.IsMove)
+            {
+                // 옮기는 동안 셀은 대차나 벨트에만 있다. 설비 속은 쉬는 모습으로 돌아간다
+                line.StopMirror();
+                line.ShowMove(seg.StepId, seg.MoveTo, director.SegmentProgress, spec);
+            }
+            else
+            {
+                line.EndMove();
+                line.MirrorWorkpiece(workpiece, spec, seg.StepId);
+            }
             workPanel.Tick(workpiece, WorkpieceTimeline.NameOf(seg.StepId, tag), WorkpieceTimeline.Readout(state, spec, seg.StepId, tag), hudHeight + 20f);
             string nodeId = ProcessCatalog.Steps()[seg.StepIndex].NodeId;
             // 표시등은 기존 배속을 따른다.
             var anim = line.AnimatorOf(nodeId);
             if (anim != null) anim.Speed = director.Paused ? 0f : EquipmentAnimator.WorkSpeed * Mathf.Min(2f, director.Speed);
+        }
+
+        /// <summary>지금 화면에 보이는 것이 서로 맞는지 (점검용). 맞으면 null.</summary>
+        public string SceneMismatch()
+        {
+            var seg = director?.Current;
+            if (seg == null || watchMode) return null;
+            string at = $"{seg.StepId}>{seg.MoveTo}#{seg.StageIndex}";
+            var step = ProcessCatalog.Find(seg.StepId);
+            string to = seg.IsMove ? ProcessCatalog.Find(seg.MoveTo).NodeId : step.NodeId;
+            string want = seg.IsMove ? SceneGuide.MoveName : DetailCatalog.For(seg.StepId)[WorkpieceTimeline.Locate(seg, director.SegmentProgress).stage].Title;
+            if (hud.ActionNow != want) return $"{at} 동작 이름 {hud.ActionNow} ≠ {want}";
+            foreach (var n in line.Nodes)
+            {
+                if (n.Dimmed == (n.StepId == step.NodeId || n.StepId == to)) return at + " 불 켜진 설비 " + n.StepId;
+                bool named = nodeLabels[n].text.Contains(" · " + step.Def.Name);
+                if (named != (!seg.IsMove && n.StepId == step.NodeId)) return $"{at} 이름표 {nodeLabels[n].text}";
+            }
+            if (seg.IsMove != line.Moving) return at + " 옮기는 장면";
+            bool inside = line.Mirror != null && line.Mirror.Root.gameObject.activeInHierarchy;
+            return seg.IsMove && inside ? at + " 셀이 두 개로 보임" : null;
         }
 
         void StopDirector()
@@ -579,6 +620,10 @@ namespace BatteryFactory.App
             watchResult = null;
             forcedDetail = null;
             line.StopMirror();
+            line.EndMove();
+            nowNode = null;
+            nowStep = null;
+            RefreshNodeWarnings();
             workPanel.Show(false, true);
             workpiece.Visible = false;
             hud.Hide();
@@ -598,7 +643,11 @@ namespace BatteryFactory.App
             var mode = watchMode ? ViewMode.Detail : GameSession.ViewMode;
             if (mode == ViewMode.Overview && seg.Stage == null)
                 line.SetAllSpeed(EquipmentAnimator.WorkSpeed);   // 전체 흐름: 라인 전체를 보며 지금 공정만 밝게
-            foreach (var n in line.Nodes) n.SetDimmed(node != null && n != node);
+            var next = seg.IsMove ? line.Find(ProcessCatalog.Find(seg.MoveTo).NodeId) : null;
+            foreach (var n in line.Nodes) n.SetDimmed(node != null && n != node && n != next);
+            nowNode = seg.IsMove ? null : node;
+            nowStep = proc;
+            RefreshNodeWarnings();
             if (node != null)
             {
                 var a = node.GetComponent<EquipmentAnimator>();
@@ -606,22 +655,28 @@ namespace BatteryFactory.App
             }
             AimScene(seg, 0.7f);
             if (selectedKey != proc.Key) SelectProcess(proc.Key, false);
+            // 옮기는 동안에는 비어 있는 앞 설비에 고른 표시(노란색)를 하지 않는다. 경고처럼 보인다
+            if (selected != null) selected.SetSelected(!seg.IsMove);
 
             var zone = ProcessCatalog.Zone(proc.Def.Zone);
             var inZone = ProcessCatalog.OfZone(zone.Id);
             string counterText = $"{zone.Name} {inZone.FindIndex(x => x.Key == proc.Key) + 1} / {inZone.Count}";
-            string titleText = $"{proc.No}. {proc.Name}";
-            string caption = ProcessCatalog.Text(proc.Def.What, GameSession.Level);
-            if (seg.Stage != null)
-            {
-                counterText += $" · 단계 {seg.StageIndex + 1}/{seg.StageCount}";
-                titleText += $" — {seg.Stage.Title}";
-                caption = seg.Stage.Caption;
-            }
+            var info = SceneGuide.For(seg, GameSession.Level, id => line.Find(id)?.Title ?? "");
+            hud.SetActions(info.Actions);
+            hud.LightAction(SceneGuide.ActionAt(seg, 0f));
+            var shown = Shown(seg);
+            if (shown.Stage != null) counterText += $" · 단계 {shown.StageIndex + 1}/{shown.StageCount}";
             hud.SetTicks(watchMode
                 ? DetailCatalog.For(proc.Key).Select((x, i) => (x.Title, i)).ToList()
                 : inZone.Select(x => (x.Name, ProcessCatalog.Keys().IndexOf(x.Key))).ToList(), zone.Id);
-            hud.SetScene(counterText, titleText, caption, Cards(proc), seg.Stage?.Cross != null);
+            hud.SetScene(counterText, info.Title, info.Caption, Cards(proc), shown.Stage?.Cross != null);
+        }
+
+        /// <summary>옮기는 장면에서는 값 카드와 단면 그림을 앞 장면 것으로 둔다. 막대 높이가 바뀌지 않는다.</summary>
+        Segment Shown(Segment seg)
+        {
+            int i = director.Segments.IndexOf(seg);
+            return seg.IsMove && i > 0 ? director.Segments[i - 1] : seg;
         }
 
         /// <summary>장면에 맞춰 카메라 이동 (전체 흐름은 라인 전체, 아니면 설비·세부 단계).</summary>
@@ -631,8 +686,11 @@ namespace BatteryFactory.App
             var mode = watchMode ? ViewMode.Detail : GameSession.ViewMode;
             if ((mode == ViewMode.Overview && seg.Stage == null) || node == null)
             {
-                if (playZone != null) AimZone(duration, playZone); else cam.ShowAll(duration);
+                if (playZone != null) AimZone(duration, playZone);
+                else if (intro) cam.ShowAll(duration);
+                else AimZone(duration, ProcessCatalog.Find(seg.MoveTo ?? seg.StepId).Def.Zone);
             }
+            else if (seg.IsMove) AimNodes(new HashSet<string> { node.StepId, ProcessCatalog.Find(seg.MoveTo).NodeId }, duration);
             else
             {
                 // 창과 아래 막대를 뺀 칸에서 작업 장면을 가운데에 놓는다.
@@ -688,7 +746,8 @@ namespace BatteryFactory.App
                 var sr = GameSession.RevealPending ? null : ResultOf(ProcessCatalog.EngineOfNode(kv.Key.StepId));
                 bool warn = sr != null && sr.Risks.Any(x => x.Score >= 0.33);
                 kv.Value.EnableInClassList("warn", warn);
-                kv.Value.text = warn ? "! " + kv.Key.Title : kv.Key.Title;
+                string name = kv.Key == nowNode && nowStep != null ? SceneGuide.NodeLabel(kv.Key.Title, nowStep) : kv.Key.Title;
+                kv.Value.text = warn ? "! " + name : name;
             }
         }
 
@@ -784,9 +843,12 @@ namespace BatteryFactory.App
         }
 
         /// <summary>구간 설비가 모두 들어오게 카메라를 맞춘다.</summary>
-        void AimZone(float duration, string zone = null)
+        void AimZone(float duration, string zone = null) =>
+            AimNodes(new HashSet<string>(ProcessCatalog.OfZone(zone ?? zoneFocus).Select(x => x.NodeId)), duration);
+
+        /// <summary>이 설비들이 모두 들어오게 카메라를 맞춘다.</summary>
+        void AimNodes(HashSet<string> ids, float duration)
         {
-            var ids = new HashSet<string>(ProcessCatalog.OfZone(zone ?? zoneFocus).Select(x => x.NodeId));
             Vector3 right = cam.transform.right, up = cam.transform.up;
             float x0 = float.MaxValue, x1 = float.MinValue, y0 = float.MaxValue, y1 = float.MinValue;
             foreach (var n in line.Nodes.Where(n => ids.Contains(n.StepId)))
@@ -863,12 +925,19 @@ namespace BatteryFactory.App
                 if (director != null && director.Current != null)
                 {
                     var seg = director.Current;
+                    if (intro && (director.Index > 0 || director.Elapsed > IntroSeconds))
+                    {
+                        intro = false;
+                        AimScene(seg, 0.9f);
+                    }
+                    hud.LightAction(SceneGuide.ActionAt(seg, director.SegmentProgress));
                     var vp = VisualFor(ProcessCatalog.Steps()[seg.StepIndex].EngineId);
                     string warning = vp.ShowDefect
                         ? $"! {SimLabels.Risk(vp.RiskId)} 리스크 {UiText.RiskLevelName(Risk.LevelOf(vp.RiskScore))} (경향)"
                         : null;
+                    var shown = Shown(seg);
                     hud.Tick(director.Progress, director.Remaining, director.Paused, director.Speed,
-                        watchMode ? seg.StageIndex : seg.StepIndex, seg.Stage?.Cross, vp, director.SegmentProgress, seg.Stage?.Tag, warning);
+                        watchMode ? seg.StageIndex : seg.StepIndex, shown.Stage?.Cross, vp, seg.IsMove ? 1f : director.SegmentProgress, shown.Stage?.Tag, warning);
                     DrawWorkpiece(seg, vp, float.IsNaN(hudH) ? 0f : hudH);
                 }
             }
@@ -899,9 +968,11 @@ namespace BatteryFactory.App
             var panel = doc?.rootVisualElement?.panel;
             if (panel == null) return;
             takenLabels.Clear();
-            foreach (var kv in nodeLabels)
+            // 제작 중인 설비의 이름표가 먼저 자리를 잡는다. 다른 이름표가 비켜 가고, 화면 밖으로 나가지 않는다.
+            foreach (var kv in nodeLabels.OrderBy(x => x.Key == nowNode ? 0 : 1))
             {
                 var p = WorldToPanel(panel, kv.Key.LabelAnchor, out bool visible);
+                if (visible && kv.Key == nowNode) p = KeepInside(p, kv.Value);
                 if (visible) p.y -= LiftOverTaken(kv.Value, p);
                 Place(kv.Value, p, visible, 0f);
                 // 미리보기 상자는 이름표 바로 위에 (이름을 가리지 않게)
@@ -942,6 +1013,23 @@ namespace BatteryFactory.App
             try { product = WorkpieceSpec.From(await GameSession.Backend.Simulate(req), req); }
             catch (SimError) { product = new WorkpieceSpec { Method = req.StackingMethod }; }   // 계산할 수 없는 조건이면 대표 크기로
             if (line != null && productKey == key) line.SetProduct(key, product);
+        }
+
+        /// <summary>이름표(아래 가운데가 p)가 라인이 보이는 칸 안에 들어오게 옮긴다. 오른쪽 작업물 창은 뺀다.</summary>
+        Vector2 KeepInside(Vector2 p, VisualElement e)
+        {
+            float w = e.resolvedStyle.width, h = e.resolvedStyle.height;
+            if (float.IsNaN(w) || float.IsNaN(h) || overlay == null) return p;
+            var area = doc.rootVisualElement.Q("line-view").worldBound;   // overlay는 위 막대까지 덮는다
+            if (workPanel.Visible && workPanel.Root.worldBound.width > 1f) area.xMax = Mathf.Min(area.xMax, workPanel.Root.worldBound.xMin);
+            return ClampLabel(p, w, h, area, 4f);
+        }
+
+        public static Vector2 ClampLabel(Vector2 p, float w, float h, Rect area, float gap)
+        {
+            p.x = Mathf.Max(area.xMin + gap + w * 0.5f, Mathf.Min(p.x, area.xMax - gap - w * 0.5f));
+            p.y = Mathf.Max(p.y, area.yMin + gap + h);
+            return p;
         }
 
         Vector2 WorldToPanel(IPanel panel, Vector3 world, out bool visible)
