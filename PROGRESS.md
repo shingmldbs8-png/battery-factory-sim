@@ -349,7 +349,7 @@
 - 6번 clone 주소: https://github.com/shingmldbs8-png/battery-factory-sim.git
 
 ## 다음 세션 시작 명령
-- 공정·영상 맞추기: "22_flow_match 설계 승인, 구현 진행해줘"
+- 공정·영상 맞추기: "22_flow_match 사용자 확인 결과 반영해줘"
 - 셀 스펙 조절: "21_cell_spec 사용자 확인 결과 반영해줘"
 - 갤럭시탭 앱: "갤럭시탭에서 확인한 결과 반영해줘"
 - 라인·창 통일: "20_line_zoom_unify 사용자 확인 결과 반영해줘"
